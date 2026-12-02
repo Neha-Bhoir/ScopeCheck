@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addWork, dropItem, getReadiness, lockBaseline, setItemStatus, type DraftScope } from "./scope";
+import { addWork, dropItem, getReadiness, getScopeCounts, lockBaseline, setItemStatus, type DraftScope } from "./scope";
 
 const draft: DraftScope = {
   phase: "draft",
@@ -118,5 +118,25 @@ describe("readiness", () => {
     const empty = { percentage: null, label: "No items to track" };
     expect(getReadiness({ phase: "draft", items: [] })).toEqual(empty);
     expect(getReadiness(scope)).toEqual(empty);
+  });
+});
+
+describe("dashboard counts", () => {
+  it("counts all draft items as open and starts added work at zero", () => {
+    expect(getScopeCounts(draft)).toEqual({
+      original: { done: 0, open: 2, dropped: 0 },
+      added: { done: 0, open: 0, dropped: 0 },
+    });
+  });
+
+  it("keeps done, open, and dropped counts separate across both parts of scope", () => {
+    const scope = addWork(lockBaseline(draft), report, addedAt);
+    const done = setItemStatus(scope, "login", "done");
+    const dropped = dropItem(done, "theme", "Deferred");
+
+    expect(getScopeCounts(dropped)).toEqual({
+      original: { done: 1, open: 0, dropped: 1 },
+      added: { done: 0, open: 1, dropped: 0 },
+    });
   });
 });

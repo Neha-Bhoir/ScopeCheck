@@ -104,17 +104,28 @@ export function dropItem(scope: Scope, id: string, reason: string): LockedScope 
   return updateItem(scope, id, { status: "dropped", dropReason });
 }
 
-export function getReadiness(scope: Scope): { percentage: number | null; label: string } {
-  let total = 0;
-  let done = 0;
-  if (scope.phase === "draft") {
-    total = scope.items.length;
-  } else {
-    const active = [...scope.baseline, ...scope.addedWork].filter((item) => item.status !== "dropped");
-    total = active.length;
-    done = active.filter((item) => item.status === "done").length;
-  }
+export type ScopeCounts = Record<ScopeItem["status"], number>;
 
+function countItems(items: readonly ScopeItem[]): ScopeCounts {
+  const counts = { done: 0, open: 0, dropped: 0 };
+  for (const item of items) counts[item.status]++;
+  return counts;
+}
+
+export function getScopeCounts(scope: Scope): { original: ScopeCounts; added: ScopeCounts } {
+  if (scope.phase === "draft") {
+    return {
+      original: { done: 0, open: scope.items.length, dropped: 0 },
+      added: { done: 0, open: 0, dropped: 0 },
+    };
+  }
+  return { original: countItems(scope.baseline), added: countItems(scope.addedWork) };
+}
+
+export function getReadiness(scope: Scope): { percentage: number | null; label: string } {
+  const { original, added } = getScopeCounts(scope);
+  const done = original.done + added.done;
+  const total = done + original.open + added.open;
   if (total === 0) return { percentage: null, label: "No items to track" };
   const percentage = Math.round(100 * done / total);
   return { percentage, label: `${percentage}%` };

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" viewBox="0 0 960 600" role="img" aria-labelledby="title desc">
+  <title id="title">ScopeCheck app architecture</title>
+  <desc id="desc">The UI calls browser-side project logic, which loads and saves projects in localStorage. Tests check the app logic and storage behavior.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse">
+      <path d="M0 0L8 4L0 8Z" fill="#64748b" />
+    </marker>
+    <style>
+      text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; fill: #172033; }
+      .title { font-size: 25px; font-weight: 700; }
+      .heading { font-size: 16px; font-weight: 650; }
+      .label { font-size: 13px; fill: #475569; }
+      .file { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; fill: #334155; }
+      .panel { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; }
+      .node-ui { fill: #eff6ff; stroke: #93c5fd; }
+      .node-logic { fill: #f0fdf4; stroke: #86efac; }
+      .node-data { fill: #fff7ed; stroke: #fdba74; }
+      .node-test { fill: #f5f3ff; stroke: #c4b5fd; }
+      .link { fill: none; stroke: #64748b; stroke-width: 2; marker-end: url(#arrow); }
+      .link-both { marker-start: url(#arrow); }
+      .link-dash { fill: none; stroke: #94a3b8; stroke-width: 1.8; stroke-dasharray: 6 5; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect width="960" height="600" rx="18" fill="#f8fafc" />
+  <text x="48" y="54" class="title">ScopeCheck architecture</text>
+
+  <rect x="48" y="106" width="250" height="282" rx="14" class="panel node-ui" />
+  <text x="72" y="160" class="heading">User interface</text>
+  <text x="72" y="188" class="file">src/app/ · src/components/</text>
+  <line x1="72" y1="204" x2="274" y2="204" stroke="#bfdbfe" />
+  <text x="72" y="232" class="label">Dashboard and sample projects</text>
+  <text x="72" y="260" class="label">Notes and checklist editor</text>
+  <text x="72" y="288" class="label">Scope and readiness view</text>
+  <text x="72" y="316" class="label">Wrap-up and export actions</text>
+
+  <rect x="355" y="106" width="322" height="282" rx="14" class="panel node-logic" />
+  <text x="379" y="160" class="heading">App logic</text>
+  <text x="379" y="190" class="file">projects.ts</text>
+  <text x="379" y="208" class="label">Create projects and load samples once</text>
+  <text x="379" y="239" class="file">draftChecklist.ts</text>
+  <text x="379" y="257" class="label">Turn pasted notes into draft items</text>
+  <text x="379" y="288" class="file">scope.ts</text>
+  <text x="379" y="306" class="label">Lock scope, track changes and priorities</text>
+  <text x="379" y="323" class="label">Calculate readiness and missed work</text>
+  <text x="379" y="352" class="file">export.ts</text>
+  <text x="379" y="370" class="label">Format Markdown and JSON at wrap-up</text>
+
+  <rect x="734" y="106" width="178" height="282" rx="14" class="panel node-data" />
+  <text x="758" y="160" class="heading">Browser storage</text>
+  <text x="758" y="190" class="file">storage.ts</text>
+  <line x1="758" y1="207" x2="888" y2="207" stroke="#fed7aa" />
+  <text x="758" y="238" class="file">localStorage</text>
+  <text x="758" y="264" class="label">Project data</text>
+  <text x="758" y="290" class="label">Sample setup flag</text>
+
+  <path d="M306 247H347" class="link" />
+  <path d="M685 247H726" class="link link-both" />
+
+  <rect x="355" y="449" width="557" height="104" rx="14" class="panel node-test" />
+  <text x="379" y="483" class="heading">Tests</text>
+  <text x="379" y="514" class="file">*.test.ts</text>
+  <text x="482" y="514" class="label">Drafting, scope rules, readiness, storage and exports</text>
+  <path d="M516 441V397M823 441V397" class="link-dash" />
+</svg>

@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+import { addWork, dropItem, getReadiness, lockBaseline, setItemStatus, type DraftScope } from "./scope";
+
+const draft: DraftScope = {
+  phase: "draft",
+  items: [
+    { id: "login", text: "Add login", priority: "must-have" },
+    { id: "theme", text: "Add dark mode", priority: "nice-to-have" },
+  ],
+};
+const report = { id: "report", text: "Export a report", priority: "must-have" } as const;
+const addedAt = "2026-12-02T10:00:00.000Z";
+
+describe("locking the baseline", () => {
+  it("copies the draft items in order with their wording and priorities", () => {
+    const scope = lockBaseline(draft);
+
+    expect(scope).toEqual({
+      phase: "locked",
+      baseline: draft.items.map((item) => ({ ...item, status: "open" })),
+      addedWork: [],
+    });
+    expect(scope.baseline[0]).not.toBe(draft.items[0]);
+    expect(lockBaseline(scope)).toBe(scope);
+  });
+
+  it("rejects an empty draft", () => {
+    expect(() => lockBaseline({ phase: "draft", items: [] })).toThrow(/empty/i);
+    expect(() => lockBaseline({ ...draft, items: [{ ...report, text: " \t" }] })).toThrow(/text/i);
+  });
+
+  it("rejects duplicate IDs so changes can target exactly one item", () => {
+    expect(() => lockBaseline({ ...draft, items: [draft.items[0], draft.items[0]] })).toThrow(/duplicate/i);
+  });
+
+  it("starts reused items open without importing their old history", () => {
+    const scope = addWork(lockBaseline(draft), report, addedAt, "Original request");
+    const oldItem = dropItem(scope, "report", "Deferred").addedWork[0];
+
+    const newScope = lockBaseline({ phase: "draft", items: [oldItem] });
+    const newRequest = addWork(lockBaseline(draft), oldItem, "2026-12-03T10:00:00.000Z");
+
+    expect(newScope.baseline).toEqual([{ ...report, status: "open" }]);
+    expect(newRequest.addedWork).toEqual([
+      { ...report, status: "open", addedAt: "2026-12-03T10:00:00.000Z" },
+    ]);
+  });
+});
+
+describe("tracking scope after lock", () => {
+  it("adds new work separately with a timestamp and optional reason", () => {
+    const scope = lockBaseline(draft);
+    const updated = addWork(scope, report, addedAt, " Client request ");
+
+    expect(updated.baseline).toEqual(scope.baseline);
+    expect(updated.addedWork).toEqual([
+      { ...report, status: "open", addedAt, additionReason: "Client request" },
+    ]);
+    expect(scope.addedWork).toEqual([]);
+    expect(addWork(scope, report, addedAt).addedWork[0]).not.toHaveProperty("additionReason");
+  });
+
+  it("rejects added work before lock and rejects IDs already in use", () => {
+    const scope = lockBaseline(draft);
+
+    expect(() => addWork(draft, report, addedAt)).toThrow(/lock/i);
+    expect(() => addWork(scope, { ...report, id: "login" }, addedAt)).toThrow(/duplicate/i);
+    expect(() => addWork(addWork(scope, report, addedAt), report, addedAt)).toThrow(/duplicate/i);
+  });
+
+  it("keeps a dropped baseline item in place and requires a reason", () => {
+    const scope = lockBaseline(draft);
+    const updated = dropItem(scope, "theme", " Deferred by the client ");
+
+    expect(updated.baseline).toEqual([
+      scope.baseline[0],
+      { ...scope.baseline[1], status: "dropped", dropReason: "Deferred by the client" },
+    ]);
+    expect(scope.baseline[1].status).toBe("open");
+    expect(() => dropItem(scope, "theme", " \t")).toThrow(/reason/i);
+    expect(() => setItemStatus(updated, "theme", "open")).toThrow(/dropped/i);
+  });
+
+  it("can correct completion status and retains metadata when dropping added work", () => {
+    const scope = addWork(lockBaseline(draft), report, addedAt, "Client request");
+    const done = setItemStatus(scope, "report", "done");
+    const reopened = setItemStatus(done, "report", "open");
+    const dropped = dropItem(reopened, "report", "No longer needed");
+
+    expect(done.addedWork[0].status).toBe("done");
+    expect(reopened.addedWork[0].status).toBe("open");
+    expect(dropped.addedWork[0]).toEqual({
+      ...scope.addedWork[0], status: "dropped", dropReason: "No longer needed",
+    });
+    expect(() => dropItem(dropped, "report", "New reason")).toThrow(/dropped/i);
+    expect(() => setItemStatus(reopened, "unknown", "done")).toThrow(/not found/i);
+  });
+});
+
+describe("readiness", () => {
+  it("counts must-have and nice-to-have items equally across both parts of scope", () => {
+    const scope = addWork(lockBaseline(draft), report, addedAt);
+    const themeDone = setItemStatus(scope, "theme", "done");
+    const reportDone = setItemStatus(themeDone, "report", "done");
+
+    expect(getReadiness(draft)).toEqual({ percentage: 0, label: "0%" });
+    expect(getReadiness(themeDone)).toEqual({ percentage: 33, label: "33%" });
+    expect(getReadiness(reportDone)).toEqual({ percentage: 67, label: "67%" });
+    expect(getReadiness(dropItem(reportDone, "login", "Deferred"))).toEqual({ percentage: 100, label: "100%" });
+  });
+
+  it("shows No items to track for an empty draft or when all work is dropped", () => {
+    let scope = addWork(lockBaseline(draft), report, addedAt);
+    for (const id of ["login", "theme", "report"]) {
+      scope = dropItem(scope, id, "Deferred");
+    }
+
+    const empty = { percentage: null, label: "No items to track" };
+    expect(getReadiness({ phase: "draft", items: [] })).toEqual(empty);
+    expect(getReadiness(scope)).toEqual(empty);
+  });
+});

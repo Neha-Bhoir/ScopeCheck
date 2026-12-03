@@ -3,7 +3,7 @@ import { applyProjectAction, createProject, loadSampleProjects, resetSampleProje
 
 describe("createProject", () => {
   it("keeps the source notes and drafts open work with priorities and review flags", () => {
-    const notes = "- Add a booking form\n- Maybe add text reminders\n";
+    const notes = "- Add a booking form\n- Maybe add text reminders later\n";
     const project = createProject("  Studio bookings  ", notes);
 
     expect(project).toMatchObject({
@@ -13,7 +13,7 @@ describe("createProject", () => {
         phase: "draft",
         items: [
           { text: "Add a booking form", priority: "must-have", flags: [] },
-          { text: "Maybe add text reminders", priority: "must-have", flags: ["vague"] },
+          { text: "Maybe add text reminders later", priority: "nice-to-have", flags: ["vague"] },
         ],
       },
     });

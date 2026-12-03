@@ -194,12 +194,13 @@ function WrapUpExports({ project, pro }: { project: Project; pro: boolean }) {
   );
 }
 
-export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = false, initialAi = false, onAction }: {
+export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = false, initialAi = false, localDemo = false, onAction }: {
   project: Project;
   aiEnabled?: boolean;
   aiProvider?: "Gemini" | "OpenAI";
   pro?: boolean;
   initialAi?: boolean;
+  localDemo?: boolean;
   onAction: (action: ProjectAction) => string | undefined;
 }) {
   const { scope } = project;
@@ -310,7 +311,7 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
           <div id="draft-notes-panel" className={`min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5 ${draftPanel === "notes" ? "" : "hidden min-[56rem]:block"}`}>
             <label htmlFor="project-notes" className="text-base font-semibold">Original notes</label>
             <textarea id="project-notes" rows={9} placeholder="Paste requirements from chat or email" value={project.notes} onChange={(event) => apply({ type: "save-notes", notes: event.target.value })} className="mt-3 block w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm leading-relaxed" />
-            {pro && <BriefUpload onText={(text) => apply({ type: "save-notes", notes: project.notes ? project.notes + "\n\n" + text : text })} />}
+            {pro && <BriefUpload allowPdf={!localDemo} onText={(text) => apply({ type: "save-notes", notes: project.notes ? project.notes + "\n\n" + text : text })} />}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className={primaryButton} onClick={generateLocally}>Generate checklist</button>
               {aiEnabled && <button type="button" className={`${secondaryButton} disabled:opacity-45`} disabled={!trimChecklistText(project.notes)} onClick={() => setShowAiDraft(true)}>Generate with AI</button>}

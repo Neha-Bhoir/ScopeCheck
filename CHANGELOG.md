@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a browser-only demo fallback, refreshed the landing page and plan comparison, and added a privacy policy.
+
 - Added the ScopeCheck Pro landing page, demo and account flows, pipeline, estimated hours, audit timeline, document import, and client sign-off exports.
 
 - Added opt-in Gemini drafting with an editable text-sharing preview and a separate review step before applying suggestions. The local parser remains the default, and AI is disabled by default in production.

@@ -17,8 +17,8 @@ import { WorkspaceList } from "./workspace-list";
 type WorkspaceAccount = { id: string; email: string; plan: "free" | "pro"; demo: boolean; provider?: "gemini" | "openai" };
 const links = [[LayoutDashboard, "Overview", "/dashboard?view=list"], [Columns3, "Pipeline", "/dashboard"], [FileChartColumn, "Reports", "/dashboard?view=reports"], [Settings, "Settings", "/settings"]] as const;
 
-export function Dashboard({ account, projectId, initialView = "pipeline", reports = false, extract = false }: {
-  account: WorkspaceAccount; projectId?: string; initialView?: "list" | "pipeline"; reports?: boolean; extract?: boolean;
+export function Dashboard({ account, projectId, initialView = "pipeline", reports = false, extract = false, localDemo = false }: {
+  account: WorkspaceAccount; projectId?: string; initialView?: "list" | "pipeline"; reports?: boolean; extract?: boolean; localDemo?: boolean;
 }) {
   const [data, setData] = useState<ProjectData | null>(null);
   const [storageNotice, setStorageNotice] = useState("");
@@ -28,6 +28,8 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   const dialog = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   const pro = account.plan === "pro";
+  const workspace = localDemo ? "/demo" : "/dashboard";
+  const projectUrl = (id: string) => localDemo ? `/demo?project=${encodeURIComponent(id)}` : `/projects/${encodeURIComponent(id)}`;
   const storage = useMemo(() => ({
     getItem: (key: string) => window.localStorage.getItem(account.id + ":" + key),
     setItem: (key: string, value: string) => window.localStorage.setItem(account.id + ":" + key, value),
@@ -88,7 +90,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       });
       dialog.current?.close();
       form.reset(); setNotes(""); setFormError("");
-      router.push("/projects/" + encodeURIComponent(project.id) + (useAi ? "?extract=1" : ""));
+      router.push(projectUrl(project.id) + (useAi && !localDemo ? "?extract=1" : ""));
     } catch (error) { setFormError(error instanceof Error ? error.message : "The project could not be created."); }
   }
 
@@ -96,7 +98,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   const imports = legacy.filter((project) => !projects.some((current) => current.id === project.id));
   const selected = projects.find((project) => project.id === projectId);
   const navigation = links.map(([Icon, label, target]) => (
-    <Link key={target} href={target} aria-current={!projectId && target === (reports ? "/dashboard?view=reports" : initialView === "list" ? "/dashboard?view=list" : "/dashboard") ? "page" : undefined}>
+    <Link key={target} href={localDemo ? (target === "/settings" ? "/demo?view=settings" : target.replace("/dashboard", "/demo")) : target} aria-current={!projectId && target === (reports ? "/dashboard?view=reports" : initialView === "list" ? "/dashboard?view=list" : "/dashboard") ? "page" : undefined}>
       <Icon size={18} strokeWidth={1.5} />{label}
     </Link>
   ));
@@ -104,14 +106,15 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     <aside className="workspace-sidebar">
       <Link href="/" className="pro-brand"><SquareCheck size={20} strokeWidth={1.5} />ScopeCheck</Link>
       <nav aria-label="Workspace" className="workspace-desktop-nav">{navigation}</nav>
-      <details className="workspace-mobile-nav"><summary>Workspace menu</summary><div className="workspace-drawer"><nav aria-label="Mobile workspace">{navigation}</nav><div className="workspace-drawer-profile"><p>{pro ? "Pro plan" : "Free plan"}</p><p className="pro-muted break-all">{account.email}</p><SignOut /></div></div></details>
+      <details className="workspace-mobile-nav"><summary>Workspace menu</summary><div className="workspace-drawer"><nav aria-label="Mobile workspace">{navigation}</nav><div className="workspace-drawer-profile"><p>{pro ? "Pro plan" : "Free plan"}</p><p className="pro-muted break-all">{account.email}</p>{localDemo ? <Link href="/" className="pro-button secondary">Exit demo</Link> : <SignOut />}</div></div></details>
       <div className="workspace-profile">
         <div className="pro-card"><strong>{pro ? "Pro plan" : "Free plan"}</strong><p className="pro-muted">{account.demo ? "Demo account" : pro ? "Unlimited projects" : "Up to 3 projects"}</p>{!pro && <UpgradeButton />}</div>
-        <p className="pro-muted break-all">{account.email}</p><SignOut />
+        <p className="pro-muted break-all">{account.email}</p>{localDemo ? <Link href="/" className="pro-button secondary">Exit demo</Link> : <SignOut />}
       </div>
     </aside>
     <main className="workspace-main">
-      <div className="workspace-top"><div>{projectId && <Link href="/dashboard">← All projects</Link>}</div><button type="button" className="pro-button" disabled={!data} onClick={() => { setFormError(""); dialog.current?.showModal(); }}><Plus size={16} strokeWidth={1.5} /> New project</button></div>
+      <div className="workspace-top"><div>{projectId && <Link href={workspace}>← All projects</Link>}</div><button type="button" className="pro-button" disabled={!data} onClick={() => { setFormError(""); dialog.current?.showModal(); }}><Plus size={16} strokeWidth={1.5} /> New project</button></div>
+      {localDemo && <p className="pro-muted mb-4">Browser demo · Local checklist generation</p>}
       {storageNotice && <p role="status" className="pro-error">{storageNotice}</p>}
       {!data && <p role="status" className="pro-muted">Loading projects…</p>}
       {data && !projectId && <>
@@ -120,20 +123,20 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
           const fresh = imports.filter((project) => !current.projects.some((item) => item.id === project.id));
           return { ...current, projects: [...current.projects, ...fresh.slice(0, allowed)] };
         })}>Copy into this account</button></div>}
-        <WorkspaceList projects={projects} initialView={initialView} reports={reports} />
+        <WorkspaceList projects={projects} initialView={initialView} reports={reports} projectUrl={projectUrl} />
       </>}
-      {selected && <ProjectOverview key={selected.id} project={selected} pro={pro} aiEnabled={pro} aiProvider={account.provider === "openai" ? "OpenAI" : "Gemini"} initialAi={extract} onAction={(action) => runAction(selected.id, action)} />}
-      {data && projectId && !selected && <EmptyState title="Project unavailable" description="This project is not in this browser workspace."><Link className="pro-button" href="/dashboard">Back to projects</Link></EmptyState>}
+      {selected && <ProjectOverview key={selected.id} project={selected} pro={pro} aiEnabled={pro && !localDemo} aiProvider={account.provider === "openai" ? "OpenAI" : "Gemini"} initialAi={extract} localDemo={localDemo} onAction={(action) => runAction(selected.id, action)} />}
+      {data && projectId && !selected && <EmptyState title="Project unavailable" description="This project is not in this browser workspace."><Link className="pro-button" href={workspace}>Back to projects</Link></EmptyState>}
     </main>
     <dialog ref={dialog} className="pro-dialog" aria-labelledby="new-project-heading">
       <form onSubmit={submitProject} className="pro-form">
         <h2 id="new-project-heading">New project</h2>
         <label>Project title<input name="title" required maxLength={160} /></label>
         <label>Client notes<textarea rows={5} value={notes} maxLength={32000} onChange={(event) => setNotes(event.target.value)} /></label>
-        {pro && <BriefUpload onText={(text) => setNotes((previous) => (previous ? previous + "\n\n" + text : text).slice(0, 32000))} />}
+        {pro && <BriefUpload allowPdf={!localDemo} onText={(text) => setNotes((previous) => (previous ? previous + "\n\n" + text : text).slice(0, 32000))} />}
         <p className="pro-muted">{draftChecklist(notes).length} detected items</p>
         {formError && <p role="alert" className="pro-error">{formError}</p>}
-        <div className="pro-actions"><button type="button" className="pro-button secondary" onClick={() => dialog.current?.close()}>Cancel</button><button type="submit" className="pro-button">Quick parse</button>{pro && <button type="submit" value="ai" className="pro-button secondary" disabled={!notes.trim()}>Extract with AI</button>}</div>
+        <div className="pro-actions"><button type="button" className="pro-button secondary" onClick={() => dialog.current?.close()}>Cancel</button><button type="submit" className="pro-button">Quick parse</button>{pro && !localDemo && <button type="submit" value="ai" className="pro-button secondary" disabled={!notes.trim()}>Extract with AI</button>}</div>
       </form>
     </dialog>
   </div>;

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
-import { authenticate, changeAccount, clientBucket, consumeLimit, issueSession, sessionCookie, validateCredentials } from "../../../lib/server/accounts";
+import { authenticate, canSignSession, changeAccount, clientBucket, consumeLimit, issueSession, sessionCookie, validateCredentials } from "../../../lib/server/accounts";
 import { readBoundedJson } from "../../../lib/server/bounded-json";
 import { apiJson, getAccount, sameOrigin } from "../../../lib/server/session";
 
@@ -8,6 +8,10 @@ export async function POST(request: Request) {
   if (!sameOrigin(request) || request.headers.get("content-type")?.split(";")[0] !== "application/json") return apiJson({ error: "Invalid request." }, 403);
   try {
     const input = await readBoundedJson(request, 4096) as Record<string, unknown> | null;
+    if (input?.action === "demo" && !canSignSession()) return apiJson({ ok: true, localDemo: true });
+    if ((input?.action === "login" || input?.action === "signup") && (!canSignSession() || (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL))) {
+      return apiJson({ error: "Hosted sign-in is not configured. You can still try the browser demo." }, 503);
+    }
     const jar = await cookies();
     if (input?.action === "logout") {
       jar.delete(sessionCookie);

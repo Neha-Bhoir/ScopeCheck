@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
 
 export async function accountRequest(input: Record<string, unknown>) {
@@ -10,23 +10,24 @@ export async function accountRequest(input: Record<string, unknown>) {
     const body = await response.json().catch(() => null);
     throw Error(body?.error ?? "Could not complete the request. Try again.");
   }
+  return await response.json() as { ok?: boolean; localDemo?: boolean };
 }
 
-export function DemoButton({ label = "Try demo account" }: { label?: string }) {
+export function DemoButton({ label = "Try demo account", inline = false }: { label?: string; inline?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
   return <div>
-    <button className="pro-button" type="button" disabled={busy} onClick={async () => {
+    <button className={inline ? "landing-text-link" : "pro-button"} type="button" disabled={busy} onClick={async () => {
       setBusy(true); setError("");
-      try { await accountRequest({ action: "demo" }); router.push("/dashboard"); router.refresh(); }
+      try { const result = await accountRequest({ action: "demo" }); router.push(result.localDemo ? "/demo" : "/dashboard"); router.refresh(); }
       catch (error) { setError(error instanceof Error ? error.message : "Demo is unavailable."); setBusy(false); }
     }}>{busy ? "Opening demo…" : label} <ArrowRight size={16} strokeWidth={1.5} /></button>
     {error && <p role="alert" className="pro-error">{error}</p>}
   </div>;
 }
 
-export function AccountForm({ mode }: { mode: "login" | "signup" }) {
+export function AccountForm({ mode, proIntent = false }: { mode: "login" | "signup"; proIntent?: boolean }) {
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -37,7 +38,7 @@ export function AccountForm({ mode }: { mode: "login" | "signup" }) {
     const form = new FormData(event.currentTarget);
     try {
       await accountRequest({ action: mode, email: form.get("email"), password: form.get("password") });
-      router.push("/dashboard"); router.refresh();
+      router.push(proIntent ? "/settings?upgrade=1" : "/dashboard"); router.refresh();
     } catch (error) { setError(error instanceof Error ? error.message : "Unable to continue."); setBusy(false); }
   }
   return <form className="pro-form" onSubmit={submit}>
@@ -85,11 +86,14 @@ export function SignOut() {
   }}>Sign out</button>{error && <p className="pro-error" role="alert">{error}</p>}</>;
 }
 
-export function UpgradeButton() {
+export function UpgradeButton({ initiallyOpen = false }: { initiallyOpen?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
+  useEffect(() => {
+    if (initiallyOpen && !dialog.current?.open) dialog.current?.showModal();
+  }, [initiallyOpen]);
   return <>
     <button type="button" className="pro-button" onClick={() => dialog.current?.showModal()}>Upgrade to Pro</button>
     <dialog ref={dialog} className="pro-dialog" aria-labelledby="upgrade-title"><h2 id="upgrade-title">Upgrade to Pro</h2>

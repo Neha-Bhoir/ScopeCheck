@@ -1,8 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Activity, ArrowUpRight, ClipboardCheck, FileUp, History, LayoutGrid, LockKeyhole, SquareCheck } from "lucide-react";
+import { Activity, ArrowUpRight, Check, ClipboardCheck, FileUp, History, LayoutGrid, LockKeyhole, SquareCheck } from "lucide-react";
 import { DemoButton } from "../components/account-controls";
 import { LandingMotion } from "../components/landing-motion";
+import { LandingShowcase } from "../components/landing-showcase";
 
 const features = [
   [FileUp, "Document upload and AI extraction", "Turn a brief into editable requirements, with a local parser available."],
@@ -13,19 +14,44 @@ const features = [
   [ClipboardCheck, "Client sign-off", "Print a delivery summary or export the scope as CSV."],
 ] as const;
 
+const comparison = [
+  ["Active projects", "Up to 3", "Unlimited"],
+  ["Local checklist, baseline and readiness", "Included", "Included"],
+  ["Markdown and JSON export", "Included", "Included"],
+  ["AI extraction and brief upload", "—", "Included"],
+  ["Hours estimates and audit timeline", "—", "Included"],
+  ["CSV export and printable client sign-off", "—", "Included"],
+];
+
+const questions = [
+  ["Can I start from a WhatsApp message or an email?", "Yes. Paste the text into Original notes and use the local checklist generator. You can change every item before locking the baseline."],
+  ["What happens when requirements change after kickoff?", "Add the new work separately or drop an original item with a reason. The baseline remains a record of what was agreed, and the project shows what changed afterward."],
+  ["Do I need an API key to use ScopeCheck?", "The local parser works without one. Hosted AI extraction is optional and asks you to review the text before it is sent to a provider."],
+  ["Can I test Pro before signing up?", "Yes. The demo includes sample projects at different stages. If hosted services are unavailable, the browser demo still lets you try the core workflow with the local parser."],
+];
+
 export default function Home() {
   return <div className="pro landing">
     <header className="landing-nav"><a href="#top" className="pro-brand"><SquareCheck size={20} strokeWidth={1.5} />ScopeCheck</a><nav aria-label="Main navigation"><a href="#features">Features</a><a href="#workflow">Workflow</a><a href="#pricing">Pricing</a></nav><div className="pro-actions"><Link href="/login">Sign in</Link><DemoButton /></div></header>
     <main id="top">
       <section className="landing-hero">
         <div><p className="landing-label"><Activity size={16} strokeWidth={1.5} /> Project scope and delivery</p><h1>Keep project scope clear from kickoff to sign-off</h1><p className="landing-lede">Turn the brief into a checklist, lock what was agreed, and track what changed before the client sees the final report.</p><div className="pro-actions"><DemoButton /><Link className="pro-button secondary" href="/signup">Create free account <ArrowUpRight size={16} strokeWidth={1.5} /></Link></div><p className="pro-muted">The demo includes all Pro features.</p></div>
-        <div className="landing-visual"><LandingMotion /><div className="hero-vital"><span><Activity size={16} strokeWidth={1.5} /> Scope health</span><strong>84<span> / 100</span></strong><div className="hero-meter"/><p>14 hrs added after baseline</p></div></div>
+        <div className="landing-visual landing-photo">
+          <Image src="/images/scopecheck-workspace.webp" fill priority sizes="(max-width: 820px) 100vw, 50vw" alt="A project lead reviewing a printed checklist beside a laptop" />
+          <LandingMotion />
+          <div className="hero-vital hero-project"><span><Activity size={16} strokeWidth={1.5} /> Sample project · Mobile onboarding</span><div className="hero-project-row"><div><p>Original agreement</p><strong>30 hrs</strong></div><div><p>Added after kickoff</p><strong>+14 hrs</strong></div></div><div className="hero-meter" /><p>Baseline locked · 2 additions recorded</p></div>
+        </div>
       </section>
-      <section className="landing-section" id="workflow"><h2>From brief to sign-off</h2><div className="landing-workflow" data-reveal>
-        {[["Paste or upload a brief", "Review editable requirements against the original notes.", "brief"], ["Lock the baseline", "Confirm agreed requirements and their estimated hours.", "health"], ["Track scope changes", "Log additions and keep reasons for anything dropped.", "health"], ["Export client sign-off", "Show delivered, missed, and dropped work at wrap-up.", "signoff"]].map(([title, description, image]) => <article className="pro-card" key={title}><Image src={`/images/${image}.svg`} width={400} height={208} alt="" /><h3>{title}</h3><p>{description}</p></article>)}
-      </div></section>
+      <section className="landing-section" id="workflow"><h2>From brief to sign-off</h2><p className="landing-section-intro">Explore how one brief becomes an agreement you can track and a delivery report you can share.</p><LandingShowcase /></section>
       <section className="landing-section" id="features"><h2>What you can track</h2><div className="landing-features" data-reveal>{features.map(([Icon, title, description]) => <article className="pro-card" key={title}><Icon size={18} strokeWidth={1.5} /><h3>{title}</h3><p>{description}</p></article>)}</div></section>
-      <section className="landing-section" id="pricing"><h2>Free and Pro</h2><div className="landing-pricing" data-reveal><article className="pro-card"><h3>Free</h3><p>Up to three projects</p><ul><li>Local checklist parser</li><li>Baseline, readiness, and change tracking</li><li>Markdown and JSON exports</li></ul><Link className="pro-button secondary" href="/signup">Create free account</Link></article><article className="pro-card"><h3>Pro</h3><p>Unlimited projects</p><ul><li>AI extraction and document upload</li><li>Pipeline, hours impact, and audit history</li><li>CSV and printable client sign-off</li></ul><DemoButton label="Try Pro in the demo" /></article></div></section>
-    </main><footer className="landing-section pro-muted">ScopeCheck</footer>
+      <section className="landing-section" id="pricing"><h2>Free and Pro</h2><p className="landing-section-intro">Start with the essentials. Upgrade when you need to estimate changes and prepare client handoffs.</p>
+        <div className="landing-pricing" data-reveal>
+          <article className="pro-card plan-card"><p className="plan-eyebrow">For your first projects</p><h3>Free</h3><p>Turn a rough brief into a checklist and track the original agreement.</p><ul>{["Up to 3 projects", "Local checklist generator", "Baseline lock and readiness tracking", "Markdown and JSON exports"].map(feature => <li key={feature}><Check size={16} />{feature}</li>)}</ul><Link className="pro-button secondary" href="/signup">Create free account</Link><Link className="landing-text-link" href="/signup">Try a free account here</Link></article>
+          <article className="pro-card plan-card plan-pro"><p className="plan-eyebrow">For ongoing client work</p><h3>Pro</h3><p>See how changes affect delivery and prepare a clear record for sign-off.</p><ul>{["Unlimited projects", "AI extraction and document uploads", "Hours impact and audit timeline", "CSV and printable client sign-off"].map(feature => <li key={feature}><Check size={16} />{feature}</li>)}</ul><Link className="pro-button" href="/signup?plan=pro">Upgrade to Pro <ArrowUpRight size={16} /></Link><DemoButton inline label="Try the Pro demo account" /><p className="plan-note">Pro activation is a simulated upgrade. No payment is collected.</p></article>
+        </div>
+        <details className="landing-comparison"><summary>Compare all plan features</summary><div><table><thead><tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead><tbody>{comparison.map(([label, free, pro]) => <tr key={label}><th scope="row">{label}</th><td>{free}</td><td>{pro}</td></tr>)}</tbody></table></div></details>
+      </section>
+      <section className="landing-section" id="faq"><h2>Common questions</h2><div className="landing-faq">{questions.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div></section>
+    </main><footer className="landing-section landing-footer"><div><a href="#top" className="pro-brand"><SquareCheck size={20} strokeWidth={1.5} />ScopeCheck</a><p className="pro-muted">Track the agreement, the changes, and what shipped.</p></div><nav aria-label="Footer"><a href="#features">Features</a><a href="#pricing">Plans</a><Link href="/privacy">Privacy policy</Link><Link href="/login">Sign in</Link></nav></footer>
   </div>;
 }

@@ -1,3 +1,9 @@
 import { AuthPage } from "../../components/auth-page";
+import { getAccount } from "../../lib/server/session";
+import { redirect } from "next/navigation";
 
-export default function Signup() { return <AuthPage mode="signup" />; }
+export default async function Signup({ searchParams }: { searchParams: Promise<{ plan?: string }> }) {
+  const proIntent = (await searchParams).plan === "pro";
+  if (proIntent && await getAccount()) redirect("/settings?upgrade=1");
+  return <AuthPage mode="signup" proIntent={proIntent} />;
+}

@@ -13,6 +13,10 @@ type StoredAccount = Account & { password: string };
 let sql: ReturnType<typeof postgres> | undefined;
 let ready: Promise<unknown> | undefined;
 
+export function canSignSession() {
+  return process.env.NODE_ENV !== "production" || (process.env.SCOPECHECK_SESSION_SECRET?.length ?? 0) >= 32;
+}
+
 function secret() {
   const value = process.env.SCOPECHECK_SESSION_SECRET;
   if (value && value.length >= 32) return value;

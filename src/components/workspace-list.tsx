@@ -7,7 +7,7 @@ import type { Project } from "../lib/projects";
 import { projectStages, projectVitals } from "../lib/pro";
 import { getScopeCounts } from "../lib/scope";
 
-export function WorkspaceList({ projects, initialView, reports }: { projects: readonly Project[]; initialView: "list" | "pipeline"; reports: boolean }) {
+export function WorkspaceList({ projects, initialView, reports, projectUrl }: { projects: readonly Project[]; initialView: "list" | "pipeline"; reports: boolean; projectUrl: (id: string) => string }) {
   const [view, setView] = useState(initialView);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("newest");
@@ -28,7 +28,7 @@ export function WorkspaceList({ projects, initialView, reports }: { projects: re
   const active = totals.done + totals.open;
 
   function renderCard(card: typeof cards[number]) {
-    return <Link className="pro-card pro-project-card" key={card.project.id} href={`/projects/${encodeURIComponent(card.project.id)}`}>
+    return <Link className="pro-card pro-project-card" key={card.project.id} href={projectUrl(card.project.id)}>
       <span className="pro-muted">{card.stage}</span><h3>{card.project.title} <ArrowUpRight size={16} strokeWidth={1.5} /></h3>
       <div className="pro-project-metrics"><span>{card.readiness.label}</span><span>{card.extraHours ? `+${card.extraHours} hrs` : `${card.lockedHours} hrs`}</span><span>{card.risks} {card.risks === 1 ? "risk" : "risks"}</span></div>
     </Link>;

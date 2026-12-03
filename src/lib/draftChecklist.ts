@@ -7,6 +7,8 @@ export type DraftChecklistItem = {
 
 const listMarker = /^(?:[•‣▪◦]\s*|(?:[-*+–—]|\d+[.)]|\(\d+\))(?:\s+|$))/u;
 const taskMarker = /^\[[ x]\](?:\s+|$)/i;
+const paddingCharacter = /[\s\u200B\u2060]/;
+const invisibleSpacing = /[\u200B\u2060\uFEFF]/g;
 const vagueWording = /^(?:maybe|perhaps)\b|\b(?:tbd|to be (?:decided|determined|confirmed)|as needed|if possible|or similar)\b|(?:\?|\betc\.?)$/i;
 const oppositeActions = new Map([
   ["disable", "enable"],
@@ -40,19 +42,37 @@ function conflictSignature(text: string): { key: string; negated: boolean } {
   return { key: statement, negated: false };
 }
 
+export function trimChecklistText(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && paddingCharacter.test(text[start])) start++;
+  while (end > start && paddingCharacter.test(text[end - 1])) end--;
+  return text.slice(start, end);
+}
+
 export function draftChecklist(notes: string): DraftChecklistItem[] {
   const items = new Map<string, string>();
-  for (const line of notes.split(/\r\n?|\n/)) {
-    const text = line.trim().replace(listMarker, "").replace(taskMarker, "").trim();
-    const normalized = text.replace(/\s+/g, " ").toLowerCase();
+  for (const line of notes.split(/\r\n?|[\n\u2028\u2029]/)) {
+    const withoutListMarker = trimChecklistText(line).replace(listMarker, "");
+    const text = trimChecklistText(trimChecklistText(withoutListMarker).replace(taskMarker, ""));
+    const normalized = normalizeText(text);
     if (normalized && !items.has(normalized)) {
       items.set(normalized, text);
     }
   }
 
+  return flagChecklistItems([...items.values()]);
+}
+
+function normalizeText(text: string) {
+  return text.replace(invisibleSpacing, "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+export function flagChecklistItems(items: readonly string[]): DraftChecklistItem[] {
   const affirmed = new Set<string>();
   const negated = new Set<string>();
-  const entries = Array.from(items, ([normalized, text]) => {
+  const entries = items.map((text) => {
+    const normalized = normalizeText(text);
     const flags: DraftChecklistFlag[] = vagueWording.test(normalized) ? ["vague"] : [];
     if (normalized.endsWith("?")) return { text, flags, key: null };
 

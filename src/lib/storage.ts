@@ -1,4 +1,4 @@
-import { loadSampleProjects, type Project, type ProjectData } from "./projects";
+import { loadSampleProjects, type Project, type ProjectData, type ProjectDraftItem } from "./projects";
 import type { AddedScopeItem, ScopeItem, ScopeItemInput } from "./scope";
 
 export const STORAGE_KEY = "scopecheck:projects";
@@ -17,14 +17,22 @@ function isNonblank(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+function isTimestamp(value: unknown): value is string {
+  return typeof value === "string" && Number.isFinite(Date.parse(value));
+}
+
 function isItem(value: unknown): value is ScopeItemInput & Record<string, unknown> {
   return isRecord(value) && isNonblank(value.id) && isNonblank(value.text)
     && (value.priority === "must-have" || value.priority === "nice-to-have");
 }
 
-function isDraftItem(value: unknown): boolean {
+function isDraftItem(value: unknown): value is ProjectDraftItem {
   return isItem(value) && (value.flags === undefined || (Array.isArray(value.flags)
     && value.flags.every((flag: unknown) => flag === "vague" || flag === "conflict")));
+}
+
+function hasUniqueIds(items: readonly { id: string }[]): boolean {
+  return new Set(items.map((item) => item.id)).size === items.length;
 }
 
 function isTrackedItem(value: unknown): value is ScopeItem & Record<string, unknown> {
@@ -34,20 +42,29 @@ function isTrackedItem(value: unknown): value is ScopeItem & Record<string, unkn
 }
 
 function isAddedItem(value: unknown): value is AddedScopeItem {
-  return isTrackedItem(value) && isNonblank(value.addedAt)
+  return isTrackedItem(value) && isTimestamp(value.addedAt)
     && (value.additionReason === undefined || isNonblank(value.additionReason));
 }
 
 function isProject(value: unknown): value is Project {
   if (!isRecord(value) || !isNonblank(value.id) || !isNonblank(value.title)
-    || typeof value.notes !== "string" || !isNonblank(value.createdAt) || !isRecord(value.scope)) {
+    || typeof value.notes !== "string" || !isTimestamp(value.createdAt) || !isRecord(value.scope)) {
     return false;
   }
 
   const scope = value.scope;
-  if (scope.phase === "draft") return Array.isArray(scope.items) && scope.items.every(isDraftItem);
+  if (value.wrappedAt !== undefined && (scope.phase !== "locked" || !isTimestamp(value.wrappedAt))) return false;
+  if (scope.phase === "draft") {
+    return Array.isArray(scope.items) && scope.items.every(isDraftItem) && hasUniqueIds(scope.items);
+  }
   return scope.phase === "locked" && Array.isArray(scope.baseline) && scope.baseline.length > 0
-    && scope.baseline.every(isTrackedItem) && Array.isArray(scope.addedWork) && scope.addedWork.every(isAddedItem);
+    && scope.baseline.every(isTrackedItem) && Array.isArray(scope.addedWork) && scope.addedWork.every(isAddedItem)
+    && hasUniqueIds([...scope.baseline, ...scope.addedWork]);
+}
+
+function isProjectData(value: unknown): value is ProjectData {
+  return isRecord(value) && typeof value.samplesLoaded === "boolean" && Array.isArray(value.projects)
+    && value.projects.every(isProject) && hasUniqueIds(value.projects);
 }
 
 function decodeProjects(raw: string): ProjectData | null {
@@ -58,8 +75,7 @@ function decodeProjects(raw: string): ProjectData | null {
     return null;
   }
 
-  if (!isRecord(value) || value.version !== STORAGE_VERSION || typeof value.samplesLoaded !== "boolean"
-    || !Array.isArray(value.projects) || !value.projects.every(isProject)) {
+  if (!isRecord(value) || value.version !== STORAGE_VERSION || !isProjectData(value)) {
     return null;
   }
   return { projects: value.projects, samplesLoaded: value.samplesLoaded };
@@ -97,6 +113,7 @@ export function loadProjects(storage?: ProjectStorage): LoadResult {
 
 export function saveProjects(data: ProjectData, storage?: ProjectStorage): boolean {
   try {
+    if (!isProjectData(data)) return false;
     const target = storage ?? browserStorage();
     if (!target) return false;
 
@@ -108,4 +125,15 @@ export function saveProjects(data: ProjectData, storage?: ProjectStorage): boole
   } catch {
     return false;
   }
+}
+
+export function updateStoredProjects(
+  update: (current: ProjectData) => ProjectData,
+  storage?: ProjectStorage,
+): ProjectData | null {
+  const current = loadProjects(storage);
+  if (!current.ok) return null;
+
+  const next = update(current.data);
+  return saveProjects(next, storage) ? next : null;
 }

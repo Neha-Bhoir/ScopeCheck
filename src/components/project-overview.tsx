@@ -1,25 +1,40 @@
-import type { DraftChecklistFlag } from "../lib/draftChecklist";
-import type { Project } from "../lib/projects";
-import { getReadiness, getScopeCounts, type ScopeCounts, type ScopeItem } from "../lib/scope";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { trimChecklistText, type DraftChecklistFlag } from "../lib/draftChecklist";
+import { exportJson, exportMarkdown } from "../lib/export";
+import type { Project, ProjectAction } from "../lib/projects";
+import { filterScope, getReadiness, getScopeCounts, type LockedScope, type ScopeCounts, type ScopeFilter, type ScopeItem } from "../lib/scope";
+import { EmptyState } from "./empty-state";
+import { WorkspaceDialog, type WorkspaceDialogState } from "./workspace-dialog";
 
 const statuses = ["done", "open", "dropped"] as const;
 const statusLabels = { done: "Done", open: "Open", dropped: "Dropped" };
 const statusColors = { done: "bg-soft text-accent", open: "bg-canvas text-muted", dropped: "bg-amber-50 text-amber-900" };
+const primaryButton = "inline-flex min-h-10 items-center rounded-lg bg-accent px-3.5 text-sm font-semibold text-white hover:bg-ink disabled:opacity-45";
+const secondaryButton = "inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-3 text-sm font-semibold text-accent hover:bg-soft";
+const rowButton = "min-h-8 rounded-md px-2 font-semibold text-accent hover:bg-soft";
+const filters: readonly { id: ScopeFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "original", label: "Original Scope" },
+  { id: "added", label: "Added Work" },
+  { id: "missed", label: "Missed" },
+  { id: "dropped", label: "Dropped" },
+];
 
 type DisplayItem = Omit<ScopeItem, "status"> & {
   readonly status?: ScopeItem["status"];
   readonly flags?: readonly DraftChecklistFlag[];
   readonly additionReason?: string;
+  readonly addedAt?: string;
 };
 
-function CountCard({ title, counts }: { title: string; counts: ScopeCounts }) {
+function CountCard({ title, counts, wrapped }: { title: string; counts: ScopeCounts; wrapped: boolean }) {
   return (
     <section aria-label={`${title} counts`} className="min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5">
       <h3 className="text-sm font-semibold sm:text-base">{title}</h3>
       <dl className="mt-4 grid grid-cols-3 gap-1.5 sm:gap-3">
         {statuses.map((status) => (
           <div className="flex flex-col-reverse gap-0.5" key={status}>
-            <dt className="text-xs text-muted">{statusLabels[status]}</dt>
+            <dt className="text-xs text-muted">{wrapped && status === "open" ? "Missed" : statusLabels[status]}</dt>
             <dd className="text-xl font-semibold tabular-nums sm:text-2xl">{counts[status]}</dd>
           </div>
         ))}
@@ -28,29 +43,41 @@ function CountCard({ title, counts }: { title: string; counts: ScopeCounts }) {
   );
 }
 
-function Checklist({ title, items, empty }: { title: string; items: readonly DisplayItem[]; empty: string }) {
+function Checklist({ title, items, empty, wrapped, headerAction, rowActions }: {
+  title: string;
+  items: readonly DisplayItem[];
+  empty: string;
+  wrapped?: boolean;
+  headerAction?: ReactNode;
+  rowActions?: (item: DisplayItem) => ReactNode;
+}) {
   return (
     <section aria-label={title} className="overflow-hidden rounded-2xl border border-line bg-white">
-      <h3 className="px-4 py-4 text-base font-semibold sm:px-5">{title}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
+        <h3 className="text-base font-semibold">{title}</h3>
+        {headerAction}
+      </div>
       {items.length ? (
         <ul className="divide-y divide-line border-t border-line">
           {items.map((item) => {
             const status = item.status ?? "open";
             return (
-              <li key={item.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2.5 px-4 py-3.5 sm:flex-nowrap sm:px-5">
-                <div className="min-w-0 basis-full sm:flex-1">
+              <li key={item.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2.5 px-4 py-3.5 sm:px-5">
+                <div className="min-w-0 flex-[1_1_14rem]">
                   <p className="text-sm leading-relaxed font-medium [overflow-wrap:anywhere]">{item.text}</p>
                   {item.dropReason && <p className="mt-1 text-xs leading-relaxed text-muted [overflow-wrap:anywhere]">{item.dropReason}</p>}
                   {item.additionReason && <p className="mt-1 text-xs leading-relaxed text-muted [overflow-wrap:anywhere]">{item.additionReason}</p>}
+                  {item.addedAt && <p className="mt-1 text-xs text-muted">Added <time dateTime={item.addedAt}>{new Date(item.addedAt).toLocaleDateString()}</time></p>}
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-2 text-xs sm:justify-end">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                   {item.flags?.map((flag) => (
                     <span key={flag} className="rounded-full bg-amber-50 px-2 py-1 font-medium text-amber-900">
                       {flag === "vague" ? "Needs detail" : "Conflict"}
                     </span>
                   ))}
                   <span className="px-1 text-muted">{item.priority === "must-have" ? "Must-have" : "Nice-to-have"}</span>
-                  <span className={`rounded-full px-2 py-1 font-semibold ${statusColors[status]}`}>{statusLabels[status]}</span>
+                  {item.status && <span className={`rounded-full px-2 py-1 font-semibold ${statusColors[status]}`}>{wrapped && status === "open" ? "Missed" : statusLabels[status]}</span>}
+                  {rowActions?.(item)}
                 </div>
               </li>
             );
@@ -63,19 +90,148 @@ function Checklist({ title, items, empty }: { title: string; items: readonly Dis
   );
 }
 
-export function ProjectOverview({ project }: { project: Project }) {
+function LockedChecklists({ scope, wrapped, rowActions, onAdd }: {
+  scope: LockedScope;
+  wrapped: boolean;
+  rowActions: (item: DisplayItem) => ReactNode;
+  onAdd: () => void;
+}) {
+  const [filter, setFilter] = useState<ScopeFilter>("all");
+  const { original, added } = filterScope(scope, filter, wrapped);
+  const showOriginal = filter === "all" || filter === "original" || original.length > 0;
+  const showAdded = filter === "all" || filter === "added" || added.length > 0;
+
+  return (
+    <>
+      <div role="group" aria-label="Filter checklist" className="flex flex-wrap gap-1 self-start rounded-xl border border-line bg-white p-1">
+        {filters.map(({ id, label }) => (
+          <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className="min-h-9 rounded-lg px-3 text-sm font-semibold text-muted hover:bg-canvas aria-pressed:bg-soft aria-pressed:text-accent">
+            {label}
+          </button>
+        ))}
+      </div>
+      {!showOriginal && !showAdded && (
+        <EmptyState title={filter === "missed" ? "No missed items" : "No dropped items"}
+          description={filter === "missed" && !wrapped ? "Open items count as missed after wrap-up." : undefined} />
+      )}
+      {showOriginal && <Checklist title="Original checklist" items={original} empty="No checklist items yet." wrapped={wrapped} rowActions={rowActions} />}
+      {showAdded && <Checklist title="Added work" items={added} empty="No work added yet." wrapped={wrapped} rowActions={rowActions}
+        headerAction={!wrapped && (filter === "all" || filter === "added") && (
+          <button type="button" className={secondaryButton} onClick={onAdd}>Add work</button>
+        )} />}
+    </>
+  );
+}
+
+function WrapUpExports({ project }: { project: Project }) {
+  const [copyMessage, setCopyMessage] = useState("");
+  const [manualCopy, setManualCopy] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const optionsId = useId();
+
+  function closeMenu() {
+    setMenuOpen(false);
+    button.current?.focus();
+  }
+
+  async function copySummary() {
+    try {
+      await navigator.clipboard.writeText(exportMarkdown(project));
+      setManualCopy(false);
+      setCopyMessage("Markdown summary copied.");
+    } catch {
+      setManualCopy(true);
+      setCopyMessage("Clipboard access is unavailable. Select and copy the summary below.");
+    }
+  }
+
+  function downloadJson() {
+    const url = URL.createObjectURL(new Blob([exportJson(project)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `scopecheck-${project.id}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  return (
+    <section aria-label="Wrap-up exports" className="mb-5 rounded-2xl border border-line bg-white p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-base font-semibold">Wrap-up exports</h3>
+        <div className="relative" onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
+        }} onKeyDown={(event) => {
+          if (event.key === "Escape" && menuOpen) closeMenu();
+        }}>
+          <button ref={button} type="button" aria-expanded={menuOpen} aria-controls={optionsId} onClick={() => setMenuOpen(!menuOpen)} className={`${secondaryButton} gap-2`}>
+            Export <span aria-hidden="true" className="text-xs">▾</span>
+          </button>
+          <div id={optionsId} hidden={!menuOpen} className="absolute right-0 z-10 mt-2 w-46 rounded-xl border border-line bg-white p-1.5 shadow-lg">
+            <button type="button" onClick={() => { closeMenu(); void copySummary(); }} className="block min-h-10 w-full rounded-md px-2.5 text-left text-sm font-medium hover:bg-soft">Copy Markdown summary</button>
+            <button type="button" onClick={() => { closeMenu(); downloadJson(); }} className="block min-h-10 w-full rounded-md px-2.5 text-left text-sm font-medium hover:bg-soft">Download JSON</button>
+          </div>
+        </div>
+      </div>
+      {copyMessage && <p role="status" className="mt-3 text-sm text-muted">{copyMessage}</p>}
+      {manualCopy && <textarea aria-label="Markdown summary" rows={6} readOnly value={exportMarkdown(project)} onFocus={(event) => event.currentTarget.select()} className="mt-3 w-full rounded-lg border border-line p-3 text-sm" />}
+    </section>
+  );
+}
+
+export function ProjectOverview({ project, onAction }: {
+  project: Project;
+  onAction: (action: ProjectAction) => string | undefined;
+}) {
   const { scope } = project;
   const locked = scope.phase === "locked";
+  const wrapped = Boolean(project.wrappedAt);
   const readiness = getReadiness(scope);
   const counts = getScopeCounts(scope);
+  const [dialog, setDialog] = useState<WorkspaceDialogState>();
+  const [error, setError] = useState("");
+
+  function apply(action: ProjectAction) {
+    setError(onAction(action) ?? "");
+  }
+
+  function openDialog(state: WorkspaceDialogState) {
+    setError("");
+    setDialog(state);
+  }
+
+  function draftActions(item: DisplayItem) {
+    return <>
+      <button type="button" className={rowButton} aria-label={`Edit ${item.text}`} onClick={() => openDialog({ type: "edit-draft-item", item })}>Edit</button>
+      <button type="button" className={rowButton} aria-label={`Remove ${item.text}`} onClick={() => apply({ type: "remove-draft-item", id: item.id })}>Remove</button>
+    </>;
+  }
+
+  function trackingActions(item: DisplayItem) {
+    if (wrapped || item.status === "dropped") return null;
+    const label = item.status === "done" ? "Mark open" : "Mark done";
+    return <>
+      <button type="button" className={rowButton} aria-label={`${label} ${item.text}`} onClick={() => apply({ type: "set-status", id: item.id, status: item.status === "done" ? "open" : "done" })}>{label}</button>
+      <button type="button" className={rowButton} aria-label={`Drop ${item.text}`} onClick={() => openDialog({ type: "drop-item", item })}>Drop</button>
+    </>;
+  }
 
   return (
     <article aria-labelledby="project-title">
-      <header className="mb-6 sm:mb-7">
-        <p className="mb-2.5 inline-flex items-center gap-2 rounded-full bg-soft px-3 py-1 text-xs font-semibold text-accent">
-          <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" /> {locked ? "Baseline locked" : "Draft checklist"}
-        </p>
-        <h2 id="project-title" className="max-w-4xl text-[1.8rem] leading-tight font-semibold tracking-[-0.035em] [overflow-wrap:anywhere] sm:text-[2.65rem]">{project.title}</h2>
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-3 sm:mb-7">
+        <div className="min-w-0 flex-[1_1_20rem]">
+          <p className="mb-2.5 inline-flex items-center gap-2 rounded-full bg-soft px-3 py-1 text-xs font-semibold text-accent">
+            <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" /> {wrapped ? "Wrapped up" : locked ? "Baseline locked" : "Draft checklist"}
+          </p>
+          <h2 id="project-title" className="max-w-4xl text-[1.8rem] leading-tight font-semibold tracking-[-0.035em] [overflow-wrap:anywhere] sm:text-[2.65rem]">{project.title}</h2>
+        </div>
+        {!wrapped && (locked ? (
+          <button type="button" className={primaryButton} onClick={() => openDialog({ type: "wrap-up" })}>Wrap up</button>
+        ) : (
+          <button type="button" className={primaryButton} disabled={!scope.items.length} onClick={() => openDialog({ type: "lock" })}>Lock baseline</button>
+        ))}
       </header>
 
       <div className="mb-7 grid grid-cols-2 gap-2.5 min-[53rem]:grid-cols-[1.2fr_1fr_1fr] sm:gap-3 lg:gap-4">
@@ -88,20 +244,37 @@ export function ProjectOverview({ project }: { project: Project }) {
             <progress aria-label="Overall readiness" value={readiness.percentage} max={100} className="mt-3 block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-[#d2e2d5] [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-[#d2e2d5] [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-accent" />
           )}
         </section>
-        <CountCard title="Original scope" counts={counts.original} />
-        <CountCard title="Added work" counts={counts.added} />
+        <CountCard title="Original scope" counts={counts.original} wrapped={wrapped} />
+        <CountCard title="Added work" counts={counts.added} wrapped={wrapped} />
       </div>
 
-      <div className="space-y-4">
-        <Checklist title={locked ? "Original checklist" : "Draft checklist"} items={locked ? scope.baseline : scope.items} empty="No checklist items yet." />
-        <Checklist title="Added work" items={locked ? scope.addedWork : []} empty="No work added yet." />
-        {project.notes.trim() && (
-          <details className="rounded-2xl border border-line bg-white px-4 py-4 sm:px-5">
-            <summary className="cursor-pointer text-sm font-semibold text-accent">Original notes</summary>
-            <p className="mt-3 text-sm leading-relaxed whitespace-pre-wrap text-muted [overflow-wrap:anywhere]">{project.notes}</p>
-          </details>
-        )}
-      </div>
+      {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+      {wrapped && <WrapUpExports project={project} />}
+      {locked ? (
+        <div className="space-y-4">
+          <LockedChecklists scope={scope} wrapped={wrapped} rowActions={trackingActions} onAdd={() => openDialog({ type: "add-work" })} />
+          {project.notes.trim() && (
+            <details className="rounded-2xl border border-line bg-white px-4 py-4 sm:px-5">
+              <summary className="cursor-pointer text-sm font-semibold text-accent">Original notes</summary>
+              <p className="mt-3 text-sm leading-relaxed whitespace-pre-wrap text-muted [overflow-wrap:anywhere]">{project.notes}</p>
+            </details>
+          )}
+        </div>
+      ) : (
+        <div className="grid items-start gap-4 min-[56rem]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <div className="min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5">
+            <label htmlFor="project-notes" className="text-base font-semibold">Original notes</label>
+            <textarea id="project-notes" rows={9} placeholder="Paste requirements from chat or email" value={project.notes} onChange={(event) => apply({ type: "save-notes", notes: event.target.value })} className="mt-3 block w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm leading-relaxed" />
+            <button type="button" className={`${secondaryButton} mt-3`} onClick={() => {
+              if (scope.items.length && trimChecklistText(project.notes)) openDialog({ type: "generate-draft" });
+              else apply({ type: "generate-draft" });
+            }}>Generate checklist</button>
+          </div>
+          <Checklist title="Draft checklist" items={scope.items} empty="Generate a checklist from your notes or add an item manually." rowActions={draftActions}
+            headerAction={<button type="button" className={secondaryButton} onClick={() => openDialog({ type: "add-draft-item" })}>Add item</button>} />
+        </div>
+      )}
+      {dialog && <WorkspaceDialog state={dialog} project={project} onAction={onAction} onClose={() => setDialog(undefined)} />}
     </article>
   );
 }

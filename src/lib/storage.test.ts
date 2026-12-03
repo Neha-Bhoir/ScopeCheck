@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createProject } from "./projects";
 import { addWork, dropItem, lockBaseline } from "./scope";
-import { loadProjects, saveProjects, STORAGE_KEY } from "./storage";
+import { loadProjects, saveProjects, STORAGE_KEY, updateStoredProjects } from "./storage";
 
 function memoryStorage() {
   const data = new Map<string, string>();
@@ -12,6 +12,70 @@ function memoryStorage() {
 }
 
 describe("project storage", () => {
+  it("applies an edit to the latest saved projects so a stale tab cannot discard another tab's work", () => {
+    const storage = memoryStorage();
+    const first = createProject("First tab");
+    const second = createProject("Second tab");
+    expect(saveProjects({ projects: [first], samplesLoaded: true }, storage)).toBe(true);
+    expect(loadProjects(storage)).toMatchObject({ data: { projects: [first] } });
+    expect(saveProjects({ projects: [first, second], samplesLoaded: true }, storage)).toBe(true);
+
+    const updated = updateStoredProjects((latest) => ({
+      ...latest,
+      projects: latest.projects.map((project) => project.id === first.id ? { ...project, notes: "Updated" } : project),
+    }), storage);
+    expect(updated).toMatchObject({ projects: [{ ...first, notes: "Updated" }, second] });
+    expect(loadProjects(storage)).toEqual({ ok: true, data: updated });
+  });
+  it("rejects repeated project IDs and repeated item IDs across the baseline and added work", () => {
+    const project = createProject("Studio", "- Add a booking form");
+    const locked = lockBaseline(project.scope);
+    const duplicate = { ...locked.baseline[0], addedAt: project.createdAt };
+    const invalid = [
+      [project, { ...project, title: "Same project ID" }],
+      [{ ...project, scope: { ...locked, addedWork: [duplicate] } }],
+    ];
+
+    for (const projects of invalid) {
+      const storage = memoryStorage();
+      const raw = JSON.stringify({ version: 1, samplesLoaded: true, projects });
+      storage.setItem(STORAGE_KEY, raw);
+      expect(loadProjects(storage)).toEqual({ ok: false, reason: "invalid" });
+      expect(storage.getItem(STORAGE_KEY)).toBe(raw);
+    }
+  });
+
+  it("preserves the last good save when an invalid snapshot is passed to saveProjects", () => {
+    const storage = memoryStorage();
+    const project = createProject("Studio");
+    const good = { projects: [project], samplesLoaded: true };
+    expect(saveProjects(good, storage)).toBe(true);
+    const previous = storage.getItem(STORAGE_KEY);
+
+    expect(saveProjects({ ...good, projects: [{ ...project, title: " " }] }, storage)).toBe(false);
+    expect(saveProjects({ ...good, projects: [{ ...project, wrappedAt: "2026-12-03T11:00:00Z" }] }, storage)).toBe(false);
+    expect(storage.getItem(STORAGE_KEY)).toBe(previous);
+    expect(loadProjects(storage)).toEqual({ ok: true, data: good });
+  });
+
+  it("rejects unreadable dates that would appear in the project view", () => {
+    const project = createProject("Studio", "- Add a booking form");
+    const locked = lockBaseline(project.scope);
+    const item = { id: "extra", text: "Print schedules", priority: "nice-to-have" } as const;
+    const invalid = [
+      { ...project, createdAt: "not a date" },
+      { ...project, scope: locked, wrappedAt: "not a date" },
+      { ...project, scope: addWork(locked, item, "not a date") },
+    ];
+
+    for (const project of invalid) {
+      const storage = memoryStorage();
+      const raw = JSON.stringify({ version: 1, samplesLoaded: true, projects: [project] });
+      storage.setItem(STORAGE_KEY, raw);
+      expect(loadProjects(storage)).toEqual({ ok: false, reason: "invalid" });
+      expect(storage.getItem(STORAGE_KEY)).toBe(raw);
+    }
+  });
   it("persists both samples and their setup flag at first load and never seeds them again", () => {
     const storage = memoryStorage();
     const first = loadProjects(storage);
@@ -28,7 +92,7 @@ describe("project storage", () => {
     const draft = createProject("Newsletter setup", "- Add a signup form\n- Maybe add preference controls");
     const scope = lockBaseline(draft.scope);
     const added = addWork(scope, { id: "archive", text: "Add archive", priority: "nice-to-have" }, draft.createdAt, "Client request");
-    const project = { ...draft, id: "locked-project", scope: dropItem(added, "archive", "Deferred") };
+    const project = { ...draft, id: "locked-project", scope: dropItem(added, "archive", "Deferred"), wrappedAt: "2026-12-03T12:00:00Z" };
     const data = { projects: [draft, project], samplesLoaded: true };
     const storage = memoryStorage();
 

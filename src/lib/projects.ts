@@ -1,5 +1,6 @@
 import { draftChecklist, flagChecklistItems, trimChecklistText, type DraftChecklistFlag } from "./draftChecklist";
 import { readDraftSuggestions } from "./ai-draft";
+import type { ProjectTracking } from "./pro";
 import {
   addWork, dropItem, lockBaseline, setItemStatus,
   type DraftScope, type LockedScope, type ScopeItemInput,
@@ -15,6 +16,7 @@ export type Project = {
   readonly createdAt: string;
   readonly scope: ProjectDraft | LockedScope;
   readonly wrappedAt?: string;
+  readonly tracking?: ProjectTracking;
 };
 
 export type ProjectData = {
@@ -48,10 +50,10 @@ export type ProjectAction =
   | { type: "save-notes"; notes: string }
   | { type: "generate-draft" | "lock" }
   | { type: "apply-ai-draft"; notes: string; expectedItems: readonly ProjectDraftItem[]; items: readonly Omit<ProjectDraftItem, "id">[] }
-  | ({ type: "add-draft-item" | "edit-draft-item" } & ScopeItemInput)
+  | ({ type: "add-draft-item" | "edit-draft-item"; hours?: number } & ScopeItemInput)
   | { type: "remove-draft-item"; id: string }
   | { type: "set-status"; id: string; status: "done" | "open" }
-  | ({ type: "add-work"; at: string; reason?: string } & ScopeItemInput)
+  | ({ type: "add-work"; at: string; reason?: string; hours?: number } & ScopeItemInput)
   | { type: "drop-item"; id: string; reason: string }
   | { type: "wrap-up"; at: string };
 

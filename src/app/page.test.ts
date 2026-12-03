@@ -1,10 +1,14 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import Home from "./page";
 
-test("the starter page renders the app name as a heading", () => {
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+
+test("the landing page explains the scope workflow and includes both plans", () => {
   const html = renderToStaticMarkup(createElement(Home));
 
-  expect(html).toMatch(/<h1\b[^>]*>ScopeCheck<\/h1>/);
+  expect(html).toContain("Keep project scope clear from kickoff to sign-off");
+  expect(html).toContain("Free and Pro");
+  expect(html).toContain("Try demo account");
 });

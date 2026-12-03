@@ -1,5 +1,6 @@
 import { loadSampleProjects, type Project, type ProjectData, type ProjectDraftItem } from "./projects";
 import type { AddedScopeItem, ScopeItem, ScopeItemInput } from "./scope";
+import { validTracking } from "./pro";
 
 export const STORAGE_KEY = "scopecheck:projects";
 const STORAGE_VERSION = 1;
@@ -23,12 +24,13 @@ function isTimestamp(value: unknown): value is string {
 
 function isItem(value: unknown): value is ScopeItemInput & Record<string, unknown> {
   return isRecord(value) && isNonblank(value.id) && isNonblank(value.text)
-    && (value.priority === "must-have" || value.priority === "nice-to-have");
+    && (value.priority === "must-have" || value.priority === "nice-to-have")
+    && (value.flags === undefined || (Array.isArray(value.flags)
+      && value.flags.every((flag: unknown) => flag === "vague" || flag === "conflict")));
 }
 
 function isDraftItem(value: unknown): value is ProjectDraftItem {
-  return isItem(value) && (value.flags === undefined || (Array.isArray(value.flags)
-    && value.flags.every((flag: unknown) => flag === "vague" || flag === "conflict")));
+  return isItem(value);
 }
 
 function hasUniqueIds(items: readonly { id: string }[]): boolean {
@@ -53,6 +55,7 @@ function isProject(value: unknown): value is Project {
   }
 
   const scope = value.scope;
+  if (value.tracking !== undefined && !validTracking(value.tracking)) return false;
   if (value.wrappedAt !== undefined && (scope.phase !== "locked" || !isTimestamp(value.wrappedAt))) return false;
   if (scope.phase === "draft") {
     return Array.isArray(scope.items) && scope.items.every(isDraftItem) && hasUniqueIds(scope.items);

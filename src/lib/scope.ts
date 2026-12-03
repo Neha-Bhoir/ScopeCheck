@@ -1,9 +1,12 @@
+import type { DraftChecklistFlag } from "./draftChecklist";
+
 export type ScopePriority = "must-have" | "nice-to-have";
 
 export type ScopeItemInput = {
   readonly id: string;
   readonly text: string;
   readonly priority: ScopePriority;
+  readonly flags?: readonly DraftChecklistFlag[];
 };
 
 type ActiveStatus = "open" | "done";
@@ -58,7 +61,7 @@ export function lockBaseline(scope: Scope): LockedScope {
   const baseline = scope.items.map((item) => {
     if (ids.has(item.id)) throw new Error(`Duplicate scope item ID: ${item.id}`);
     ids.add(item.id);
-    return openItem(item);
+    return { ...openItem(item), ...(item.flags?.length ? { flags: [...item.flags] } : {}) };
   });
 
   return { phase: "locked", baseline, addedWork: [] };

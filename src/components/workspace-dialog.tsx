@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Project, ProjectAction } from "../lib/projects";
 import type { ScopeItemInput } from "../lib/scope";
+import { estimate, projectTracking, projectVitals } from "../lib/pro";
 
 export type WorkspaceDialogState =
   | { type: "generate-draft" | "lock" | "wrap-up" | "add-draft-item" | "add-work" }
@@ -52,11 +53,12 @@ function WrapUpWarning({ scope }: { scope: Project["scope"] }) {
   ) : <p className="text-sm text-muted">There are no open items.</p>;
 }
 
-export function WorkspaceDialog({ state, project, onAction, onClose }: {
+export function WorkspaceDialog({ state, project, onAction, onClose, pro = false }: {
   state: WorkspaceDialogState;
   project: Project;
   onAction: (action: ProjectAction) => string | undefined;
   onClose: () => void;
+  pro?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
@@ -79,17 +81,22 @@ export function WorkspaceDialog({ state, project, onAction, onClose }: {
     const reason = String(fields.get("reason") ?? "");
     const priority = fields.get("priority") === "nice-to-have" ? "nice-to-have" : "must-have";
     const at = new Date().toISOString();
+    let hours: number | undefined;
+    if (pro && isItemForm && (state.type === "add-work" || String(fields.get("hours") ?? "").trim())) {
+      try { hours = estimate(fields.get("hours")); }
+      catch (error) { setError(error instanceof Error ? error.message : "Enter valid estimated hours."); return; }
+    }
     let action: ProjectAction;
 
     switch (state.type) {
       case "add-draft-item":
-        action = { type: state.type, id: crypto.randomUUID(), text, priority };
+        action = { type: state.type, id: crypto.randomUUID(), text, priority, hours };
         break;
       case "edit-draft-item":
-        action = { type: state.type, id: state.item.id, text, priority };
+        action = { type: state.type, id: state.item.id, text, priority, hours };
         break;
       case "add-work":
-        action = { type: state.type, id: crypto.randomUUID(), text, priority, reason, at };
+        action = { type: state.type, id: crypto.randomUUID(), text, priority, reason, at, hours };
         break;
       case "drop-item":
         action = { type: state.type, id: state.item.id, reason };
@@ -112,6 +119,7 @@ export function WorkspaceDialog({ state, project, onAction, onClose }: {
         <h2 id="workspace-dialog-heading" className="text-2xl font-semibold tracking-tight">{titles[state.type]}</h2>
         {state.type === "generate-draft" && <p className="text-sm text-muted">Generating a new checklist will replace the current draft and its edits.</p>}
         {state.type === "lock" && <p className="text-sm text-muted">Locking fixes the original wording, priorities, and set of items. You can still update completion and record changes.</p>}
+        {state.type === "lock" && project.scope.phase === "draft" && <div className="space-y-2 text-sm"><p>{project.scope.items.length} items · {projectVitals(project).lockedHours} estimated hours</p>{projectVitals(project).risks > 0 && <p className="rounded-lg bg-amber-50 p-3 text-amber-950">{projectVitals(project).risks} items have vague wording or conflicts. Review them before confirming.</p>}</div>}
         {state.type === "wrap-up" && <>
           <WrapUpWarning scope={project.scope} />
           <p className="text-sm text-muted">Confirm to save the final status and unlock the exports.</p>
@@ -128,6 +136,7 @@ export function WorkspaceDialog({ state, project, onAction, onClose }: {
               <option value="nice-to-have">Nice-to-have</option>
             </select>
           </label>
+          {pro && <label className="block text-sm font-semibold">Estimated hours {state.type !== "add-work" && "(optional)"}<input name="hours" type="number" min="0.01" step="0.01" max="10000" required={state.type === "add-work"} defaultValue={item ? projectTracking(project).hours[item.id] : undefined} className={fieldClass} /></label>}
         </>}
         {state.type === "drop-item" && <p className="text-sm text-muted [overflow-wrap:anywhere]">{state.item.text}</p>}
         {(state.type === "add-work" || state.type === "drop-item") && (

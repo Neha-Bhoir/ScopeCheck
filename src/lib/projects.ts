@@ -27,7 +27,6 @@ function draftScope(notes: string, projectId: string): ProjectDraft {
     items: draftChecklist(notes).map((item, index) => ({
       ...item,
       id: `${projectId}-item-${index + 1}`,
-      priority: "must-have",
     })),
   };
 }

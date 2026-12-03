@@ -1,7 +1,10 @@
+import type { ScopePriority } from "./scope";
+
 export type DraftChecklistFlag = "vague" | "conflict";
 
 export type DraftChecklistItem = {
   text: string;
+  priority: ScopePriority;
   flags: DraftChecklistFlag[];
 };
 
@@ -9,7 +12,12 @@ const listMarker = /^(?:[•‣▪◦]\s*|(?:[-*+–—]|\d+[.)]|\(\d+\))(?:\s+|
 const taskMarker = /^\[[ x]\](?:\s+|$)/i;
 const paddingCharacter = /[\s\u200B\u2060]/;
 const invisibleSpacing = /[\u200B\u2060\uFEFF]/g;
-const vagueWording = /^(?:maybe|perhaps)\b|\b(?:tbd|to be (?:decided|determined|confirmed)|as needed|if possible|or similar)\b|(?:\?|\betc\.?)$/i;
+const vagueWording = /^(?:maybe|perhaps)\b|\b(?:tbd|to be (?:decided|determined|confirmed)|as needed|if possible|or similar|fast|modern|attractive|user[- ]friendly|clean)\b|(?:\?|\betc\.?)$/i;
+const greeting = /^(?:[Hh]i|[Hh]ello|[Hh]ey)(?:\s+\p{Lu}[\p{L}’'-]*){0,2}\s*[,!:]\s*/u;
+const filler = /^(?:hi|hello|hey|please|we need(?:\s+to)?|also add|can you|could you|would you)\b[\s,:-]*/i;
+const abbreviation = /\b(?:mr|mrs|ms|dr|prof|vs|e\.g|i\.e|a\.m|p\.m)\.$/i;
+const attachedClause = /^(?:(?:and\s+)?(?:if|when|where|because|with|using|including|which|so that)\b|optional[.!?]*$|later[.!?]*$)/i;
+const descriptionWord = /\b(?:fast|modern|attractive|user[- ]friendly|clean)$/i;
 const oppositeActions = new Map([
   ["disable", "enable"],
   ["exclude", "include"],
@@ -50,25 +58,100 @@ export function trimChecklistText(text: string): string {
   return text.slice(start, end);
 }
 
+function splitOutsideGroups(text: string, boundary: (index: number) => number): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  let quote = "";
+  let depth = 0;
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index];
+    if (quote) {
+      if (char === quote) quote = "";
+      continue;
+    }
+    if (char === '"' || char === "“") quote = char === "“" ? "”" : '"';
+    else if (char === "(" || char === "[") depth++;
+    else if (char === ")" || char === "]") depth = Math.max(depth - 1, 0);
+    else if (depth === 0) {
+      const end = boundary(index);
+      if (end < 0) continue;
+      parts.push(text.slice(start, end));
+      start = index + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts;
+}
+
+function sentences(text: string): string[] {
+  return splitOutsideGroups(text, (index) => {
+    const char = text[index];
+    if (char === ";") return index;
+    if (!".!?".includes(char) || !/\s/.test(text[index + 1] ?? "")) return -1;
+    if (char === "." && abbreviation.test(text.slice(Math.max(0, index - 12), index + 1))) return -1;
+    return index + 1;
+  });
+}
+
+function listItems(sentence: string): string[] {
+  const text = stripFiller(trimChecklistText(sentence).replace(greeting, ""));
+  const parts = splitOutsideGroups(text, (index) => {
+    if (text[index] !== ",") return -1;
+    const next = text[index + 1] ?? "";
+    return /\d/.test(text[index - 1] ?? "") && /\d/.test(next) ? -1 : index;
+  });
+  const items: string[] = [];
+  for (const part of parts) {
+    const current = trimChecklistText(part);
+    const previous = items[items.length - 1];
+    if (previous && (attachedClause.test(current) || descriptionWord.test(previous) || /^(?:if possible|optional|later)$/i.test(previous))) {
+      items[items.length - 1] = `${previous}, ${current}`;
+    } else {
+      items.push(items.length ? current.replace(/^and\s+/i, "") : current);
+    }
+  }
+  return items;
+}
+
+function stripFiller(text: string): string {
+  let cleaned = trimChecklistText(text);
+  while (filler.test(cleaned)) cleaned = cleaned.replace(filler, "");
+  return cleaned;
+}
+
+function cleanItem(text: string): string {
+  const cleaned = stripFiller(text);
+  if (!/[\p{L}\p{N}]/u.test(cleaned) || /^(?:(?:many\s+)?thanks|thank you|best regards)[.!?]*$/i.test(cleaned)) return "";
+  return cleaned.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
+}
+
+function guessPriority(text: string): ScopePriority {
+  const wording = normalizeText(text).replace(/\bnot\s+optional\b/g, "");
+  return /\b(?:optional|if possible|later(?!\s+than\b))\b/.test(wording) ? "nice-to-have" : "must-have";
+}
+
 export function draftChecklist(notes: string): DraftChecklistItem[] {
   const items = new Map<string, string>();
   for (const line of notes.split(/\r\n?|[\n\u2028\u2029]/)) {
     const withoutListMarker = trimChecklistText(line).replace(listMarker, "");
-    const text = trimChecklistText(trimChecklistText(withoutListMarker).replace(taskMarker, ""));
-    const normalized = normalizeText(text);
-    if (normalized && !items.has(normalized)) {
-      items.set(normalized, text);
+    const text = trimChecklistText(withoutListMarker).replace(taskMarker, "");
+    for (const sentence of sentences(text)) {
+      for (const part of listItems(sentence)) {
+        const item = cleanItem(part);
+        const normalized = normalizeText(item).replace(/[.!]+$/, "");
+        if (normalized && !items.has(normalized)) items.set(normalized, item);
+      }
     }
   }
 
-  return flagChecklistItems([...items.values()]);
+  return flagChecklistItems([...items.values()]).map((item) => ({ ...item, priority: guessPriority(item.text) }));
 }
 
 function normalizeText(text: string) {
   return text.replace(invisibleSpacing, "").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
-export function flagChecklistItems(items: readonly string[]): DraftChecklistItem[] {
+export function flagChecklistItems(items: readonly string[]): Omit<DraftChecklistItem, "priority">[] {
   const affirmed = new Set<string>();
   const negated = new Set<string>();
   const entries = items.map((text) => {

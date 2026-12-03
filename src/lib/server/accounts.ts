@@ -1,0 +1,170 @@
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { promisify } from "node:util";
+import { join } from "node:path";
+import postgres from "postgres";
+
+const derive = promisify(scrypt);
+const ttl = 7 * 86400_000;
+const devGlobal = globalThis as typeof globalThis & { scopecheckDevSecret?: string };
+export const sessionCookie = "scopecheck_session";
+export type Account = { id: string; email: string; plan: "free" | "pro"; demo: boolean; provider?: "gemini" | "openai"; encryptedKey?: string };
+type StoredAccount = Account & { password: string };
+let sql: ReturnType<typeof postgres> | undefined;
+let ready: Promise<unknown> | undefined;
+
+function secret() {
+  const value = process.env.SCOPECHECK_SESSION_SECRET;
+  if (value && value.length >= 32) return value;
+  if (process.env.NODE_ENV !== "production") return devGlobal.scopecheckDevSecret ??= randomBytes(32).toString("hex");
+  throw Error("Account service is not configured.");
+}
+
+async function database() {
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    if (process.env.NODE_ENV === "production") throw Error("Account storage is not configured.");
+    return undefined;
+  }
+  sql ??= postgres(url, { max: 3, idle_timeout: 10, connect_timeout: 5 });
+  ready ??= sql`CREATE TABLE IF NOT EXISTS scopecheck_accounts (id text PRIMARY KEY, email text UNIQUE NOT NULL, data jsonb NOT NULL);
+    CREATE TABLE IF NOT EXISTS scopecheck_rate_limits (bucket text PRIMARY KEY, hits bigint[] NOT NULL)`.simple().catch((error) => { ready = undefined; throw error; });
+  await ready;
+  return sql;
+}
+
+function devPath(email: string) {
+  return join(devDirectory(), createHash("sha256").update(email).digest("hex") + ".json");
+}
+
+function devDirectory() { return process.env.SCOPECHECK_DEV_STORE || join(process.cwd(), ".scopecheck-dev"); }
+
+async function find(email: string): Promise<StoredAccount | undefined> {
+  const db = await database();
+  if (db) return (await db<{ data: StoredAccount }[]>`SELECT data FROM scopecheck_accounts WHERE email=${email}`)[0]?.data;
+  try { return JSON.parse(await readFile(devPath(email), "utf8")); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+}
+
+async function save(account: StoredAccount, create = false) {
+  const db = await database();
+  if (db) {
+    if (create) await db`INSERT INTO scopecheck_accounts (id,email,data) VALUES (${account.id},${account.email},${JSON.stringify(account)}::jsonb)`;
+    else await db`UPDATE scopecheck_accounts SET data=${JSON.stringify(account)}::jsonb WHERE id=${account.id}`;
+    return;
+  }
+  await mkdir(devDirectory(), { recursive: true });
+  const path = devPath(account.email);
+  if (create) await writeFile(path, JSON.stringify(account), { flag: "wx", mode: 0o600 });
+  else {
+    const temporary = `${path}.${randomUUID()}`;
+    await writeFile(temporary, JSON.stringify(account), { mode: 0o600 });
+    await rename(temporary, path);
+  }
+}
+
+export function validateCredentials(email: unknown, password: unknown) {
+  if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.length > 254) throw Error("Enter a valid email address.");
+  if (typeof password !== "string" || password.length < 8 || password.length > 128) throw Error("Use a password between 8 and 128 characters.");
+  return { email: email.trim().toLowerCase(), password };
+}
+
+function encodeEmail(email: string) { return Buffer.from(email).toString("base64url"); }
+
+export async function authenticate(email: string, password: string, create: boolean) {
+  const account = await find(email);
+  if (create) {
+    if (account || email === "demo@scopecheck.app") throw Error("This email cannot be registered. Try signing in.");
+    const salt = randomBytes(16).toString("hex");
+    const hash = (await derive(password, salt, 64) as Buffer).toString("hex");
+    try { await save({ id: randomUUID(), email, plan: "free", demo: false, password: `${salt}:${hash}` }, true); }
+    catch (error) { if (["23505", "EEXIST"].includes((error as NodeJS.ErrnoException).code ?? "")) throw Error("This email cannot be registered. Try signing in."); throw error; }
+  } else {
+    const [salt, hash] = account?.password.split(":") ?? ["0".repeat(32), "0".repeat(128)];
+    const supplied = await derive(password, salt, 64) as Buffer;
+    if (!timingSafeEqual(supplied, Buffer.from(hash, "hex")) || !account) throw Error("Email or password is incorrect.");
+  }
+  return `account:${encodeEmail(email)}`;
+}
+
+export function issueSession(subject: string, now = Date.now()) {
+  const payload = Buffer.from(JSON.stringify({ sub: subject, expires: now + ttl })).toString("base64url");
+  return `${payload}.${createHmac("sha256", secret()).update(payload).digest("base64url")}`;
+}
+
+export function readSessionToken(token: string, now = Date.now()): string | null {
+  const [payload, signature, extra] = token.split(".");
+  if (!payload || !signature || extra !== undefined || token.length > 2000) return null;
+  try {
+    const expected = createHmac("sha256", secret()).update(payload).digest();
+    const supplied = Buffer.from(signature, "base64url");
+    if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected) || supplied.toString("base64url") !== signature) return null;
+    const { sub, expires } = JSON.parse(Buffer.from(payload, "base64url").toString());
+    return typeof sub === "string" && typeof expires === "number" && expires > now ? sub : null;
+  } catch { return null; }
+}
+
+export async function currentAccount(token?: string): Promise<Account | null> {
+  const subject = token && readSessionToken(token);
+  if (!subject) return null;
+  if (subject.startsWith("demo:")) return { id: subject, email: "demo@scopecheck.app", plan: "pro", demo: true };
+  if (!subject.startsWith("account:")) return null;
+  const email = Buffer.from(subject.slice(8), "base64url").toString();
+  const account = await find(email);
+  if (!account) return null;
+  const { id, plan, demo, provider, encryptedKey } = account;
+  return { id, email, plan, demo, provider, encryptedKey };
+}
+
+function encryptionKey() { return createHmac("sha256", secret()).update("scopecheck-provider-key").digest(); }
+
+export function encryptKey(value: string) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
+  const data = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+  return [iv, cipher.getAuthTag(), data].map((part) => part.toString("base64url")).join(".");
+}
+
+export function decryptKey(value: string) {
+  const [iv, tag, data] = value.split(".").map((part) => Buffer.from(part, "base64url"));
+  const cipher = createDecipheriv("aes-256-gcm", encryptionKey(), iv);
+  cipher.setAuthTag(tag);
+  return Buffer.concat([cipher.update(data), cipher.final()]).toString("utf8");
+}
+
+export async function changeAccount(account: Account, change: { plan?: "pro"; provider?: "gemini" | "openai"; key?: string }) {
+  if (account.demo) throw Error("Demo account settings are managed by ScopeCheck.");
+  const stored = await find(account.email);
+  if (!stored) throw Error("Sign in again to update settings.");
+  if (change.plan) stored.plan = change.plan;
+  if (change.key !== undefined) {
+    if (change.key.length > 512 || /\s/.test(change.key)) throw Error("Enter a valid API key.");
+    stored.provider = change.key ? change.provider : undefined;
+    stored.encryptedKey = change.key ? encryptKey(change.key) : undefined;
+  }
+  await save(stored);
+}
+
+const localRate = new Map<string, number[]>();
+
+export async function consumeLimit(bucket: string, limit: number, now = Date.now()) {
+  const db = await database();
+  const cutoff = now - 600_000;
+  if (db) {
+    const rows = await db`INSERT INTO scopecheck_rate_limits (bucket,hits) VALUES (${bucket},ARRAY[${now}::bigint])
+      ON CONFLICT (bucket) DO UPDATE SET hits = array_append(ARRAY(SELECT hit FROM unnest(scopecheck_rate_limits.hits) AS hit WHERE hit > ${cutoff}::bigint), ${now}::bigint)
+      WHERE cardinality(ARRAY(SELECT hit FROM unnest(scopecheck_rate_limits.hits) AS hit WHERE hit > ${cutoff}::bigint)) < ${limit}
+      RETURNING bucket`;
+    return rows.length > 0;
+  }
+  for (const [key, hits] of localRate) if (hits.at(-1)! <= cutoff) localRate.delete(key);
+  const hits = (localRate.get(bucket) ?? []).filter((hit) => hit > cutoff);
+  if (hits.length >= limit) return false;
+  localRate.set(bucket, [...hits, now]);
+  return true;
+}
+
+export function clientBucket(request: Request) {
+  const client = process.env.NETLIFY === "true" ? request.headers.get("x-nf-client-connection-ip") : null;
+  return client ? createHash("sha256").update(client).digest("hex") : "shared";
+}

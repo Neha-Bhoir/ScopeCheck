@@ -6,6 +6,9 @@ import { filterScope, getReadiness, getScopeCounts, type LockedScope, type Scope
 import { EmptyState } from "./empty-state";
 import { WorkspaceDialog, type WorkspaceDialogState } from "./workspace-dialog";
 import { AiDraftDialog } from "./ai-draft-dialog";
+import { BriefUpload } from "./brief-upload";
+import { ProjectTimeline, ProjectVitals, SignOffReport } from "./project-insights";
+import { exportScopeCsv, projectTracking } from "../lib/pro";
 
 const statuses = ["done", "open", "dropped"] as const;
 const statusLabels = { done: "Done", open: "Open", dropped: "Dropped" };
@@ -46,13 +49,14 @@ function CountCard({ title, counts, wrapped }: { title: string; counts: ScopeCou
   );
 }
 
-function Checklist({ title, items, empty, wrapped, headerAction, rowActions }: {
+function Checklist({ title, items, empty, wrapped, headerAction, rowActions, hours }: {
   title: string;
   items: readonly DisplayItem[];
   empty: string;
   wrapped?: boolean;
   headerAction?: ReactNode;
   rowActions?: (item: DisplayItem) => ReactNode;
+  hours?: Readonly<Record<string, number>>;
 }) {
   return (
     <section aria-label={title} className="overflow-hidden rounded-2xl border border-line bg-white">
@@ -79,6 +83,7 @@ function Checklist({ title, items, empty, wrapped, headerAction, rowActions }: {
                     </span>
                   ))}
                   <span className="px-1 text-muted">{item.priority === "must-have" ? "Must-have" : "Nice-to-have"}</span>
+                  {hours?.[item.id] !== undefined && <span className="font-mono text-muted">{hours[item.id]} hrs</span>}
                   {item.status && <span className={`rounded-full px-2 py-1 font-semibold ${statusColors[status]}`}>{wrapped && status === "open" ? "Missed" : statusLabels[status]}</span>}
                   {rowActions?.(item)}
                 </div>
@@ -93,11 +98,12 @@ function Checklist({ title, items, empty, wrapped, headerAction, rowActions }: {
   );
 }
 
-function LockedChecklists({ scope, wrapped, rowActions, onAdd }: {
+function LockedChecklists({ scope, wrapped, rowActions, onAdd, hours }: {
   scope: LockedScope;
   wrapped: boolean;
   rowActions: (item: DisplayItem) => ReactNode;
   onAdd: () => void;
+  hours?: Readonly<Record<string, number>>;
 }) {
   const [selectedFilter, setFilter] = useState<ScopeFilter>("all");
   const activeFilters = wrapped ? filters.filter(({ id }) => id !== "open" && id !== "open-must-haves") : filters;
@@ -119,8 +125,8 @@ function LockedChecklists({ scope, wrapped, rowActions, onAdd }: {
         <EmptyState title={filter === "missed" ? "No missed items" : filter === "dropped" ? "No dropped items" : filter === "open-must-haves" ? "No open must-haves" : "No open items"}
           description={filter === "missed" && !wrapped ? "Open items count as missed after wrap-up." : undefined} />
       )}
-      {showOriginal && <Checklist title="Original checklist" items={original} empty="No checklist items yet." wrapped={wrapped} rowActions={rowActions} />}
-      {showAdded && <Checklist title="Added work" items={added} empty="No work added yet." wrapped={wrapped} rowActions={rowActions}
+      {showOriginal && <Checklist title="Original checklist" items={original} empty="No checklist items yet." wrapped={wrapped} rowActions={rowActions} hours={hours} />}
+      {showAdded && <Checklist title="Added work" items={added} empty="No work added yet." wrapped={wrapped} rowActions={rowActions} hours={hours}
         headerAction={!wrapped && (filter === "all" || filter === "added") && (
           <button type="button" className={secondaryButton} onClick={onAdd}>Add work</button>
         )} />}
@@ -128,7 +134,7 @@ function LockedChecklists({ scope, wrapped, rowActions, onAdd }: {
   );
 }
 
-function WrapUpExports({ project }: { project: Project }) {
+function WrapUpExports({ project, pro }: { project: Project; pro: boolean }) {
   const [copyMessage, setCopyMessage] = useState("");
   const [manualCopy, setManualCopy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -151,11 +157,11 @@ function WrapUpExports({ project }: { project: Project }) {
     }
   }
 
-  function downloadJson() {
-    const url = URL.createObjectURL(new Blob([exportJson(project)], { type: "application/json" }));
+  function download(format: "json" | "csv") {
+    const url = URL.createObjectURL(new Blob([format === "json" ? exportJson(project) : "\uFEFF" + exportScopeCsv(project)], { type: format === "json" ? "application/json" : "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = `scopecheck-${project.id}.json`;
+    link.download = `scopecheck-${project.id}.${format}`;
     document.body.append(link);
     link.click();
     link.remove();
@@ -176,9 +182,11 @@ function WrapUpExports({ project }: { project: Project }) {
           </button>
           <div id={optionsId} hidden={!menuOpen} className="absolute right-0 z-10 mt-2 w-46 rounded-xl border border-line bg-white p-1.5 shadow-lg">
             <button type="button" onClick={() => { closeMenu(); void copySummary(); }} className="block min-h-10 w-full rounded-md px-2.5 text-left text-sm font-medium hover:bg-soft">Copy Markdown summary</button>
-            <button type="button" onClick={() => { closeMenu(); downloadJson(); }} className="block min-h-10 w-full rounded-md px-2.5 text-left text-sm font-medium hover:bg-soft">Download JSON</button>
+            <button type="button" onClick={() => { closeMenu(); download("json"); }} className="block min-h-10 w-full rounded-md px-2.5 text-left text-sm font-medium hover:bg-soft">Download JSON</button>
+            {pro && <button type="button" onClick={() => { closeMenu(); download("csv"); }} className="block min-h-10 w-full rounded-md px-2.5 text-left text-sm font-medium hover:bg-soft">Download CSV</button>}
           </div>
         </div>
+        {pro && <button type="button" className={secondaryButton} onClick={() => window.print()}>Print client sign-off</button>}
       </div>
       {copyMessage && <p role="status" className="mt-3 text-sm text-muted">{copyMessage}</p>}
       {manualCopy && <textarea aria-label="Markdown summary" rows={6} readOnly value={exportMarkdown(project)} onFocus={(event) => event.currentTarget.select()} className="mt-3 w-full rounded-lg border border-line p-3 text-sm" />}
@@ -186,9 +194,12 @@ function WrapUpExports({ project }: { project: Project }) {
   );
 }
 
-export function ProjectOverview({ project, aiEnabled = false, onAction }: {
+export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = false, initialAi = false, onAction }: {
   project: Project;
   aiEnabled?: boolean;
+  aiProvider?: "Gemini" | "OpenAI";
+  pro?: boolean;
+  initialAi?: boolean;
   onAction: (action: ProjectAction) => string | undefined;
 }) {
   const { scope } = project;
@@ -197,7 +208,8 @@ export function ProjectOverview({ project, aiEnabled = false, onAction }: {
   const readiness = getReadiness(scope);
   const counts = getScopeCounts(scope);
   const [dialog, setDialog] = useState<WorkspaceDialogState>();
-  const [showAiDraft, setShowAiDraft] = useState(false);
+  const [showAiDraft, setShowAiDraft] = useState(initialAi && aiEnabled && !locked);
+  const hours = pro ? projectTracking(project).hours : undefined;
   const [error, setError] = useState("");
   const [selectedDraftPanel, setDraftPanel] = useState<"notes" | "checklist">();
   const draftPanel = selectedDraftPanel ?? (!locked && scope.items.length ? "checklist" : "notes");
@@ -261,8 +273,9 @@ export function ProjectOverview({ project, aiEnabled = false, onAction }: {
         ))}
       </header>
 
-      <div className={`mb-7 grid-cols-2 gap-2.5 min-[53rem]:grid-cols-[1.2fr_1fr_1fr] sm:gap-3 lg:gap-4 ${locked ? "grid" : "hidden min-[56rem]:grid"}`}>
-        <section aria-label="Overall readiness" className="col-span-2 min-w-0 rounded-2xl border border-[#cbded0] bg-soft p-4 min-[53rem]:col-span-1 sm:p-5">
+      {pro && <ProjectVitals project={project} />}
+      <div className={`mb-7 grid-cols-2 gap-2.5 sm:gap-3 lg:gap-4 ${pro ? "" : "min-[53rem]:grid-cols-[1.2fr_1fr_1fr]"} ${locked ? "grid" : "hidden min-[56rem]:grid"}`}>
+        {!pro && <section aria-label="Overall readiness" className="col-span-2 min-w-0 rounded-2xl border border-[#cbded0] bg-soft p-4 min-[53rem]:col-span-1 sm:p-5">
           <h3 className="text-sm font-semibold text-accent sm:text-base">Overall readiness</h3>
           <p className={readiness.percentage === null ? "mt-3 text-lg font-semibold text-accent" : "mt-2 text-4xl leading-none font-semibold tracking-tight text-accent tabular-nums"}>
             {readiness.label}
@@ -271,16 +284,16 @@ export function ProjectOverview({ project, aiEnabled = false, onAction }: {
             <progress aria-label="Overall readiness" value={readiness.percentage} max={100} className="mt-3 block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-[#d2e2d5] [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-[#d2e2d5] [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-accent" />
           )}
           {locked && active > 0 && <p className="mt-3 text-xs text-accent">{done} of {active} active items done{!wrapped && <> · {openMustHaves} {openMustHaves === 1 ? "must-have" : "must-haves"} open</>}</p>}
-        </section>
+        </section>}
         <CountCard title="Original scope" counts={counts.original} wrapped={wrapped} />
         <CountCard title="Added work" counts={counts.added} wrapped={wrapped} />
       </div>
 
       {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
-      {wrapped && <WrapUpExports project={project} />}
+      {wrapped && <WrapUpExports project={project} pro={pro} />}
       {locked ? (
         <div className="space-y-4">
-          <LockedChecklists scope={scope} wrapped={wrapped} rowActions={trackingActions} onAdd={() => openDialog({ type: "add-work" })} />
+          <LockedChecklists scope={scope} wrapped={wrapped} rowActions={trackingActions} hours={hours} onAdd={() => openDialog({ type: "add-work" })} />
           {project.notes.trim() && (
             <details className="rounded-2xl border border-line bg-white px-4 py-4 sm:px-5">
               <summary className="cursor-pointer text-sm font-semibold text-accent">Original notes</summary>
@@ -297,19 +310,22 @@ export function ProjectOverview({ project, aiEnabled = false, onAction }: {
           <div id="draft-notes-panel" className={`min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5 ${draftPanel === "notes" ? "" : "hidden min-[56rem]:block"}`}>
             <label htmlFor="project-notes" className="text-base font-semibold">Original notes</label>
             <textarea id="project-notes" rows={9} placeholder="Paste requirements from chat or email" value={project.notes} onChange={(event) => apply({ type: "save-notes", notes: event.target.value })} className="mt-3 block w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm leading-relaxed" />
+            {pro && <BriefUpload onText={(text) => apply({ type: "save-notes", notes: project.notes ? project.notes + "\n\n" + text : text })} />}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className={primaryButton} onClick={generateLocally}>Generate checklist</button>
               {aiEnabled && <button type="button" className={`${secondaryButton} disabled:opacity-45`} disabled={!trimChecklistText(project.notes)} onClick={() => setShowAiDraft(true)}>Generate with AI</button>}
             </div>
           </div>
           <div id="draft-checklist-panel" className={draftPanel === "checklist" ? "" : "hidden min-[56rem]:block"}>
-            <Checklist title="Draft checklist" items={scope.items} empty="Generate a checklist from your notes or add an item manually." rowActions={draftActions}
+            <Checklist title="Draft checklist" items={scope.items} empty="Generate a checklist from your notes or add an item manually." rowActions={draftActions} hours={hours}
               headerAction={<button type="button" className={secondaryButton} onClick={() => openDialog({ type: "add-draft-item" })}>Add item</button>} />
           </div>
         </div>
       )}
-      {dialog && <WorkspaceDialog state={dialog} project={project} onAction={run} onClose={() => setDialog(undefined)} />}
-      {showAiDraft && scope.phase === "draft" && <AiDraftDialog notes={project.notes} existingItems={scope.items} onAction={run} onClose={() => setShowAiDraft(false)} onLocal={generateLocally} />}
+      {pro && <ProjectTimeline project={project} />}
+      {pro && <SignOffReport project={project} />}
+      {dialog && <WorkspaceDialog state={dialog} project={project} pro={pro} onAction={run} onClose={() => setDialog(undefined)} />}
+      {showAiDraft && scope.phase === "draft" && <AiDraftDialog notes={project.notes} existingItems={scope.items} provider={aiProvider} onAction={run} onClose={() => { setShowAiDraft(false); if (initialAi) window.history.replaceState(null, "", window.location.pathname); }} onLocal={generateLocally} />}
     </article>
   );
 }

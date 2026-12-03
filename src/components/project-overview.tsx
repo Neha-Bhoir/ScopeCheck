@@ -5,6 +5,7 @@ import type { Project, ProjectAction } from "../lib/projects";
 import { filterScope, getReadiness, getScopeCounts, type LockedScope, type ScopeCounts, type ScopeFilter, type ScopeItem } from "../lib/scope";
 import { EmptyState } from "./empty-state";
 import { WorkspaceDialog, type WorkspaceDialogState } from "./workspace-dialog";
+import { AiDraftDialog } from "./ai-draft-dialog";
 
 const statuses = ["done", "open", "dropped"] as const;
 const statusLabels = { done: "Done", open: "Open", dropped: "Dropped" };
@@ -185,8 +186,9 @@ function WrapUpExports({ project }: { project: Project }) {
   );
 }
 
-export function ProjectOverview({ project, onAction }: {
+export function ProjectOverview({ project, aiEnabled = false, onAction }: {
   project: Project;
+  aiEnabled?: boolean;
   onAction: (action: ProjectAction) => string | undefined;
 }) {
   const { scope } = project;
@@ -195,6 +197,7 @@ export function ProjectOverview({ project, onAction }: {
   const readiness = getReadiness(scope);
   const counts = getScopeCounts(scope);
   const [dialog, setDialog] = useState<WorkspaceDialogState>();
+  const [showAiDraft, setShowAiDraft] = useState(false);
   const [error, setError] = useState("");
   const [selectedDraftPanel, setDraftPanel] = useState<"notes" | "checklist">();
   const draftPanel = selectedDraftPanel ?? (!locked && scope.items.length ? "checklist" : "notes");
@@ -205,7 +208,10 @@ export function ProjectOverview({ project, onAction }: {
 
   function run(action: ProjectAction) {
     const failure = onAction(action);
-    if (!failure && action.type === "generate-draft") setDraftPanel("checklist");
+    if (!failure && (action.type === "generate-draft" || action.type === "apply-ai-draft")) {
+      setError("");
+      setDraftPanel("checklist");
+    }
     return failure;
   }
 
@@ -216,6 +222,11 @@ export function ProjectOverview({ project, onAction }: {
   function openDialog(state: WorkspaceDialogState) {
     setError("");
     setDialog(state);
+  }
+
+  function generateLocally() {
+    if (scope.phase === "draft" && scope.items.length && trimChecklistText(project.notes)) openDialog({ type: "generate-draft" });
+    else apply({ type: "generate-draft" });
   }
 
   function draftActions(item: DisplayItem) {
@@ -286,10 +297,10 @@ export function ProjectOverview({ project, onAction }: {
           <div id="draft-notes-panel" className={`min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5 ${draftPanel === "notes" ? "" : "hidden min-[56rem]:block"}`}>
             <label htmlFor="project-notes" className="text-base font-semibold">Original notes</label>
             <textarea id="project-notes" rows={9} placeholder="Paste requirements from chat or email" value={project.notes} onChange={(event) => apply({ type: "save-notes", notes: event.target.value })} className="mt-3 block w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm leading-relaxed" />
-            <button type="button" className={`${secondaryButton} mt-3`} onClick={() => {
-              if (scope.items.length && trimChecklistText(project.notes)) openDialog({ type: "generate-draft" });
-              else apply({ type: "generate-draft" });
-            }}>Generate checklist</button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className={primaryButton} onClick={generateLocally}>Generate checklist</button>
+              {aiEnabled && <button type="button" className={`${secondaryButton} disabled:opacity-45`} disabled={!trimChecklistText(project.notes)} onClick={() => setShowAiDraft(true)}>Generate with AI</button>}
+            </div>
           </div>
           <div id="draft-checklist-panel" className={draftPanel === "checklist" ? "" : "hidden min-[56rem]:block"}>
             <Checklist title="Draft checklist" items={scope.items} empty="Generate a checklist from your notes or add an item manually." rowActions={draftActions}
@@ -298,6 +309,7 @@ export function ProjectOverview({ project, onAction }: {
         </div>
       )}
       {dialog && <WorkspaceDialog state={dialog} project={project} onAction={run} onClose={() => setDialog(undefined)} />}
+      {showAiDraft && scope.phase === "draft" && <AiDraftDialog notes={project.notes} existingItems={scope.items} onAction={run} onClose={() => setShowAiDraft(false)} onLocal={generateLocally} />}
     </article>
   );
 }

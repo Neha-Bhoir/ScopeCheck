@@ -1,4 +1,5 @@
 import { draftChecklist, flagChecklistItems, trimChecklistText, type DraftChecklistFlag } from "./draftChecklist";
+import { readDraftSuggestions } from "./ai-draft";
 import {
   addWork, dropItem, lockBaseline, setItemStatus,
   type DraftScope, type LockedScope, type ScopeItemInput,
@@ -22,13 +23,11 @@ export type ProjectData = {
 };
 
 function draftScope(notes: string, projectId: string): ProjectDraft {
-  return {
-    phase: "draft",
-    items: draftChecklist(notes).map((item, index) => ({
-      ...item,
-      id: `${projectId}-item-${index + 1}`,
-    })),
-  };
+  return makeDraft(draftChecklist(notes), projectId);
+}
+
+function makeDraft(items: readonly Omit<ProjectDraftItem, "id">[], projectId: string): ProjectDraft {
+  return { phase: "draft", items: items.map((item, index) => ({ ...item, id: `${projectId}-item-${index + 1}` })) };
 }
 
 export function createProject(title: string, notes = ""): Project {
@@ -48,6 +47,7 @@ export function createProject(title: string, notes = ""): Project {
 export type ProjectAction =
   | { type: "save-notes"; notes: string }
   | { type: "generate-draft" | "lock" }
+  | { type: "apply-ai-draft"; notes: string; expectedItems: readonly ProjectDraftItem[]; items: readonly Omit<ProjectDraftItem, "id">[] }
   | ({ type: "add-draft-item" | "edit-draft-item" } & ScopeItemInput)
   | { type: "remove-draft-item"; id: string }
   | { type: "set-status"; id: string; status: "done" | "open" }
@@ -60,11 +60,16 @@ function requireDraft(project: Project): ProjectDraft {
   return project.scope;
 }
 
-function withDraftItems(project: Project, items: readonly ScopeItemInput[]): Project {
+function withDraftItems(project: Project, items: readonly ProjectDraftItem[], previous: readonly ProjectDraftItem[]): Project {
   const reviewed = flagChecklistItems(items.map((item) => item.text));
+  const oldFlags = flagChecklistItems(previous.map((item) => item.text));
+  const extraFlags = new Map(previous.map((item, index) => [item.id, item.flags?.filter((flag) => !oldFlags[index].flags.includes(flag)) ?? []]));
   return {
     ...project,
-    scope: { phase: "draft", items: items.map((item, index) => ({ ...item, flags: reviewed[index].flags })) },
+    scope: { phase: "draft", items: items.map((item, index) => ({
+      ...item,
+      flags: [...new Set([...reviewed[index].flags, ...(item.flags ? extraFlags.get(item.id) ?? [] : [])])],
+    })) },
   };
 }
 
@@ -85,6 +90,15 @@ export function applyProjectAction(project: Project, action: ProjectAction): Pro
       if (!scope.items.length) throw new Error("No checklist items were found. Revise the notes or add an item manually.");
       return { ...project, scope };
     }
+    case "apply-ai-draft": {
+      const draft = requireDraft(project);
+      if (project.notes !== action.notes || JSON.stringify(draft.items) !== JSON.stringify(action.expectedItems)) {
+        throw new Error("The notes or checklist changed. Close these suggestions and generate a new draft.");
+      }
+      const items = readDraftSuggestions({ items: action.items });
+      if (!items?.length) throw new Error("There are no actionable AI suggestions to apply.");
+      return { ...project, scope: makeDraft(items, project.id) };
+    }
     case "add-draft-item":
     case "edit-draft-item":
     case "remove-draft-item": {
@@ -94,14 +108,14 @@ export function applyProjectAction(project: Project, action: ProjectAction): Pro
         throw new Error(action.type === "add-draft-item" ? "This item already exists." : "This draft item could not be found.");
       }
       if (action.type === "remove-draft-item") {
-        return withDraftItems(project, items.filter((item) => item.id !== action.id));
+        return withDraftItems(project, items.filter((item) => item.id !== action.id), items);
       }
       const text = trimChecklistText(action.text);
       if (!text) throw new Error("Enter wording for the checklist item.");
       const item = { id: action.id, text, priority: action.priority };
       return withDraftItems(project, action.type === "add-draft-item"
         ? [...items, item]
-        : items.map((existing) => existing.id === item.id ? item : existing));
+        : items.map((existing) => existing.id === item.id ? (existing.text === text ? { ...existing, priority: item.priority } : item) : existing), items);
     }
     case "lock":
       return { ...project, scope: lockBaseline(project.scope) };

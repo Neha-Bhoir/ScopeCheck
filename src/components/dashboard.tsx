@@ -12,8 +12,18 @@ export function Dashboard() {
   const [storageNotice, setStorageNotice] = useState("");
   const [formError, setFormError] = useState("");
   const [resetNotice, setResetNotice] = useState("");
+  const [aiEnabled, setAiEnabled] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const resetDialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/ai-draft", { signal: controller.signal, cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((status) => { if (!controller.signal.aborted) setAiEnabled(status?.enabled === true); })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const result = loadProjects();
@@ -143,7 +153,7 @@ export function Dashboard() {
 
         <div className="min-w-0">
           {storageNotice && <p role="status" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">{storageNotice}</p>}
-          {selected && <ProjectOverview key={selected.id} project={selected} onAction={(action) => runAction(selected.id, action)} />}
+          {selected && <ProjectOverview key={selected.id} project={selected} aiEnabled={aiEnabled} onAction={(action) => runAction(selected.id, action)} />}
           {data && !selected && (
             <EmptyState title="No projects yet" description="Start a project to turn requirements from chat or email into a checklist.">
               <button type="button" onClick={openProjectForm} className="min-h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-ink">Create a project</button>

@@ -1,0 +1,16 @@
+# Gemini deployment and quotas
+
+## Model selection
+
+Verified on December 3, 2026. The default, `gemini-3.1-flash-lite`, is a stable, low-cost text model with structured output support. Google lists free standard text input and output for it and includes India in the Gemini API availability list. Set the server-only `GEMINI_MODEL` to override the default. Check model availability for the project and deployment region before enabling it. [Model capabilities](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite) · [Pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite) · [Regions](https://ai.google.dev/gemini-api/docs/available-regions) · [Structured output](https://ai.google.dev/gemini-api/docs/structured-output)
+
+Google applies free usage limits per project and model, including requests per minute, input tokens per minute, and requests per day where applicable. Daily request quotas reset at midnight Pacific time. Check the project’s current limits in AI Studio before choosing an ingress budget. Google may use free-tier content to improve its products. Only send non-sensitive, non-confidential material. [Rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) · [Your active quotas](https://aistudio.google.com/rate-limit) · [Terms](https://ai.google.dev/gemini-api/terms)
+
+## Netlify setup
+
+1. Deploy with `AI_DRAFT_ENABLED` unset or `false`. Keep the key out of the repository, `netlify.toml`, build logs, and any `NEXT_PUBLIC_` variable.
+2. Test the hosted rate limit on a protected preview before adding a shared API key. The included [Netlify Edge Function](../netlify/edge-functions/ai-draft-rate-limit.ts) limits `/api/ai-draft` to five requests per minute per IP and domain. Verify that excess requests get HTTP 429, that the limiter covers every public hostname, and that no direct function URL bypasses it. ScopeCheck has no account authentication. Before exposing a shared key, also use site access protection or a shared site-wide request cap sized for your Gemini project’s quota. A per-IP limit alone can be exhausted by distributed traffic. [Netlify rate limiting](https://docs.netlify.com/manage/security/secure-access-to-sites/rate-limiting/)
+3. In the Netlify dashboard, set `GEMINI_API_KEY` as a secret scoped to **Functions** for the intended deploy context. Set `GEMINI_MODEL` there if you need an override. After confirming ingress protection, set `AI_DRAFT_PROTECTED=true` and `AI_DRAFT_ENABLED=true` in the same context, then redeploy. The protection flag records an operator’s verification. Netlify’s ingress rules enforce the limit. Leave both flags disabled on the public site until those controls are in place. [Netlify environment variables](https://docs.netlify.com/build/environment-variables/overview/)
+4. Smoke-test with a synthetic prompt only. Confirm the local parser works with AI disabled and the AI route stays closed when either production flag is unset. To turn it off, set `AI_DRAFT_ENABLED=false` and redeploy.
+
+ScopeCheck accepts up to 6,000 characters of reviewed text and 24 suggestions. It caps provider output and stops waiting after 15 seconds. A quota or timeout error leaves the original draft available for local generation or manual editing.

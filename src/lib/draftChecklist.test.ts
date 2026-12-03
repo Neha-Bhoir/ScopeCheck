@@ -5,8 +5,19 @@ describe("draftChecklist", () => {
   it("turns a client paragraph into sentence, semicolon, and list items", () => {
     const notes = "Hi, please we need a home page, contact form, and login. Also add reports; can you enable alerts? Thanks!";
     expect(draftChecklist(notes).map(({ text }) => text)).toEqual([
-      "A home page", "Contact form", "Login.", "Reports", "Enable alerts?",
+      "Home page", "Contact form", "Login", "Reports", "Enable alerts?",
     ]);
+  });
+
+  it("extracts separate short items from copied WhatsApp requests without an Oxford comma", () => {
+    expect(draftChecklist("[17:20, 03/12/2026] Priya: Hi, we want a homepage, contact form and login").map(({ text }) => text)).toEqual([
+      "Homepage", "Contact form", "Login",
+    ]);
+  });
+
+  it("splits plain requests joined by and while preserving fields and grouped details", () => {
+    expect(draftChecklist("We need a homepage and a login. Add a contact form with name and email. Add reports and send a weekly email.")
+      .map(({ text }) => text)).toEqual(["Homepage", "Login", "Add a contact form with name and email.", "Add reports", "Send a weekly email"]);
   });
 
   it("guesses priority per item and flags subjective wording", () => {

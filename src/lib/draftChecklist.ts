@@ -14,7 +14,11 @@ const paddingCharacter = /[\s\u200B\u2060]/;
 const invisibleSpacing = /[\u200B\u2060\uFEFF]/g;
 const vagueWording = /^(?:maybe|perhaps)\b|\b(?:tbd|to be (?:decided|determined|confirmed)|as needed|if possible|or similar|fast|modern|attractive|user[- ]friendly|clean)\b|(?:\?|\betc\.?)$/i;
 const greeting = /^(?:[Hh]i|[Hh]ello|[Hh]ey)(?:\s+\p{Lu}[\p{L}’'-]*){0,2}\s*[,!:]\s*/u;
-const filler = /^(?:hi|hello|hey|please|we need(?:\s+to)?|also add|can you|could you|would you)\b[\s,:-]*/i;
+const filler = /^(?:hi|hello|hey|please|(?:we|i)\s+(?:need|want|would like)(?:\s+to)?|also add|can you|could you|would you)\b[\s,:-]*/i;
+const chatHeader = /^(?:\[\d[\d /.:,\-]*(?:\s?[ap]m)?\]|\d[\d /.:,\-]*(?:\s?[ap]m)?\s+-)\s+[^:\r\n]{1,60}:\s*/i;
+const requestList = /\b(?:we|i)\s+(?:need|want|would like)\b/i;
+const groupedDetail = /\b(?:with|using|including|between|such as|for|where|when|so that|if)\b/i;
+const actionStart = /^(?:add|build|create|design|enable|export|fix|include|publish|remove|send|set up|show|support|update)\s+\S/i;
 const abbreviation = /\b(?:mr|mrs|ms|dr|prof|vs|e\.g|i\.e|a\.m|p\.m)\.$/i;
 const attachedClause = /^(?:(?:and\s+)?(?:if|when|where|because|with|using|including|which|so that)\b|optional[.!?]*$|later[.!?]*$)/i;
 const descriptionWord = /\b(?:fast|modern|attractive|user[- ]friendly|clean)$/i;
@@ -94,8 +98,15 @@ function sentences(text: string): string[] {
 }
 
 function listItems(sentence: string): string[] {
-  const text = stripFiller(trimChecklistText(sentence).replace(greeting, ""));
+  const request = trimChecklistText(sentence).replace(greeting, "");
+  const text = stripFiller(request);
+  const isRequestList = requestList.test(request);
   const parts = splitOutsideGroups(text, (index) => {
+    if (/^\sand\s$/i.test(text.slice(index - 3, index + 2))) {
+      const next = text.slice(index + 1).trimStart();
+      const current = text.slice(text.lastIndexOf(",", index) + 1, index - 2);
+      if (actionStart.test(next) || (isRequestList && current.trim() && !groupedDetail.test(current))) return index - 2;
+    }
     if (text[index] !== ",") return -1;
     const next = text[index + 1] ?? "";
     return /\d/.test(text[index - 1] ?? "") && /\d/.test(next) ? -1 : index;
@@ -110,7 +121,7 @@ function listItems(sentence: string): string[] {
       items.push(items.length ? current.replace(/^and\s+/i, "") : current);
     }
   }
-  return items;
+  return items.length > 1 ? items.map((item) => item.replace(/^(?:a|an)\s+/i, "").replace(/[.!]+$/, "")) : items;
 }
 
 function stripFiller(text: string): string {
@@ -133,7 +144,7 @@ function guessPriority(text: string): ScopePriority {
 export function draftChecklist(notes: string): DraftChecklistItem[] {
   const items = new Map<string, string>();
   for (const line of notes.split(/\r\n?|[\n\u2028\u2029]/)) {
-    const withoutListMarker = trimChecklistText(line).replace(listMarker, "");
+    const withoutListMarker = trimChecklistText(line).replace(chatHeader, "").replace(listMarker, "");
     const text = trimChecklistText(withoutListMarker).replace(taskMarker, "");
     for (const sentence of sentences(text)) {
       for (const part of listItems(sentence)) {

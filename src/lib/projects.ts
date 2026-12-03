@@ -121,15 +121,20 @@ export function applyProjectAction(project: Project, action: ProjectAction): Pro
   }
 }
 
+const studioId = "sample-studio-bookings";
+const eventId = "sample-market-registration";
+
+export function isSampleProject(id: string): boolean {
+  return id === studioId || id === eventId;
+}
+
 function sampleProjects(): Project[] {
-  const studioId = "sample-studio-bookings";
   const studioNotes = [
     "- Let clients book an available appointment online.",
     "- Send a confirmation email after booking.",
     "- Maybe add a text reminder before the appointment.",
   ].join("\n");
 
-  const eventId = "sample-market-registration";
   const eventNotes = [
     "- Publish a registration form for market vendors.",
     "- Send acceptance emails to approved vendors.",
@@ -172,9 +177,8 @@ export function loadSampleProjects(data: ProjectData): ProjectData {
 
 export function resetSampleProjects(data: ProjectData): ProjectData {
   const samples = sampleProjects();
-  const sampleIds = new Set(samples.map((project) => project.id));
   return {
-    projects: [...data.projects.filter((project) => !sampleIds.has(project.id)), ...samples],
+    projects: [...data.projects.filter((project) => !isSampleProject(project.id)), ...samples],
     samplesLoaded: true,
   };
 }

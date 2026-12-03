@@ -144,6 +144,14 @@ describe("dashboard counts", () => {
 describe("scope filters", () => {
   const scope = addWork(lockBaseline(draft), report, addedAt);
 
+  it("shows open work and narrows must-haves without counting done, dropped, or wrapped items", () => {
+    const added = addWork(scope, { id: "optional", text: "Add a theme", priority: "nice-to-have" }, addedAt);
+    const updated = dropItem(setItemStatus(added, "login", "done"), "theme", "Deferred");
+    expect(filterScope(updated, "open", false).added.map((item) => item.id)).toEqual([report.id, "optional"]);
+    expect(filterScope(updated, "open-must-haves", false)).toEqual({ original: [], added: [updated.addedWork[0]] });
+    expect(filterScope(updated, "open-must-haves", true)).toEqual({ original: [], added: [] });
+  });
+
   it("includes the right scope sections for all, original, and added work", () => {
     expect(filterScope(scope, "all", false)).toEqual({ original: scope.baseline, added: scope.addedWork });
     expect(filterScope(scope, "original", false)).toEqual({ original: scope.baseline, added: [] });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { applyProjectAction, createProject, loadSampleProjects, resetSampleProjects, type ProjectAction, type ProjectData } from "../lib/projects";
+import { applyProjectAction, createProject, isSampleProject, loadSampleProjects, resetSampleProjects, type ProjectAction, type ProjectData } from "../lib/projects";
 import { loadProjects, updateStoredProjects } from "../lib/storage";
 import { EmptyState } from "./empty-state";
 import { ProjectOverview } from "./project-overview";
@@ -29,6 +29,7 @@ export function Dashboard() {
 
   const projects = data?.projects ?? [];
   const selected = projects.find((project) => project.id === selectedId)
+    ?? projects.find((project) => !isSampleProject(project.id))
     ?? projects.find((project) => project.scope.phase === "locked")
     ?? projects[0];
 
@@ -113,8 +114,8 @@ export function Dashboard() {
         <section aria-labelledby="projects-heading" className="min-w-0 lg:border-r lg:border-line lg:pr-6">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 id="projects-heading" className="text-base font-semibold">Projects</h2>
-            <button type="button" disabled={!data} onClick={openProjectForm} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold text-accent hover:bg-soft disabled:opacity-50 sm:px-3">
-              <span aria-hidden="true" className="text-base leading-none">+</span> New project
+            <button type="button" disabled={!data} onClick={openProjectForm} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-accent px-2.5 text-xs font-semibold text-white hover:bg-ink disabled:opacity-50 sm:px-3">
+              Start a project
             </button>
           </div>
           {!data && <p role="status" className="text-sm text-muted">Loading projects…</p>}
@@ -123,6 +124,7 @@ export function Dashboard() {
               <li key={project.id} className="min-w-0">
                 <button type="button" aria-pressed={selected?.id === project.id} onClick={() => setSelectedId(project.id)} className="flex min-h-19 w-full flex-col justify-center gap-1 rounded-xl border border-line bg-white px-3.5 py-2.5 text-left hover:border-accent/50 aria-pressed:border-accent/45 aria-pressed:bg-soft">
                   <span className="text-sm leading-snug font-semibold [overflow-wrap:anywhere]">{project.title}</span>
+                  {isSampleProject(project.id) && <span className="text-xs font-semibold text-accent">Sample</span>}
                   <span className="text-xs text-muted">{project.wrappedAt ? "Wrapped up" : project.scope.phase === "locked" ? "Baseline locked" : "Draft checklist"}</span>
                 </button>
               </li>
@@ -130,7 +132,10 @@ export function Dashboard() {
           </ul>
           {data && (
             <div className="mt-4 border-t border-line pt-3">
-              <button type="button" onClick={() => { setResetNotice(""); resetDialog.current?.showModal(); }} className="min-h-10 rounded-lg px-2 text-left text-xs font-semibold text-accent hover:bg-soft">Reset sample projects</button>
+              <details className="text-xs text-muted">
+                <summary className="cursor-pointer rounded-lg px-2 py-2 font-semibold">Sample options</summary>
+                <button type="button" onClick={() => { setResetNotice(""); resetDialog.current?.showModal(); }} className="min-h-10 rounded-lg px-2 text-left font-semibold text-accent hover:bg-soft">Reset sample projects</button>
+              </details>
               {resetNotice && <p role="status" className="px-2 text-xs text-muted">{resetNotice}</p>}
             </div>
           )}

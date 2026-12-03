@@ -24,3 +24,5 @@ npm test
 ## Architecture
 
 See the [architecture diagram](docs/architecture.svg) for how the UI, project logic, and browser storage fit together.
+
+See the [changelog](CHANGELOG.md) for recent updates.

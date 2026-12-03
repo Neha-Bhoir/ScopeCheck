@@ -106,7 +106,7 @@ export function dropItem(scope: Scope, id: string, reason: string): LockedScope 
 
 export type ScopeCounts = Record<ScopeItem["status"], number>;
 
-export type ScopeFilter = "all" | "original" | "added" | "missed" | "dropped";
+export type ScopeFilter = "all" | "original" | "added" | "open" | "open-must-haves" | "missed" | "dropped";
 
 export function filterScope(scope: LockedScope, filter: ScopeFilter, wrapped: boolean): {
   original: readonly ScopeItem[];
@@ -116,6 +116,12 @@ export function filterScope(scope: LockedScope, filter: ScopeFilter, wrapped: bo
     case "all": return { original: scope.baseline, added: scope.addedWork };
     case "original": return { original: scope.baseline, added: [] };
     case "added": return { original: [], added: scope.addedWork };
+    case "open":
+    case "open-must-haves": {
+      if (wrapped) return { original: [], added: [] };
+      const matches = (item: ScopeItem) => item.status === "open" && (filter === "open" || item.priority === "must-have");
+      return { original: scope.baseline.filter(matches), added: scope.addedWork.filter(matches) };
+    }
     case "missed":
       if (!wrapped) return { original: [], added: [] };
       return {

@@ -16,6 +16,8 @@ const filters: readonly { id: ScopeFilter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "original", label: "Original Scope" },
   { id: "added", label: "Added Work" },
+  { id: "open", label: "Open" },
+  { id: "open-must-haves", label: "Open must-haves" },
   { id: "missed", label: "Missed" },
   { id: "dropped", label: "Dropped" },
 ];
@@ -96,7 +98,9 @@ function LockedChecklists({ scope, wrapped, rowActions, onAdd }: {
   rowActions: (item: DisplayItem) => ReactNode;
   onAdd: () => void;
 }) {
-  const [filter, setFilter] = useState<ScopeFilter>("all");
+  const [selectedFilter, setFilter] = useState<ScopeFilter>("all");
+  const activeFilters = wrapped ? filters.filter(({ id }) => id !== "open" && id !== "open-must-haves") : filters;
+  const filter = activeFilters.some(({ id }) => id === selectedFilter) ? selectedFilter : "all";
   const { original, added } = filterScope(scope, filter, wrapped);
   const showOriginal = filter === "all" || filter === "original" || original.length > 0;
   const showAdded = filter === "all" || filter === "added" || added.length > 0;
@@ -104,14 +108,14 @@ function LockedChecklists({ scope, wrapped, rowActions, onAdd }: {
   return (
     <>
       <div role="group" aria-label="Filter checklist" className="flex flex-wrap gap-1 self-start rounded-xl border border-line bg-white p-1">
-        {filters.map(({ id, label }) => (
+        {activeFilters.map(({ id, label }) => (
           <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className="min-h-9 rounded-lg px-3 text-sm font-semibold text-muted hover:bg-canvas aria-pressed:bg-soft aria-pressed:text-accent">
             {label}
           </button>
         ))}
       </div>
       {!showOriginal && !showAdded && (
-        <EmptyState title={filter === "missed" ? "No missed items" : "No dropped items"}
+        <EmptyState title={filter === "missed" ? "No missed items" : filter === "dropped" ? "No dropped items" : filter === "open-must-haves" ? "No open must-haves" : "No open items"}
           description={filter === "missed" && !wrapped ? "Open items count as missed after wrap-up." : undefined} />
       )}
       {showOriginal && <Checklist title="Original checklist" items={original} empty="No checklist items yet." wrapped={wrapped} rowActions={rowActions} />}
@@ -192,9 +196,21 @@ export function ProjectOverview({ project, onAction }: {
   const counts = getScopeCounts(scope);
   const [dialog, setDialog] = useState<WorkspaceDialogState>();
   const [error, setError] = useState("");
+  const [selectedDraftPanel, setDraftPanel] = useState<"notes" | "checklist">();
+  const draftPanel = selectedDraftPanel ?? (!locked && scope.items.length ? "checklist" : "notes");
+  const done = counts.original.done + counts.added.done;
+  const active = done + counts.original.open + counts.added.open;
+  const required = locked && !wrapped ? filterScope(scope, "open-must-haves", false) : undefined;
+  const openMustHaves = required ? required.original.length + required.added.length : 0;
+
+  function run(action: ProjectAction) {
+    const failure = onAction(action);
+    if (!failure && action.type === "generate-draft") setDraftPanel("checklist");
+    return failure;
+  }
 
   function apply(action: ProjectAction) {
-    setError(onAction(action) ?? "");
+    setError(run(action) ?? "");
   }
 
   function openDialog(state: WorkspaceDialogState) {
@@ -234,7 +250,7 @@ export function ProjectOverview({ project, onAction }: {
         ))}
       </header>
 
-      <div className="mb-7 grid grid-cols-2 gap-2.5 min-[53rem]:grid-cols-[1.2fr_1fr_1fr] sm:gap-3 lg:gap-4">
+      <div className={`mb-7 grid-cols-2 gap-2.5 min-[53rem]:grid-cols-[1.2fr_1fr_1fr] sm:gap-3 lg:gap-4 ${locked ? "grid" : "hidden min-[56rem]:grid"}`}>
         <section aria-label="Overall readiness" className="col-span-2 min-w-0 rounded-2xl border border-[#cbded0] bg-soft p-4 min-[53rem]:col-span-1 sm:p-5">
           <h3 className="text-sm font-semibold text-accent sm:text-base">Overall readiness</h3>
           <p className={readiness.percentage === null ? "mt-3 text-lg font-semibold text-accent" : "mt-2 text-4xl leading-none font-semibold tracking-tight text-accent tabular-nums"}>
@@ -243,6 +259,7 @@ export function ProjectOverview({ project, onAction }: {
           {readiness.percentage !== null && (
             <progress aria-label="Overall readiness" value={readiness.percentage} max={100} className="mt-3 block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-[#d2e2d5] [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-[#d2e2d5] [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-accent" />
           )}
+          {locked && active > 0 && <p className="mt-3 text-xs text-accent">{done} of {active} active items done{!wrapped && <> · {openMustHaves} {openMustHaves === 1 ? "must-have" : "must-haves"} open</>}</p>}
         </section>
         <CountCard title="Original scope" counts={counts.original} wrapped={wrapped} />
         <CountCard title="Added work" counts={counts.added} wrapped={wrapped} />
@@ -262,7 +279,11 @@ export function ProjectOverview({ project, onAction }: {
         </div>
       ) : (
         <div className="grid items-start gap-4 min-[56rem]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <div className="min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5">
+          <div role="group" aria-label="Draft view" className="flex gap-2 min-[56rem]:hidden">
+            <button type="button" aria-controls="draft-notes-panel" aria-pressed={draftPanel === "notes"} onClick={() => setDraftPanel("notes")} className={`${secondaryButton} aria-pressed:bg-soft`}>Notes</button>
+            <button type="button" aria-controls="draft-checklist-panel" aria-pressed={draftPanel === "checklist"} onClick={() => setDraftPanel("checklist")} className={`${secondaryButton} aria-pressed:bg-soft`}>Checklist</button>
+          </div>
+          <div id="draft-notes-panel" className={`min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5 ${draftPanel === "notes" ? "" : "hidden min-[56rem]:block"}`}>
             <label htmlFor="project-notes" className="text-base font-semibold">Original notes</label>
             <textarea id="project-notes" rows={9} placeholder="Paste requirements from chat or email" value={project.notes} onChange={(event) => apply({ type: "save-notes", notes: event.target.value })} className="mt-3 block w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm leading-relaxed" />
             <button type="button" className={`${secondaryButton} mt-3`} onClick={() => {
@@ -270,11 +291,13 @@ export function ProjectOverview({ project, onAction }: {
               else apply({ type: "generate-draft" });
             }}>Generate checklist</button>
           </div>
-          <Checklist title="Draft checklist" items={scope.items} empty="Generate a checklist from your notes or add an item manually." rowActions={draftActions}
-            headerAction={<button type="button" className={secondaryButton} onClick={() => openDialog({ type: "add-draft-item" })}>Add item</button>} />
+          <div id="draft-checklist-panel" className={draftPanel === "checklist" ? "" : "hidden min-[56rem]:block"}>
+            <Checklist title="Draft checklist" items={scope.items} empty="Generate a checklist from your notes or add an item manually." rowActions={draftActions}
+              headerAction={<button type="button" className={secondaryButton} onClick={() => openDialog({ type: "add-draft-item" })}>Add item</button>} />
+          </div>
         </div>
       )}
-      {dialog && <WorkspaceDialog state={dialog} project={project} onAction={onAction} onClose={() => setDialog(undefined)} />}
+      {dialog && <WorkspaceDialog state={dialog} project={project} onAction={run} onClose={() => setDialog(undefined)} />}
     </article>
   );
 }

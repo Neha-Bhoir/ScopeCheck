@@ -106,6 +106,30 @@ export function dropItem(scope: Scope, id: string, reason: string): LockedScope 
 
 export type ScopeCounts = Record<ScopeItem["status"], number>;
 
+export type ScopeFilter = "all" | "original" | "added" | "missed" | "dropped";
+
+export function filterScope(scope: LockedScope, filter: ScopeFilter, wrapped: boolean): {
+  original: readonly ScopeItem[];
+  added: readonly AddedScopeItem[];
+} {
+  switch (filter) {
+    case "all": return { original: scope.baseline, added: scope.addedWork };
+    case "original": return { original: scope.baseline, added: [] };
+    case "added": return { original: [], added: scope.addedWork };
+    case "missed":
+      if (!wrapped) return { original: [], added: [] };
+      return {
+        original: scope.baseline.filter((item) => item.status === "open"),
+        added: scope.addedWork.filter((item) => item.status === "open"),
+      };
+    case "dropped":
+      return {
+        original: scope.baseline.filter((item) => item.status === "dropped"),
+        added: scope.addedWork.filter((item) => item.status === "dropped"),
+      };
+  }
+}
+
 function countItems(items: readonly ScopeItem[]): ScopeCounts {
   const counts = { done: 0, open: 0, dropped: 0 };
   for (const item of items) counts[item.status]++;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addWork, dropItem, getReadiness, getScopeCounts, lockBaseline, setItemStatus, type DraftScope } from "./scope";
+import { addWork, dropItem, filterScope, getReadiness, getScopeCounts, lockBaseline, setItemStatus, type DraftScope } from "./scope";
 
 const draft: DraftScope = {
   phase: "draft",
@@ -138,5 +138,24 @@ describe("dashboard counts", () => {
       original: { done: 1, open: 0, dropped: 1 },
       added: { done: 0, open: 1, dropped: 0 },
     });
+  });
+});
+
+describe("scope filters", () => {
+  const scope = addWork(lockBaseline(draft), report, addedAt);
+
+  it("includes the right scope sections for all, original, and added work", () => {
+    expect(filterScope(scope, "all", false)).toEqual({ original: scope.baseline, added: scope.addedWork });
+    expect(filterScope(scope, "original", false)).toEqual({ original: scope.baseline, added: [] });
+    expect(filterScope(scope, "added", false)).toEqual({ original: [], added: scope.addedWork });
+  });
+
+  it("only counts open items as missed after wrap-up and keeps dropped work separate", () => {
+    const done = setItemStatus(scope, "login", "done");
+    const dropped = dropItem(done, "theme", "Deferred");
+
+    expect(filterScope(dropped, "missed", false)).toEqual({ original: [], added: [] });
+    expect(filterScope(dropped, "missed", true)).toEqual({ original: [], added: dropped.addedWork });
+    expect(filterScope(dropped, "dropped", true)).toEqual({ original: [dropped.baseline[1]], added: [] });
   });
 });

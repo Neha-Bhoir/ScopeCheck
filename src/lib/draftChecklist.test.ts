@@ -24,8 +24,26 @@ describe("draftChecklist", () => {
     ]);
   });
 
-  it.each(["", " \r\n\t\n", "-\n1)\n•"])("returns no items for blank notes %j", (notes) => {
+  it.each(["", " \r\n\t\n", "-\n1)\n•", "\u200B\u2060\u2028\uFEFF"])("returns no items for blank notes %j", (notes) => {
     expect(draftChecklist(notes)).toEqual([]);
+  });
+
+  it("collapses 50 copied duplicates and keeps the next distinct item", () => {
+    const lines = Array.from({ length: 50 }, (_, index) => index % 2
+      ? "\u200B• Send\u2060 the receipt"
+      : `${index + 1}. SEND   THE RECEIPT`);
+    lines.push("- Publish the refund policy");
+
+    expect(draftChecklist(lines.join("\u2028"))).toEqual([
+      { text: "SEND   THE RECEIPT", flags: [] },
+      { text: "Publish the refund policy", flags: [] },
+    ]);
+  });
+
+  it("strips invisible padding without removing internal word breaks from display text", () => {
+    expect(draftChecklist("\u200B- နှိပ်ပါ\u200Bလုပ်ဆောင်ရန်\u2060")).toEqual([
+      { text: "နှိပ်ပါ\u200Bလုပ်ဆောင်ရန်", flags: [] },
+    ]);
   });
 
   it("deduplicates by text, ignoring case and extra whitespace", () => {

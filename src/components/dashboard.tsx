@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { createProject, loadSampleProjects, type ProjectData } from "../lib/projects";
-import { loadProjects, saveProjects } from "../lib/storage";
+import { applyProjectAction, createProject, loadSampleProjects, resetSampleProjects, type ProjectAction, type ProjectData } from "../lib/projects";
+import { loadProjects, updateStoredProjects } from "../lib/storage";
+import { EmptyState } from "./empty-state";
 import { ProjectOverview } from "./project-overview";
 
 export function Dashboard() {
@@ -10,7 +11,9 @@ export function Dashboard() {
   const [selectedId, setSelectedId] = useState<string>();
   const [storageNotice, setStorageNotice] = useState("");
   const [formError, setFormError] = useState("");
+  const [resetNotice, setResetNotice] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
+  const resetDialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     const result = loadProjects();
@@ -29,6 +32,37 @@ export function Dashboard() {
     ?? projects.find((project) => project.scope.phase === "locked")
     ?? projects[0];
 
+  function persist(update: (current: ProjectData) => ProjectData) {
+    if (!data) return false;
+    const saved = storageNotice ? null : updateStoredProjects(update);
+    setData(saved ?? update(data));
+    setStorageNotice(saved ? "" : "Changes could not be saved. They are available for this session only.");
+    return Boolean(saved);
+  }
+
+  function confirmSampleReset() {
+    if (!data) return;
+    const saved = persist(resetSampleProjects);
+    setResetNotice(saved ? "Sample projects reset." : "Samples reset for this session.");
+    resetDialog.current?.close();
+  }
+
+  function runAction(id: string, action: ProjectAction): string | undefined {
+    if (!data) return "This project could not be found.";
+
+    try {
+      persist((current) => {
+        const project = current.projects.find((entry) => entry.id === id);
+        if (!project) throw new Error("This project could not be found.");
+
+        const updated = applyProjectAction(project, action);
+        return { ...current, projects: current.projects.map((entry) => entry.id === id ? updated : entry) };
+      });
+    } catch (error) {
+      return error instanceof Error ? error.message : "This change could not be made.";
+    }
+  }
+
   function submitProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!data) return;
@@ -43,13 +77,7 @@ export function Dashboard() {
 
     try {
       const project = createProject(title, String(fields.get("notes") ?? ""));
-      const next = { ...data, projects: [project, ...data.projects] };
-      if (saveProjects(next)) {
-        setStorageNotice("");
-      } else {
-        setStorageNotice("The project could not be saved. It is available for this session only.");
-      }
-      setData(next);
+      persist((current) => ({ ...current, projects: [project, ...current.projects] }));
       setSelectedId(project.id);
       setFormError("");
       form.reset();
@@ -95,21 +123,26 @@ export function Dashboard() {
               <li key={project.id} className="min-w-0">
                 <button type="button" aria-pressed={selected?.id === project.id} onClick={() => setSelectedId(project.id)} className="flex min-h-19 w-full flex-col justify-center gap-1 rounded-xl border border-line bg-white px-3.5 py-2.5 text-left hover:border-accent/50 aria-pressed:border-accent/45 aria-pressed:bg-soft">
                   <span className="text-sm leading-snug font-semibold [overflow-wrap:anywhere]">{project.title}</span>
-                  <span className="text-xs text-muted">{project.scope.phase === "locked" ? "Baseline locked" : "Draft checklist"}</span>
+                  <span className="text-xs text-muted">{project.wrappedAt ? "Wrapped up" : project.scope.phase === "locked" ? "Baseline locked" : "Draft checklist"}</span>
                 </button>
               </li>
             ))}
           </ul>
+          {data && (
+            <div className="mt-4 border-t border-line pt-3">
+              <button type="button" onClick={() => { setResetNotice(""); resetDialog.current?.showModal(); }} className="min-h-10 rounded-lg px-2 text-left text-xs font-semibold text-accent hover:bg-soft">Reset sample projects</button>
+              {resetNotice && <p role="status" className="px-2 text-xs text-muted">{resetNotice}</p>}
+            </div>
+          )}
         </section>
 
         <div className="min-w-0">
           {storageNotice && <p role="status" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">{storageNotice}</p>}
-          {selected && <ProjectOverview key={selected.id} project={selected} />}
+          {selected && <ProjectOverview key={selected.id} project={selected} onAction={(action) => runAction(selected.id, action)} />}
           {data && !selected && (
-            <section className="rounded-2xl border border-line bg-white p-6 sm:p-9">
-              <h2 className="text-2xl font-semibold tracking-tight">No projects yet</h2>
-              <p className="mt-2 text-sm text-muted">Create a project to turn your notes into a checklist.</p>
-            </section>
+            <EmptyState title="No projects yet" description="Start a project to turn requirements from chat or email into a checklist.">
+              <button type="button" onClick={openProjectForm} className="min-h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-ink">Create a project</button>
+            </EmptyState>
           )}
         </div>
       </main>
@@ -131,6 +164,15 @@ export function Dashboard() {
             <button type="submit" className="min-h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-ink">Create project</button>
           </div>
         </form>
+      </dialog>
+
+      <dialog ref={resetDialog} aria-labelledby="reset-samples-heading" className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-ink/35 sm:p-7">
+        <h2 id="reset-samples-heading" className="text-2xl font-semibold tracking-tight">Reset sample projects?</h2>
+        <p className="mt-3 text-sm leading-relaxed text-muted">Restore the two samples to their starting state. Your other projects are kept.</p>
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={() => resetDialog.current?.close()} className="min-h-11 rounded-lg px-4 text-sm font-semibold text-muted hover:bg-canvas">Cancel</button>
+          <button type="button" onClick={confirmSampleReset} className="min-h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-ink">Reset samples</button>
+        </div>
       </dialog>
     </>
   );

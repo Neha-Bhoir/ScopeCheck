@@ -1,0 +1,147 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { Project, ProjectAction } from "../lib/projects";
+import type { ScopeItemInput } from "../lib/scope";
+
+export type WorkspaceDialogState =
+  | { type: "generate-draft" | "lock" | "wrap-up" | "add-draft-item" | "add-work" }
+  | { type: "edit-draft-item" | "drop-item"; item: ScopeItemInput };
+
+const titles = {
+  "generate-draft": "Replace draft checklist?",
+  lock: "Lock the baseline?",
+  "wrap-up": "Wrap up project?",
+  "add-draft-item": "Add checklist item",
+  "add-work": "Add work",
+  "edit-draft-item": "Edit checklist item",
+  "drop-item": "Drop item?",
+};
+
+const submitLabels = {
+  "generate-draft": "Replace draft",
+  lock: "Confirm lock",
+  "wrap-up": "Confirm wrap-up",
+  "add-draft-item": "Add item",
+  "add-work": "Add work",
+  "edit-draft-item": "Save item",
+  "drop-item": "Drop item",
+};
+
+const fieldClass = "mt-2 block min-h-11 w-full rounded-lg border border-line bg-white px-3 py-2 font-normal";
+
+function WrapUpWarning({ scope }: { scope: Project["scope"] }) {
+  if (scope.phase !== "locked") return null;
+
+  const groups = [
+    { title: "Original scope", items: scope.baseline.filter((item) => item.status === "open") },
+    { title: "Added work", items: scope.addedWork.filter((item) => item.status === "open") },
+  ];
+  const count = groups[0].items.length + groups[1].items.length;
+
+  return count ? (
+    <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+      <p className="font-semibold">{count === 1 ? "1 open item will count as missed." : `${count} open items will count as missed.`}</p>
+      {groups.filter(({ items }) => items.length > 0).map(({ title, items }) => (
+        <div key={title}>
+          <p className="font-semibold">{title}</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            {items.map((item) => <li key={item.id} className="[overflow-wrap:anywhere]">{item.text}</li>)}
+          </ul>
+        </div>
+      ))}
+    </div>
+  ) : <p className="text-sm text-muted">There are no open items.</p>;
+}
+
+export function WorkspaceDialog({ state, project, onAction, onClose }: {
+  state: WorkspaceDialogState;
+  project: Project;
+  onAction: (action: ProjectAction) => string | undefined;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [error, setError] = useState("");
+  const isItemForm = state.type === "add-draft-item" || state.type === "edit-draft-item" || state.type === "add-work";
+  const item = "item" in state ? state.item : undefined;
+
+  useEffect(() => {
+    if (!ref.current?.open) ref.current?.showModal();
+  }, []);
+
+  function dismiss() {
+    ref.current?.close();
+    onClose();
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const text = String(fields.get("text") ?? "");
+    const reason = String(fields.get("reason") ?? "");
+    const priority = fields.get("priority") === "nice-to-have" ? "nice-to-have" : "must-have";
+    const at = new Date().toISOString();
+    let action: ProjectAction;
+
+    switch (state.type) {
+      case "add-draft-item":
+        action = { type: state.type, id: crypto.randomUUID(), text, priority };
+        break;
+      case "edit-draft-item":
+        action = { type: state.type, id: state.item.id, text, priority };
+        break;
+      case "add-work":
+        action = { type: state.type, id: crypto.randomUUID(), text, priority, reason, at };
+        break;
+      case "drop-item":
+        action = { type: state.type, id: state.item.id, reason };
+        break;
+      case "wrap-up":
+        action = { type: state.type, at };
+        break;
+      default:
+        action = { type: state.type };
+    }
+
+    const failure = onAction(action);
+    if (failure) setError(failure);
+    else dismiss();
+  }
+
+  return (
+    <dialog ref={ref} aria-labelledby="workspace-dialog-heading" onCancel={(event) => { event.preventDefault(); dismiss(); }} className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-ink/35 sm:p-7">
+      <form onSubmit={submit} className="space-y-5">
+        <h2 id="workspace-dialog-heading" className="text-2xl font-semibold tracking-tight">{titles[state.type]}</h2>
+        {state.type === "generate-draft" && <p className="text-sm text-muted">Generating a new checklist will replace the current draft and its edits.</p>}
+        {state.type === "lock" && <p className="text-sm text-muted">Locking fixes the original wording, priorities, and set of items. You can still update completion and record changes.</p>}
+        {state.type === "wrap-up" && <>
+          <WrapUpWarning scope={project.scope} />
+          <p className="text-sm text-muted">Confirm to save the final status and unlock the exports.</p>
+        </>}
+        {isItemForm && <>
+          <label className="block text-sm font-semibold">
+            Item wording
+            <textarea name="text" required rows={3} defaultValue={item?.text} className={fieldClass} />
+          </label>
+          <label className="block text-sm font-semibold">
+            Priority
+            <select name="priority" defaultValue={item?.priority ?? "must-have"} className={fieldClass}>
+              <option value="must-have">Must-have</option>
+              <option value="nice-to-have">Nice-to-have</option>
+            </select>
+          </label>
+        </>}
+        {state.type === "drop-item" && <p className="text-sm text-muted [overflow-wrap:anywhere]">{state.item.text}</p>}
+        {(state.type === "add-work" || state.type === "drop-item") && (
+          <label className="block text-sm font-semibold">
+            Reason {state.type === "add-work" && <span className="font-normal text-muted">(optional)</span>}
+            <textarea name="reason" rows={2} required={state.type === "drop-item"} className={fieldClass} />
+          </label>
+        )}
+        {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={dismiss} className="min-h-11 rounded-lg px-4 text-sm font-semibold text-muted hover:bg-canvas">Cancel</button>
+          <button type="submit" className="min-h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-ink">{submitLabels[state.type]}</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}

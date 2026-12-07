@@ -2,27 +2,29 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Columns3, FileChartColumn, LayoutDashboard, Plus, Settings, SquareCheck } from "lucide-react";
+import { Columns3, FileChartColumn, Inbox, LayoutDashboard, LayoutTemplate, Plus, Settings, SquareCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { applyProjectAction, createProject, isSampleProject, type Project, type ProjectAction, type ProjectData } from "../lib/projects";
+import { applyProjectAction, createProject, createProjectFromTemplate, isSampleProject, type Project, type ProjectAction, type ProjectData } from "../lib/projects";
 import { draftChecklist } from "../lib/draftChecklist";
-import { createDemoProjects, freeProjectLimit, recordProjectAction } from "../lib/pro";
+import { completeDemoStages, createDemoProjects, freeProjectLimit, recordProjectAction } from "../lib/pro";
 import { STORAGE_KEY, loadProjects, saveProjects, updateStoredProjects } from "../lib/storage";
 import { SignOut, UpgradeButton } from "./account-controls";
 import { BriefUpload } from "./brief-upload";
 import { EmptyState } from "./empty-state";
 import { ProjectOverview } from "./project-overview";
 import { WorkspaceList } from "./workspace-list";
+import { ChangeInbox, Templates } from "./advanced-workspace";
 
 type WorkspaceAccount = { id: string; email: string; plan: "free" | "pro"; demo: boolean; provider?: "gemini" | "openai" };
-const links = [[LayoutDashboard, "Overview", "/dashboard?view=list"], [Columns3, "Pipeline", "/dashboard"], [FileChartColumn, "Reports", "/dashboard?view=reports"], [Settings, "Settings", "/settings"]] as const;
+const links = [[LayoutDashboard, "Overview", "/dashboard?view=list"], [Columns3, "Pipeline", "/dashboard"], [LayoutTemplate, "Templates", "/dashboard?view=templates"], [Inbox, "Change Requests", "/dashboard?view=changes"], [FileChartColumn, "Reports", "/dashboard?view=reports"], [Settings, "Settings", "/settings"]] as const;
 
-export function Dashboard({ account, projectId, initialView = "pipeline", reports = false, extract = false, localDemo = false }: {
-  account: WorkspaceAccount; projectId?: string; initialView?: "list" | "pipeline"; reports?: boolean; extract?: boolean; localDemo?: boolean;
+export function Dashboard({ account, projectId, initialView = "pipeline", reports = false, extract = false, localDemo = false, section }: {
+  account: WorkspaceAccount; projectId?: string; initialView?: "list" | "pipeline"; reports?: boolean; extract?: boolean; localDemo?: boolean; section?: "templates" | "changes";
 }) {
   const [data, setData] = useState<ProjectData | null>(null);
   const [storageNotice, setStorageNotice] = useState("");
   const [formError, setFormError] = useState("");
+  const [sectionError, setSectionError] = useState("");
   const [notes, setNotes] = useState("");
   const [legacy, setLegacy] = useState<readonly Project[]>([]);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -44,7 +46,12 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       }
       if (storage.getItem(STORAGE_KEY) === null && !saveProjects(seed(), storage)) throw Error("Storage unavailable");
       const result = loadProjects(storage);
-      if (result.ok) { setData(result.data); return; }
+      if (result.ok) {
+        const data = account.demo ? completeDemoStages(result.data) : result.data;
+        if (data !== result.data && !saveProjects(data, storage)) setStorageNotice("Changes are available for this session only.");
+        setData(data);
+        return;
+      }
     } catch {}
     setData(seed());
     setStorageNotice("Browser storage could not be read. Changes are available for this session only.");
@@ -84,21 +91,25 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       const title = String(fields.get("title") ?? "");
       const project = createProject(title, useAi ? "" : notes);
       const next = useAi ? { ...project, notes } : project;
-      persist((current) => {
-        if (!pro && current.projects.length >= freeProjectLimit) throw Error("Free includes three projects. Upgrade to Pro to add another.");
-        return { ...current, projects: [next, ...current.projects] };
-      });
+      addProject(next);
       dialog.current?.close();
       form.reset(); setNotes(""); setFormError("");
       router.push(projectUrl(project.id) + (useAi && !localDemo ? "?extract=1" : ""));
     } catch (error) { setFormError(error instanceof Error ? error.message : "The project could not be created."); }
   }
 
+  function addProject(project: Project) {
+    persist((current) => {
+      if (!pro && current.projects.length >= freeProjectLimit) throw Error("Free includes three projects. Upgrade to Pro to add another.");
+      return { ...current, projects: [project, ...current.projects] };
+    });
+  }
+
   const projects = data?.projects ?? [];
   const imports = legacy.filter((project) => !projects.some((current) => current.id === project.id));
   const selected = projects.find((project) => project.id === projectId);
   const navigation = links.map(([Icon, label, target]) => (
-    <Link key={target} href={localDemo ? (target === "/settings" ? "/demo?view=settings" : target.replace("/dashboard", "/demo")) : target} aria-current={!projectId && target === (reports ? "/dashboard?view=reports" : initialView === "list" ? "/dashboard?view=list" : "/dashboard") ? "page" : undefined}>
+    <Link key={target} href={localDemo ? (target === "/settings" ? "/demo?view=settings" : target.replace("/dashboard", "/demo")) : target} aria-current={!projectId && target === (section ? `/dashboard?view=${section}` : reports ? "/dashboard?view=reports" : initialView === "list" ? "/dashboard?view=list" : "/dashboard") ? "page" : undefined}>
       <Icon size={18} strokeWidth={1.5} />{label}
     </Link>
   ));
@@ -117,7 +128,12 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       {localDemo && <p className="pro-muted mb-4">Browser demo · Local checklist generation</p>}
       {storageNotice && <p role="status" className="pro-error">{storageNotice}</p>}
       {!data && <p role="status" className="pro-muted">Loading projects…</p>}
-      {data && !projectId && <>
+      {data && !projectId && section === "templates" && <Templates error={sectionError} onCreate={(id) => {
+        try { const project = createProjectFromTemplate(id); addProject(project); router.push(projectUrl(project.id)); }
+        catch (error) { setSectionError(error instanceof Error ? error.message : "Could not use this template."); }
+      }} />}
+      {data && !projectId && section === "changes" && <ChangeInbox projects={projects} projectUrl={projectUrl} error={sectionError} onReview={(projectId, id, decision) => setSectionError(runAction(projectId, { type: "review-change", id, decision }) ?? "")} />}
+      {data && !projectId && !section && <>
         {!reports && imports.length > 0 && <div className="pro-card mb-4 flex flex-wrap items-center justify-between gap-3"><p>Projects from the previous browser workspace are available to copy.</p><button className="pro-button secondary" disabled={!pro && projects.length >= freeProjectLimit} onClick={() => persist((current) => {
           const allowed = pro ? imports.length : Math.max(0, freeProjectLimit - current.projects.length);
           const fresh = imports.filter((project) => !current.projects.some((item) => item.id === project.id));

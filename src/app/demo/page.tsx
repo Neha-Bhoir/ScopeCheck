@@ -7,5 +7,5 @@ export default async function LocalDemo({ searchParams }: { searchParams: Promis
     <Link className="pro-muted" href="/demo">← Demo workspace</Link><h1>Demo settings</h1>
     <section className="pro-card"><h2>Browser demo</h2><p>The demo uses the local parser. Hosted AI and PDF extraction require a configured account service.</p></section>
   </main>;
-  return <Dashboard key={view} localDemo account={{ id: "browser-demo-v1", email: "Browser demo", plan: "pro", demo: true }} projectId={project} initialView={view === "list" ? "list" : "pipeline"} reports={view === "reports"} />;
+  return <Dashboard key={view} localDemo account={{ id: "browser-demo-v1", email: "Browser demo", plan: "pro", demo: true }} projectId={project} initialView={view === "list" ? "list" : "pipeline"} reports={view === "reports"} section={view === "templates" || view === "changes" ? view : undefined} />;
 }

@@ -28,9 +28,14 @@ export function WorkspaceList({ projects, initialView, reports, projectUrl }: { 
   const active = totals.done + totals.open;
 
   function renderCard(card: typeof cards[number]) {
+    const health = card.health;
+    const tone = health === null ? "neutral" : health >= 75 ? "healthy" : health >= 50 ? "watch" : "risk";
+    const status = tone === "healthy" ? "Healthy" : tone === "watch" ? "Needs attention" : tone === "risk" ? "At risk" : "Unscored";
     return <Link className="pro-card pro-project-card" key={card.project.id} href={projectUrl(card.project.id)}>
       <span className="pro-muted">{card.stage}</span><h3>{card.project.title} <ArrowUpRight size={16} strokeWidth={1.5} /></h3>
+      <span className="pro-health-badge" data-tone={tone}>{status}{health !== null && ` · ${health}`}</span>
       <div className="pro-project-metrics"><span>{card.readiness.label}</span><span>{card.extraHours ? `+${card.extraHours} hrs` : `${card.lockedHours} hrs`}</span><span>{card.risks} {card.risks === 1 ? "risk" : "risks"}</span></div>
+      {card.readiness.percentage !== null && <progress className="pro-card-progress" max={100} value={card.readiness.percentage} aria-label={`${card.project.title} delivery readiness`} />}
     </Link>;
   }
 

@@ -1,6 +1,7 @@
 import { draftChecklist, flagChecklistItems, trimChecklistText, type DraftChecklistFlag } from "./draftChecklist";
 import { readDraftSuggestions } from "./ai-draft";
 import type { ProjectTracking } from "./pro";
+import { reviewScopeChange, setScopeRate, type ChangeDecision, type Currency, type ScopeDetails } from "./advanced-scope";
 import {
   addWork, dropItem, lockBaseline, setItemStatus,
   type DraftScope, type LockedScope, type ScopeItemInput,
@@ -17,6 +18,7 @@ export type Project = {
   readonly scope: ProjectDraft | LockedScope;
   readonly wrappedAt?: string;
   readonly tracking?: ProjectTracking;
+  readonly scopeDetails?: ScopeDetails;
 };
 
 export type ProjectData = {
@@ -46,6 +48,19 @@ export function createProject(title: string, notes = ""): Project {
   };
 }
 
+export const projectTemplates = [
+  { id: "website", title: "Client Website", description: "A focused marketing site with a clear handoff.", notes: "- Design the homepage and service pages\n- Build a contact form with name and email\n- Set page titles and meta descriptions\n- Verify the site on mobile before handoff" },
+  { id: "saas", title: "SaaS MVP", description: "An account flow and the first useful product workflow.", notes: "- Build email signup and login\n- Create an onboarding checklist\n- Track the primary workflow in a dashboard\n- Provide an account settings page" },
+  { id: "mobile", title: "Mobile App", description: "An onboarding flow and a testable first release.", notes: "- Design an onboarding flow\n- Build navigation for the core screens\n- Implement sign-in and error states\n- Test the release on iOS and Android" },
+  { id: "api", title: "API Integration", description: "A connection with clear boundaries and failure handling.", notes: "- Configure provider authentication\n- Map the provider response to application records\n- Handle rate limits and retries\n- Add integration tests with mocked responses" },
+] as const;
+
+export function createProjectFromTemplate(id: string): Project {
+  const template = projectTemplates.find((candidate) => candidate.id === id);
+  if (!template) throw Error("Project template not found.");
+  return createProject(template.title, template.notes);
+}
+
 export type ProjectAction =
   | { type: "save-notes"; notes: string }
   | { type: "generate-draft" | "lock" }
@@ -55,6 +70,8 @@ export type ProjectAction =
   | { type: "set-status"; id: string; status: "done" | "open" }
   | ({ type: "add-work"; at: string; reason?: string; hours?: number } & ScopeItemInput)
   | { type: "drop-item"; id: string; reason: string }
+  | { type: "review-change"; id: string; decision: ChangeDecision }
+  | { type: "set-scope-rate"; hourlyRate: number | null; currency: Currency }
   | { type: "wrap-up"; at: string };
 
 function requireDraft(project: Project): ProjectDraft {
@@ -82,6 +99,10 @@ export function applyProjectAction(project: Project, action: ProjectAction): Pro
   }
 
   switch (action.type) {
+    case "review-change":
+      return reviewScopeChange(project, action.id, action.decision);
+    case "set-scope-rate":
+      return setScopeRate(project, action.hourlyRate, action.currency);
     case "save-notes":
       requireDraft(project);
       return { ...project, notes: action.notes };

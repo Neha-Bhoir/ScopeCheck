@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added four demo pipeline stages, readiness bars and health badges, project templates, the change-request inbox, optional cost and delay estimates, scope comparison, and wording prompts for vague requirements.
+
 - Added a browser-only demo fallback, refreshed the landing page and plan comparison, and added a privacy policy.
 
 - Added the ScopeCheck Pro landing page, demo and account flows, pipeline, estimated hours, audit timeline, document import, and client sign-off exports.

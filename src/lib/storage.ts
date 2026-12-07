@@ -1,6 +1,7 @@
 import { loadSampleProjects, type Project, type ProjectData, type ProjectDraftItem } from "./projects";
 import type { AddedScopeItem, ScopeItem, ScopeItemInput } from "./scope";
 import { validTracking } from "./pro";
+import { validScopeDetails } from "./advanced-scope";
 
 export const STORAGE_KEY = "scopecheck:projects";
 const STORAGE_VERSION = 1;
@@ -56,6 +57,7 @@ function isProject(value: unknown): value is Project {
 
   const scope = value.scope;
   if (value.tracking !== undefined && !validTracking(value.tracking)) return false;
+  if (value.scopeDetails !== undefined && !validScopeDetails(value.scopeDetails)) return false;
   if (value.wrappedAt !== undefined && (scope.phase !== "locked" || !isTimestamp(value.wrappedAt))) return false;
   if (scope.phase === "draft") {
     return Array.isArray(scope.items) && scope.items.every(isDraftItem) && hasUniqueIds(scope.items);

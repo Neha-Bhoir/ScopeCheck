@@ -1,5 +1,6 @@
 import { createProject, type Project, type ProjectAction, type ProjectData } from "./projects";
 import { addWork, dropItem, getReadiness, lockBaseline, setItemStatus, type ScopeItemInput } from "./scope";
+import { changeDecision } from "./advanced-scope";
 
 export const projectStages = ["Draft", "Baseline locked", "In delivery", "Wrapped up"] as const;
 export type AuditEvent = { at: string; title: string; detail?: string };
@@ -41,6 +42,10 @@ export function recordProjectAction(updated: Project, action: ProjectAction, now
     events.push({ at: now, title: "Item dropped", detail: `${item?.text ?? "Item"} · ${action.reason.trim()}` });
   }
   if (action.type === "wrap-up") events.push({ at: action.at, title: "Project wrapped up" });
+  if (action.type === "review-change" && updated.scope.phase === "locked") {
+    const detail = updated.scope.addedWork.find((item) => item.id === action.id)?.text;
+    events.push({ at: now, title: action.decision === "approved" ? "Change approved" : "Change deferred to Phase 2", detail });
+  }
   if (action.type === "generate-draft" || action.type === "apply-ai-draft") hours = {};
   if (action.type === "remove-draft-item") {
     hours = Object.fromEntries(Object.entries(hours).filter(([id]) => id !== action.id));
@@ -58,7 +63,7 @@ export function projectVitals(project: Project) {
     ? project.scope.items.filter((item) => item.flags?.length).length
     : [...project.scope.baseline, ...added].filter((item) => item.status !== "dropped" && (item.flags?.length || (project.wrappedAt && item.status === "open"))).length;
   const lockedHours = totalHours(original);
-  const extraHours = totalHours(added);
+  const extraHours = totalHours(added.filter((item) => changeDecision(project, item.id) !== "deferred"));
   const stage = project.wrappedAt ? "Wrapped up" : project.scope.phase === "draft" ? "Draft"
     : added.length || project.scope.baseline.some((item) => item.status !== "open") ? "In delivery" : "Baseline locked";
   const health = readiness.percentage === null ? null : Math.max(0, Math.round(60 + readiness.percentage * 0.4 - risks * 8 - Math.min(30, extraHours / Math.max(lockedHours, 1) * 30)));
@@ -112,5 +117,19 @@ export function createDemoProjects(): ProjectData {
     { ...analytics, createdAt: "2026-11-12T10:00:00.000Z", scope: report, wrappedAt: date, tracking: { hours: Object.fromEntries(report.baseline.map((item) => [item.id, 8])), events: [
       { at: date, title: "Baseline locked" }, { at: date, title: "Item dropped", detail: "The client retained the existing archive." }, { at: date, title: "Project wrapped up" },
     ] } },
+    lockedDemoProject(),
   ] };
+}
+
+const lockedDemoId = "demo-retail-help-center";
+
+function lockedDemoProject(): Project {
+  const project = createProject("Retail Help Center", "- Publish an order help page\n- Write the return policy\n- Add a contact support form");
+  const scope = lockBaseline(project.scope);
+  return { ...project, id: lockedDemoId, createdAt: "2026-11-25T10:00:00.000Z", scope,
+    tracking: { hours: Object.fromEntries(scope.baseline.map((item, index) => [item.id, [6, 4, 8][index]])), events: [{ at: "2026-11-27T10:00:00.000Z", title: "Baseline locked" }] } };
+}
+
+export function completeDemoStages(data: ProjectData): ProjectData {
+  return data.projects.some((project) => project.id === lockedDemoId) ? data : { ...data, projects: [...data.projects, lockedDemoProject()] };
 }

@@ -9,6 +9,7 @@ import { AiDraftDialog } from "./ai-draft-dialog";
 import { BriefUpload } from "./brief-upload";
 import { ProjectTimeline, ProjectVitals, SignOffReport } from "./project-insights";
 import { exportScopeCsv, projectTracking } from "../lib/pro";
+import { BeforeAfterDiff, ClarifyButton, ImpactSummary, ScopeSettings } from "./scope-details";
 
 const statuses = ["done", "open", "dropped"] as const;
 const statusLabels = { done: "Done", open: "Open", dropped: "Dropped" };
@@ -213,6 +214,7 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
   const hours = pro ? projectTracking(project).hours : undefined;
   const [error, setError] = useState("");
   const [selectedDraftPanel, setDraftPanel] = useState<"notes" | "checklist">();
+  const [projectTab, setProjectTab] = useState<"checklist" | "diff">("checklist");
   const draftPanel = selectedDraftPanel ?? (!locked && scope.items.length ? "checklist" : "notes");
   const done = counts.original.done + counts.added.done;
   const active = done + counts.original.open + counts.added.open;
@@ -244,15 +246,18 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
 
   function draftActions(item: DisplayItem) {
     return <>
+      {item.flags?.includes("vague") && <ClarifyButton text={item.text} onEdit={() => openDialog({ type: "edit-draft-item", item })} />}
       <button type="button" className={rowButton} aria-label={`Edit ${item.text}`} onClick={() => openDialog({ type: "edit-draft-item", item })}>Edit</button>
       <button type="button" className={rowButton} aria-label={`Remove ${item.text}`} onClick={() => apply({ type: "remove-draft-item", id: item.id })}>Remove</button>
     </>;
   }
 
   function trackingActions(item: DisplayItem) {
-    if (wrapped || item.status === "dropped") return null;
+    const wording = item.flags?.includes("vague") ? <ClarifyButton text={item.text} /> : null;
+    if (wrapped || item.status === "dropped") return wording;
     const label = item.status === "done" ? "Mark open" : "Mark done";
     return <>
+      {wording}
       <button type="button" className={rowButton} aria-label={`${label} ${item.text}`} onClick={() => apply({ type: "set-status", id: item.id, status: item.status === "done" ? "open" : "done" })}>{label}</button>
       <button type="button" className={rowButton} aria-label={`Drop ${item.text}`} onClick={() => openDialog({ type: "drop-item", item })}>Drop</button>
     </>;
@@ -267,11 +272,11 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
           </p>
           <h2 id="project-title" className="max-w-4xl text-[1.8rem] leading-tight font-semibold tracking-[-0.035em] [overflow-wrap:anywhere] sm:text-[2.65rem]">{project.title}</h2>
         </div>
-        {!wrapped && (locked ? (
+        {!wrapped && <div className="flex flex-wrap gap-2"><ScopeSettings project={project} onAction={run} />{locked ? (
           <button type="button" className={primaryButton} onClick={() => openDialog({ type: "wrap-up" })}>Wrap up</button>
         ) : (
           <button type="button" className={primaryButton} disabled={!scope.items.length} onClick={() => openDialog({ type: "lock" })}>Lock baseline</button>
-        ))}
+        )}</div>}
       </header>
 
       {pro && <ProjectVitals project={project} />}
@@ -292,7 +297,12 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
 
       {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
       {wrapped && <WrapUpExports project={project} pro={pro} />}
-      {locked ? (
+      {locked && <ImpactSummary project={project} />}
+      <div className="pro-actions mb-4" role="group" aria-label="Project views">
+        <button type="button" className="pro-button secondary" aria-pressed={projectTab === "checklist"} onClick={() => setProjectTab("checklist")}>Checklist</button>
+        <button type="button" className="pro-button secondary" aria-pressed={projectTab === "diff"} onClick={() => setProjectTab("diff")}>Before vs After Diff</button>
+      </div>
+      {projectTab === "diff" ? <BeforeAfterDiff project={project} /> : locked ? (
         <div className="space-y-4">
           <LockedChecklists scope={scope} wrapped={wrapped} rowActions={trackingActions} hours={hours} onAdd={() => openDialog({ type: "add-work" })} />
           {project.notes.trim() && (

@@ -2,6 +2,7 @@ import { draftChecklist, flagChecklistItems, trimChecklistText, type DraftCheckl
 import { readDraftSuggestions } from "./ai-draft";
 import type { ProjectTracking } from "./pro";
 import { reviewScopeChange, setScopeRate, type ChangeDecision, type Currency, type ScopeDetails } from "./advanced-scope";
+import type { CustomTemplate } from "./workspace-ux";
 import {
   addWork, dropItem, lockBaseline, setItemStatus,
   type DraftScope, type LockedScope, type ScopeItemInput,
@@ -24,6 +25,7 @@ export type Project = {
 export type ProjectData = {
   readonly projects: readonly Project[];
   readonly samplesLoaded: boolean;
+  readonly templates?: readonly CustomTemplate[];
 };
 
 function draftScope(notes: string, projectId: string): ProjectDraft {
@@ -208,12 +210,13 @@ export function loadSampleProjects(data: ProjectData): ProjectData {
 
   const existingIds = new Set(data.projects.map((project) => project.id));
   const samples = sampleProjects().filter((project) => !existingIds.has(project.id));
-  return { projects: [...data.projects, ...samples], samplesLoaded: true };
+  return { ...data, projects: [...data.projects, ...samples], samplesLoaded: true };
 }
 
 export function resetSampleProjects(data: ProjectData): ProjectData {
   const samples = sampleProjects();
   return {
+    ...data,
     projects: [...data.projects.filter((project) => !isSampleProject(project.id)), ...samples],
     samplesLoaded: true,
   };

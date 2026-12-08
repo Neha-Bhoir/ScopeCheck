@@ -8,15 +8,17 @@ import { applyProjectAction, createProject, createProjectFromTemplate, isSampleP
 import { draftChecklist } from "../lib/draftChecklist";
 import { completeDemoStages, createDemoProjects, freeProjectLimit, recordProjectAction } from "../lib/pro";
 import { STORAGE_KEY, loadProjects, saveProjects, updateStoredProjects } from "../lib/storage";
+import { instantiateTemplate } from "../lib/workspace-ux";
 import { SignOut, UpgradeButton } from "./account-controls";
 import { BriefUpload } from "./brief-upload";
 import { EmptyState } from "./empty-state";
 import { ProjectOverview } from "./project-overview";
 import { WorkspaceList } from "./workspace-list";
 import { ChangeInbox, Templates } from "./advanced-workspace";
+import { WorkspaceAnalytics } from "./workspace-analytics";
 
 type WorkspaceAccount = { id: string; email: string; plan: "free" | "pro"; demo: boolean; provider?: "gemini" | "openai" };
-const links = [[LayoutDashboard, "Overview", "/dashboard?view=list"], [Columns3, "Pipeline", "/dashboard"], [LayoutTemplate, "Templates", "/dashboard?view=templates"], [Inbox, "Change Requests", "/dashboard?view=changes"], [FileChartColumn, "Reports", "/dashboard?view=reports"], [Settings, "Settings", "/settings"]] as const;
+const links = [[LayoutDashboard, "Overview", "/dashboard?view=list"], [Columns3, "Projects", "/dashboard"], [LayoutTemplate, "Templates", "/dashboard?view=templates"], [Inbox, "Change Requests", "/dashboard?view=changes"], [FileChartColumn, "Analytics", "/dashboard?view=reports"], [Settings, "Settings", "/settings"]] as const;
 
 export function Dashboard({ account, projectId, initialView = "pipeline", reports = false, extract = false, localDemo = false, section }: {
   account: WorkspaceAccount; projectId?: string; initialView?: "list" | "pipeline"; reports?: boolean; extract?: boolean; localDemo?: boolean; section?: "templates" | "changes";
@@ -105,6 +107,17 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     });
   }
 
+  function useTemplate(create: () => Project) {
+    try {
+      const project = create();
+      addProject(project);
+      setSectionError("");
+      router.push(projectUrl(project.id));
+    } catch (error) {
+      setSectionError(error instanceof Error ? error.message : "Could not use this template.");
+    }
+  }
+
   const projects = data?.projects ?? [];
   const imports = legacy.filter((project) => !projects.some((current) => current.id === project.id));
   const selected = projects.find((project) => project.id === projectId);
@@ -128,18 +141,28 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       {localDemo && <p className="pro-muted mb-4">Browser demo · Local checklist generation</p>}
       {storageNotice && <p role="status" className="pro-error">{storageNotice}</p>}
       {!data && <p role="status" className="pro-muted">Loading projects…</p>}
-      {data && !projectId && section === "templates" && <Templates error={sectionError} onCreate={(id) => {
-        try { const project = createProjectFromTemplate(id); addProject(project); router.push(projectUrl(project.id)); }
-        catch (error) { setSectionError(error instanceof Error ? error.message : "Could not use this template."); }
-      }} />}
-      {data && !projectId && section === "changes" && <ChangeInbox projects={projects} projectUrl={projectUrl} error={sectionError} onReview={(projectId, id, decision) => setSectionError(runAction(projectId, { type: "review-change", id, decision }) ?? "")} />}
-      {data && !projectId && !section && <>
-        {!reports && imports.length > 0 && <div className="pro-card mb-4 flex flex-wrap items-center justify-between gap-3"><p>Projects from the previous browser workspace are available to copy.</p><button className="pro-button secondary" disabled={!pro && projects.length >= freeProjectLimit} onClick={() => persist((current) => {
+      {data && !projectId && section === "templates" && <Templates error={sectionError} custom={data.templates ?? []}
+        onCreate={(id) => useTemplate(() => createProjectFromTemplate(id))}
+        onUseCustom={(template) => useTemplate(() => instantiateTemplate(template))}
+        onSave={(template) => {
+          persist((current) => ({ ...current, templates: [template, ...(current.templates ?? [])] }));
+          setSectionError("");
+        }} />}
+      {data && !projectId && section === "changes" && <ChangeInbox projects={projects} projectUrl={projectUrl} error={sectionError}
+        onCreate={(id, action) => {
+          const error = runAction(id, action);
+          setSectionError("");
+          return error;
+        }}
+        onReview={(projectId, id, decision) => setSectionError(runAction(projectId, { type: "review-change", id, decision }) ?? "")} />}
+      {data && !projectId && reports && <WorkspaceAnalytics projects={projects} projectUrl={projectUrl} />}
+      {data && !projectId && !section && !reports && <>
+        {imports.length > 0 && <div className="pro-card mb-4 flex flex-wrap items-center justify-between gap-3"><p>Projects from the previous browser workspace are available to copy.</p><button className="pro-button secondary" disabled={!pro && projects.length >= freeProjectLimit} onClick={() => persist((current) => {
           const allowed = pro ? imports.length : Math.max(0, freeProjectLimit - current.projects.length);
           const fresh = imports.filter((project) => !current.projects.some((item) => item.id === project.id));
           return { ...current, projects: [...current.projects, ...fresh.slice(0, allowed)] };
         })}>Copy into this account</button></div>}
-        <WorkspaceList projects={projects} initialView={initialView} reports={reports} projectUrl={projectUrl} />
+        <WorkspaceList key={initialView} projects={projects} initialView={initialView} projectUrl={projectUrl} />
       </>}
       {selected && <ProjectOverview key={selected.id} project={selected} pro={pro} aiEnabled={pro && !localDemo} aiProvider={account.provider === "openai" ? "OpenAI" : "Gemini"} initialAi={extract} localDemo={localDemo} onAction={(action) => runAction(selected.id, action)} />}
       {data && projectId && !selected && <EmptyState title="Project unavailable" description="This project is not in this browser workspace."><Link className="pro-button" href={workspace}>Back to projects</Link></EmptyState>}

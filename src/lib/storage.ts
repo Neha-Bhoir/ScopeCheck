@@ -2,11 +2,12 @@ import { loadSampleProjects, type Project, type ProjectData, type ProjectDraftIt
 import type { AddedScopeItem, ScopeItem, ScopeItemInput } from "./scope";
 import { validTracking } from "./pro";
 import { validScopeDetails } from "./advanced-scope";
+import { validTemplate } from "./workspace-ux";
 
 export const STORAGE_KEY = "scopecheck:projects";
 const STORAGE_VERSION = 1;
 
-type ProjectStorage = Pick<Storage, "getItem" | "setItem">;
+export type ProjectStorage = Pick<Storage, "getItem" | "setItem">;
 type LoadResult =
   | { ok: true; data: ProjectData }
   | { ok: false; reason: "unavailable" | "invalid" };
@@ -69,7 +70,8 @@ function isProject(value: unknown): value is Project {
 
 function isProjectData(value: unknown): value is ProjectData {
   return isRecord(value) && typeof value.samplesLoaded === "boolean" && Array.isArray(value.projects)
-    && value.projects.every(isProject) && hasUniqueIds(value.projects);
+    && value.projects.every(isProject) && hasUniqueIds(value.projects)
+    && (value.templates === undefined || (Array.isArray(value.templates) && value.templates.every(validTemplate) && hasUniqueIds(value.templates)));
 }
 
 function decodeProjects(raw: string): ProjectData | null {
@@ -83,7 +85,7 @@ function decodeProjects(raw: string): ProjectData | null {
   if (!isRecord(value) || value.version !== STORAGE_VERSION || !isProjectData(value)) {
     return null;
   }
-  return { projects: value.projects, samplesLoaded: value.samplesLoaded };
+  return { projects: value.projects, samplesLoaded: value.samplesLoaded, ...(value.templates === undefined ? {} : { templates: value.templates }) };
 }
 
 function browserStorage(): ProjectStorage | undefined {

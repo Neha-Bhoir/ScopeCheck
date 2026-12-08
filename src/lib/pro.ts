@@ -64,7 +64,7 @@ export function projectVitals(project: Project) {
     : [...project.scope.baseline, ...added].filter((item) => item.status !== "dropped" && (item.flags?.length || (project.wrappedAt && item.status === "open"))).length;
   const lockedHours = totalHours(original);
   const extraHours = totalHours(added.filter((item) => changeDecision(project, item.id) !== "deferred"));
-  const stage = project.wrappedAt ? "Wrapped up" : project.scope.phase === "draft" ? "Draft"
+  const stage: typeof projectStages[number] = project.wrappedAt ? "Wrapped up" : project.scope.phase === "draft" ? "Draft"
     : added.length || project.scope.baseline.some((item) => item.status !== "open") ? "In delivery" : "Baseline locked";
   const health = readiness.percentage === null ? null : Math.max(0, Math.round(60 + readiness.percentage * 0.4 - risks * 8 - Math.min(30, extraHours / Math.max(lockedHours, 1) * 30)));
   return { stage, readiness, lockedHours, extraHours, risks, health, lockedAt: tracking.events.find((event) => event.title === "Baseline locked")?.at };

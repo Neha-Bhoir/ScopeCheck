@@ -1,30 +1,54 @@
 import Link from "next/link";
-import { ArrowUpRight, ClipboardList } from "lucide-react";
+import { ArrowUpRight, ClipboardList, FileText } from "lucide-react";
 import { changeDecision, scopeImpact, type ChangeDecision } from "../lib/advanced-scope";
-import { projectTemplates, type Project } from "../lib/projects";
+import { projectTemplates, type Project, type ProjectAction } from "../lib/projects";
+import type { CustomTemplate } from "../lib/workspace-ux";
 import { EmptyState } from "./empty-state";
+import { ChangeDialog, TemplateDialog } from "./workspace-dialogs";
 
-export function Templates({ onCreate, error }: { onCreate: (id: string) => void; error: string }) {
-  return <section className="pro-board pro-suite"><h1>Templates</h1><p className="pro-muted">Start with a brief and an editable checklist.</p>
+export function Templates({ onCreate, onSave, onUseCustom, custom, error }: {
+  onCreate: (id: string) => void;
+  onSave: (template: CustomTemplate) => void;
+  onUseCustom: (template: CustomTemplate) => void;
+  custom: readonly CustomTemplate[];
+  error: string;
+}) {
+  const cards = [
+    ...custom.map((template) => ({ id: template.id, name: template.name, description: template.description, rows: template.rows, custom: true, use: () => onUseCustom(template) })),
+    ...projectTemplates.map((template) => ({ id: template.id, name: template.title, description: template.description,
+      rows: template.notes.split("\n").map((line) => ({ text: line.slice(2), hours: undefined })), custom: false, use: () => onCreate(template.id) })),
+  ];
+  return <section className="pro-board pro-suite">
+    <header className="pro-suite-header"><div><h1>Templates</h1><p className="pro-muted">Start with a ready-made checklist or save one you use often.</p></div><TemplateDialog onSave={onSave} /></header>
     {error && <p role="alert" className="pro-error">{error}</p>}
-    <div className="pro-template-grid">{projectTemplates.map((template) => <article className="pro-card" key={template.id}>
-      <ClipboardList size={21} strokeWidth={1.5} /><h2>{template.title}</h2><p className="pro-muted">{template.description}</p>
-      <ul>{template.notes.split("\n").map((line) => <li key={line}>{line.slice(2)}</li>)}</ul>
-      <button type="button" className="pro-button secondary" onClick={() => onCreate(template.id)} aria-label={`Use ${template.title} template`}>Use template <ArrowUpRight size={16} /></button>
-    </article>)}</div>
+    <div className="pro-template-grid">{cards.map((template) => {
+      const Icon = template.custom ? FileText : ClipboardList;
+      return <article className="pro-card pro-template-card" key={template.id}>
+        <div className="pro-template-card-meta"><span className="pro-template-icon"><Icon size={19} strokeWidth={1.5} /></span><span className="pro-health-badge">{template.custom ? "Custom" : "Built-in"}</span></div>
+        <div><h2>{template.name}</h2>{template.description && <p className="pro-muted">{template.description}</p>}</div>
+        <details className="pro-template-preview"><summary>{template.rows.length} checklist {template.rows.length === 1 ? "item" : "items"}</summary>
+          <ul>{template.rows.map((row, index) => <li key={index}>{row.text}{row.hours !== undefined && <span> · {row.hours} hrs</span>}</li>)}</ul>
+        </details>
+        <button type="button" className="pro-button secondary" onClick={template.use} aria-label={`Use ${template.name} template`}>Use template <ArrowUpRight size={16} /></button>
+      </article>;
+    })}</div>
   </section>;
 }
 
-export function ChangeInbox({ projects, projectUrl, onReview, error }: {
+export function ChangeInbox({ projects, projectUrl, onReview, onCreate, error }: {
   projects: readonly Project[];
   projectUrl: (id: string) => string;
   onReview: (projectId: string, itemId: string, decision: ChangeDecision) => void;
+  onCreate: (projectId: string, action: Extract<ProjectAction, { type: "add-work" }>) => string | undefined;
   error: string;
 }) {
+  const canCreate = projects.some((project) => project.scope.phase === "locked" && !project.wrappedAt);
   const requests = projects.flatMap((project) => project.scope.phase === "locked"
     ? project.scope.addedWork.map((item) => ({ project, item, decision: changeDecision(project, item.id) })) : []);
   requests.sort((a, b) => b.item.addedAt.localeCompare(a.item.addedAt));
-  return <section className="pro-board pro-suite"><h1>Change requests</h1><p className="pro-muted">Review work added after each project’s baseline. Phase 2 items stay in the history and leave active scope.</p>
+  return <section className="pro-board pro-suite">
+    <header className="pro-suite-header"><div><h1>Change Requests</h1><p className="pro-muted">Review work added after a baseline is locked.</p></div><ChangeDialog projects={projects} onCreate={onCreate} /></header>
+    {!canCreate && <p className="pro-muted">Lock a project’s baseline to submit a change request.</p>}
     {error && <p role="alert" className="pro-error">{error}</p>}
     {requests.length === 0 && <EmptyState title="No change requests" description="Work added to a locked project will appear here." />}
     <div className="pro-request-list">{requests.map(({ project, item, decision }) => {
@@ -32,8 +56,10 @@ export function ChangeInbox({ projects, projectUrl, onReview, error }: {
       const status = decision === "deferred" ? "Phase 2" : decision === "approved" ? "Approved" : item.status === "dropped" ? "Dropped" : project.wrappedAt ? "Closed" : "Needs review";
       const impact = scopeImpact(project, item);
       return <article key={`${project.id}:${item.id}`} className="pro-card pro-request">
-        <div><Link className="pro-muted" href={projectUrl(project.id)}>{project.title} ↗</Link><h2>{item.text}</h2><p className="pro-muted">{item.additionReason || "No reason provided"}</p>
-          <p className="pro-muted font-mono">{project.tracking?.hours[item.id] ?? 0} hrs recorded{impact.addedHours > 0 && <> · +{impact.days} days{impact.cost !== null && <> · +{new Intl.NumberFormat(undefined, { style: "currency", currency: impact.currency }).format(impact.cost)}</>}</>}</p>
+        <div className="pro-request-content"><Link className="pro-muted pro-request-project" href={projectUrl(project.id)}>{project.title} <ArrowUpRight size={14} /></Link><h2>{item.text}</h2><p className="pro-muted">{item.additionReason || "No reason provided"}</p>
+          <div className="pro-request-meta"><span>{item.priority === "must-have" ? "Must-have" : "Nice-to-have"}</span><span>{project.tracking?.hours[item.id] ?? 0} hrs estimated</span>
+            {impact.addedHours > 0 && <><span>+{impact.days} days</span>{impact.cost !== null && <span>+{new Intl.NumberFormat(undefined, { style: "currency", currency: impact.currency }).format(impact.cost)}</span>}</>}
+          </div>
         </div>
         <div className="pro-request-controls"><span className="pro-health-badge" data-tone={actionable ? "watch" : "neutral"}>{status}</span>{actionable && <div className="pro-actions"><button type="button" className="pro-button secondary" onClick={() => onReview(project.id, item.id, "approved")}>Approve</button>{item.status !== "done" && <button type="button" className="pro-button secondary" onClick={() => onReview(project.id, item.id, "deferred")}>Defer to Phase 2</button>}</div>}</div>
       </article>;

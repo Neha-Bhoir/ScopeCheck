@@ -1,5 +1,5 @@
 import { createProject, type Project, type ProjectAction, type ProjectData } from "./projects";
-import { addWork, dropItem, getReadiness, lockBaseline, setItemStatus, type ScopeItemInput } from "./scope";
+import { addWork, dropItem, getReadiness, lockBaseline, priorityLabels, setItemStatus, type ScopeItemInput } from "./scope";
 import { changeDecision } from "./advanced-scope";
 
 export const projectStages = ["Draft", "Baseline locked", "In delivery", "Wrapped up"] as const;
@@ -83,7 +83,7 @@ export function exportScopeCsv(project: Project): string {
   const added = scope.phase === "locked" ? scope.addedWork.map((item) => ({ ...item, group: "Added work" })) : [];
   const rows = [...original, ...added].map((item) => {
     const status = "status" in item ? String(item.status) : "open";
-    return [item.group, item.text, item.priority, status === "open" && project.wrappedAt ? "missed" : status, hours[item.id] ?? 0,
+    return [item.group, item.text, priorityLabels[item.priority], status === "open" && project.wrappedAt ? "missed" : status, hours[item.id] ?? 0,
       "dropReason" in item ? String(item.dropReason ?? "") : "", "additionReason" in item ? String(item.additionReason ?? "") : ""];
   });
   return [["Scope", "Requirement", "Priority", "Status", "Hours", "Drop reason", "Change reason"], ...rows].map((row) => row.map(csv).join(",")).join("\r\n");
@@ -101,14 +101,14 @@ export function createDemoProjects(): ProjectData {
   const delivery = createProject("FinTech Mobile Onboarding", "- Design identity verification\n- Build account setup\n- Add confirmation email");
   let scope = lockBaseline(delivery.scope);
   scope = setItemStatus(scope, scope.baseline[0].id, "done");
-  scope = addWork(scope, { id: "biometrics", text: "Add biometric sign-in", priority: "must-have" }, date, "Client request");
-  scope = addWork(scope, { id: "translations", text: "Add two onboarding languages", priority: "nice-to-have" }, date, "Pilot feedback");
+  scope = addWork(scope, { id: "biometrics", text: "Add biometric sign-in", priority: "high" }, date, "Client request");
+  scope = addWork(scope, { id: "translations", text: "Add two onboarding languages", priority: "medium" }, date, "Pilot feedback");
   const clinic = createProject("Clinic Portal Redesign", "Hi, we need a homepage, appointment booking form with name and email, and login. If possible, add text reminders later.");
   const analytics = createProject("Q4 Analytics Migration", "- Migrate event tracking\n- Update the attribution dashboard\n- Replace the archive export");
   let report = lockBaseline(analytics.scope);
   report = setItemStatus(report, report.baseline[0].id, "done");
   report = dropItem(report, report.baseline[2].id, "The client retained the existing archive.");
-  return { samplesLoaded: true, projects: [
+  return { samplesLoaded: true, demoStagesLoaded: true, projects: [
     { ...delivery, createdAt: "2026-11-16T10:00:00.000Z", scope, tracking: { hours: { ...Object.fromEntries(scope.baseline.map((item) => [item.id, 10])), biometrics: 8, translations: 6 }, events: [
       { at: date, title: "Baseline locked" }, { at: date, title: "Scope added", detail: "Biometric sign-in · +8 hrs · Client request" },
       { at: date, title: "Scope added", detail: "Two languages · +6 hrs · Pilot feedback" },
@@ -131,5 +131,7 @@ function lockedDemoProject(): Project {
 }
 
 export function completeDemoStages(data: ProjectData): ProjectData {
-  return data.projects.some((project) => project.id === lockedDemoId) ? data : { ...data, projects: [...data.projects, lockedDemoProject()] };
+  if (data.demoStagesLoaded) return data;
+  const projects = data.projects.some((project) => project.id === lockedDemoId) ? data.projects : [...data.projects, lockedDemoProject()];
+  return { ...data, demoStagesLoaded: true, projects };
 }

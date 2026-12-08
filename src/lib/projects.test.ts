@@ -12,8 +12,8 @@ describe("createProject", () => {
       scope: {
         phase: "draft",
         items: [
-          { text: "Add a booking form", priority: "must-have", flags: [] },
-          { text: "Maybe add text reminders later", priority: "nice-to-have", flags: ["vague"] },
+          { text: "Add a booking form", priority: "high", flags: [] },
+          { text: "Maybe add text reminders later", priority: "medium", flags: ["vague"] },
         ],
       },
     });
@@ -64,20 +64,20 @@ describe("workspace actions", () => {
     if (project.scope.phase !== "draft") throw new Error("Expected draft");
     const [enable, disable] = project.scope.items;
     const revised = applyProjectAction(project, {
-      type: "edit-draft-item", id: disable.id, text: " Disable marketing emails ", priority: "nice-to-have",
+      type: "edit-draft-item", id: disable.id, text: " Disable marketing emails ", priority: "medium",
     });
     expect(revised.scope).toMatchObject({ items: [
       { id: enable.id, text: "Enable reminders", flags: [] },
-      { id: disable.id, text: "Disable marketing emails", priority: "nice-to-have", flags: [] },
+      { id: disable.id, text: "Disable marketing emails", priority: "medium", flags: [] },
     ] });
 
     const withDuplicate = applyProjectAction(revised, {
-      type: "add-draft-item", id: "new", text: "Enable reminders", priority: "must-have",
+      type: "add-draft-item", id: "new", text: "Enable reminders", priority: "high",
     });
     const removed = applyProjectAction(withDuplicate, { type: "remove-draft-item", id: "new" });
     expect(removed).toEqual(revised);
     expect(() => applyProjectAction(revised, {
-      type: "edit-draft-item", id: enable.id, text: " ", priority: "must-have",
+      type: "edit-draft-item", id: enable.id, text: " ", priority: "high",
     })).toThrow(/wording/i);
   });
 
@@ -92,7 +92,7 @@ describe("workspace actions", () => {
     const done = applyProjectAction(locked, { type: "set-status", id, status: "done" });
     const reopened = applyProjectAction(done, { type: "set-status", id, status: "open" });
     const added = applyProjectAction(reopened, {
-      type: "add-work", id: "export", text: "Export a CSV", priority: "nice-to-have",
+      type: "add-work", id: "export", text: "Export a CSV", priority: "medium",
       at: "2026-12-03T10:00:00Z", reason: "Support request",
     });
     expect(() => applyProjectAction(added, { type: "drop-item", id: "export", reason: " " })).toThrow(/reason/i);

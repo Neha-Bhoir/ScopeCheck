@@ -44,7 +44,7 @@ it("rejects cross-origin, anonymous, Free, blank and oversized requests without 
 });
 
 it("keeps the Gemini credential server-side and accepts only validated structured suggestions", async () => {
-  const items = [{ text: "Add login", priority: "must-have", flags: [] }];
+  const items = [{ text: "Add login", priority: "high", flags: [] }];
   const fetcher = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ items }) }] } }] }));
   vi.stubGlobal("fetch", fetcher);
   const response = await POST(request("Add login"));

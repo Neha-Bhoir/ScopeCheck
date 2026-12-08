@@ -1,8 +1,9 @@
 import { useId, useRef, useState, type ReactNode } from "react";
+import { Trash2 } from "lucide-react";
 import { trimChecklistText, type DraftChecklistFlag } from "../lib/draftChecklist";
 import { exportJson, exportMarkdown } from "../lib/export";
 import type { Project, ProjectAction } from "../lib/projects";
-import { filterScope, getReadiness, getScopeCounts, type LockedScope, type ScopeCounts, type ScopeFilter, type ScopeItem } from "../lib/scope";
+import { filterScope, getReadiness, getScopeCounts, priorityLabels, type LockedScope, type ScopeCounts, type ScopeFilter, type ScopeItem } from "../lib/scope";
 import { EmptyState } from "./empty-state";
 import { WorkspaceDialog, type WorkspaceDialogState } from "./workspace-dialog";
 import { AiDraftDialog } from "./ai-draft-dialog";
@@ -22,7 +23,7 @@ const filters: readonly { id: ScopeFilter; label: string }[] = [
   { id: "original", label: "Original Scope" },
   { id: "added", label: "Added Work" },
   { id: "open", label: "Open" },
-  { id: "open-must-haves", label: "Open must-haves" },
+  { id: "open-priority", label: "Open Urgent or High" },
   { id: "missed", label: "Missed" },
   { id: "dropped", label: "Dropped" },
 ];
@@ -83,7 +84,7 @@ function Checklist({ title, items, empty, wrapped, headerAction, rowActions, hou
                       {flag === "vague" ? "Needs detail" : "Conflict"}
                     </span>
                   ))}
-                  <span className="px-1 text-muted">{item.priority === "must-have" ? "Must-have" : "Nice-to-have"}</span>
+                  <span className="px-1 text-muted">{priorityLabels[item.priority]}</span>
                   {hours?.[item.id] !== undefined && <span className="font-mono text-muted">{hours[item.id]} hrs</span>}
                   {item.status && <span className={`rounded-full px-2 py-1 font-semibold ${statusColors[status]}`}>{wrapped && status === "open" ? "Missed" : statusLabels[status]}</span>}
                   {rowActions?.(item)}
@@ -107,7 +108,7 @@ function LockedChecklists({ scope, wrapped, rowActions, onAdd, hours }: {
   hours?: Readonly<Record<string, number>>;
 }) {
   const [selectedFilter, setFilter] = useState<ScopeFilter>("all");
-  const activeFilters = wrapped ? filters.filter(({ id }) => id !== "open" && id !== "open-must-haves") : filters;
+  const activeFilters = wrapped ? filters.filter(({ id }) => id !== "open" && id !== "open-priority") : filters;
   const filter = activeFilters.some(({ id }) => id === selectedFilter) ? selectedFilter : "all";
   const { original, added } = filterScope(scope, filter, wrapped);
   const showOriginal = filter === "all" || filter === "original" || original.length > 0;
@@ -123,7 +124,7 @@ function LockedChecklists({ scope, wrapped, rowActions, onAdd, hours }: {
         ))}
       </div>
       {!showOriginal && !showAdded && (
-        <EmptyState title={filter === "missed" ? "No missed items" : filter === "dropped" ? "No dropped items" : filter === "open-must-haves" ? "No open must-haves" : "No open items"}
+        <EmptyState title={filter === "missed" ? "No missed items" : filter === "dropped" ? "No dropped items" : filter === "open-priority" ? "No open Urgent or High items" : "No open items"}
           description={filter === "missed" && !wrapped ? "Open items count as missed after wrap-up." : undefined} />
       )}
       {showOriginal && <Checklist title="Original checklist" items={original} empty="No checklist items yet." wrapped={wrapped} rowActions={rowActions} hours={hours} />}
@@ -195,7 +196,7 @@ function WrapUpExports({ project, pro }: { project: Project; pro: boolean }) {
   );
 }
 
-export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = false, initialAi = false, localDemo = false, onAction }: {
+export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = false, initialAi = false, localDemo = false, onAction, onDelete }: {
   project: Project;
   aiEnabled?: boolean;
   aiProvider?: "Gemini" | "OpenAI";
@@ -203,6 +204,7 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
   initialAi?: boolean;
   localDemo?: boolean;
   onAction: (action: ProjectAction) => string | undefined;
+  onDelete: () => string | undefined;
 }) {
   const { scope } = project;
   const locked = scope.phase === "locked";
@@ -218,8 +220,8 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
   const draftPanel = selectedDraftPanel ?? (!locked && scope.items.length ? "checklist" : "notes");
   const done = counts.original.done + counts.added.done;
   const active = done + counts.original.open + counts.added.open;
-  const required = locked && !wrapped ? filterScope(scope, "open-must-haves", false) : undefined;
-  const openMustHaves = required ? required.original.length + required.added.length : 0;
+  const prioritized = locked && !wrapped ? filterScope(scope, "open-priority", false) : undefined;
+  const openPriorityCount = prioritized ? prioritized.original.length + prioritized.added.length : 0;
 
   function run(action: ProjectAction) {
     const failure = onAction(action);
@@ -272,11 +274,17 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
           </p>
           <h2 id="project-title" className="max-w-4xl text-[1.8rem] leading-tight font-semibold tracking-[-0.035em] [overflow-wrap:anywhere] sm:text-[2.65rem]">{project.title}</h2>
         </div>
-        {!wrapped && <div className="flex flex-wrap gap-2"><ScopeSettings project={project} onAction={run} />{locked ? (
-          <button type="button" className={primaryButton} onClick={() => openDialog({ type: "wrap-up" })}>Wrap up</button>
-        ) : (
-          <button type="button" className={primaryButton} disabled={!scope.items.length} onClick={() => openDialog({ type: "lock" })}>Lock baseline</button>
-        )}</div>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="pro-button secondary pro-delete-button" onClick={() => openDialog({ type: "delete-project" })}><Trash2 size={16} /> Delete project</button>
+          {!wrapped && <>
+            <ScopeSettings project={project} onAction={run} />
+            {locked ? (
+              <button type="button" className={primaryButton} onClick={() => openDialog({ type: "wrap-up" })}>Wrap up</button>
+            ) : (
+              <button type="button" className={primaryButton} disabled={!scope.items.length} onClick={() => openDialog({ type: "lock" })}>Lock baseline</button>
+            )}
+          </>}
+        </div>
       </header>
 
       {pro && <ProjectVitals project={project} />}
@@ -289,7 +297,7 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
           {readiness.percentage !== null && (
             <progress aria-label="Overall readiness" value={readiness.percentage} max={100} className="mt-3 block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-[#d2e2d5] [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-[#d2e2d5] [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-accent" />
           )}
-          {locked && active > 0 && <p className="mt-3 text-xs text-accent">{done} of {active} active items done{!wrapped && <> · {openMustHaves} {openMustHaves === 1 ? "must-have" : "must-haves"} open</>}</p>}
+          {locked && active > 0 && <p className="mt-3 text-xs text-accent">{done} of {active} active items done{!wrapped && <> · {openPriorityCount} Urgent or High open</>}</p>}
         </section>}
         <CountCard title="Original scope" counts={counts.original} wrapped={wrapped} />
         <CountCard title="Added work" counts={counts.added} wrapped={wrapped} />
@@ -335,7 +343,7 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
       )}
       {pro && <ProjectTimeline project={project} />}
       {pro && <SignOffReport project={project} />}
-      {dialog && <WorkspaceDialog state={dialog} project={project} pro={pro} onAction={run} onClose={() => setDialog(undefined)} />}
+      {dialog && <WorkspaceDialog state={dialog} project={project} pro={pro} onAction={run} onDelete={onDelete} onClose={() => setDialog(undefined)} />}
       {showAiDraft && scope.phase === "draft" && <AiDraftDialog notes={project.notes} existingItems={scope.items} provider={aiProvider} onAction={run} onClose={() => { setShowAiDraft(false); if (initialAi) window.history.replaceState(null, "", window.location.pathname); }} onLocal={generateLocally} />}
     </article>
   );

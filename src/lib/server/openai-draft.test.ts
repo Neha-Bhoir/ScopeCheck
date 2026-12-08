@@ -4,7 +4,7 @@ import { generateOpenAiDraft } from "./openai-draft";
 afterEach(() => vi.unstubAllGlobals());
 
 it("sends reviewed text only to the selected provider with non-stored structured output", async () => {
-  const items = [{ text: "Add login", priority: "must-have", flags: [] }];
+  const items = [{ text: "Add login", priority: "high", flags: [] }];
   const mock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ items }) } }] }));
   vi.stubGlobal("fetch", mock);
   expect(await generateOpenAiDraft("Add login", "fixture-byk", new AbortController().signal)).toEqual(items);

@@ -1,6 +1,12 @@
 import type { DraftChecklistFlag } from "./draftChecklist";
 
-export type ScopePriority = "must-have" | "nice-to-have";
+export const scopePriorities = ["urgent", "high", "medium"] as const;
+export type ScopePriority = typeof scopePriorities[number];
+export const priorityLabels: Record<ScopePriority, string> = { urgent: "Urgent", high: "High", medium: "Medium" };
+
+export function isScopePriority(value: unknown): value is ScopePriority {
+  return scopePriorities.some((priority) => priority === value);
+}
 
 export type ScopeItemInput = {
   readonly id: string;
@@ -109,7 +115,7 @@ export function dropItem(scope: Scope, id: string, reason: string): LockedScope 
 
 export type ScopeCounts = Record<ScopeItem["status"], number>;
 
-export type ScopeFilter = "all" | "original" | "added" | "open" | "open-must-haves" | "missed" | "dropped";
+export type ScopeFilter = "all" | "original" | "added" | "open" | "open-priority" | "missed" | "dropped";
 
 export function filterScope(scope: LockedScope, filter: ScopeFilter, wrapped: boolean): {
   original: readonly ScopeItem[];
@@ -120,9 +126,9 @@ export function filterScope(scope: LockedScope, filter: ScopeFilter, wrapped: bo
     case "original": return { original: scope.baseline, added: [] };
     case "added": return { original: [], added: scope.addedWork };
     case "open":
-    case "open-must-haves": {
+    case "open-priority": {
       if (wrapped) return { original: [], added: [] };
-      const matches = (item: ScopeItem) => item.status === "open" && (filter === "open" || item.priority === "must-have");
+      const matches = (item: ScopeItem) => item.status === "open" && (filter === "open" || item.priority !== "medium");
       return { original: scope.baseline.filter(matches), added: scope.addedWork.filter(matches) };
     }
     case "missed":

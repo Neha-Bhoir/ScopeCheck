@@ -25,6 +25,7 @@ export type Project = {
 export type ProjectData = {
   readonly projects: readonly Project[];
   readonly samplesLoaded: boolean;
+  readonly demoStagesLoaded?: boolean;
   readonly templates?: readonly CustomTemplate[];
 };
 
@@ -184,7 +185,7 @@ function sampleProjects(): Project[] {
   const eventScope = addWork(revised, {
     id: `${eventId}-export`,
     text: "Export the vendor list for the check-in team.",
-    priority: "nice-to-have",
+    priority: "medium",
   }, "2026-11-20T10:00:00.000Z", "Requested by the event coordinator after registration opened.");
 
   return [

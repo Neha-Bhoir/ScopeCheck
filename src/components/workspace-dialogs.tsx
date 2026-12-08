@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Plus, X } from "lucide-react";
 import type { Project, ProjectAction } from "../lib/projects";
+import { priorityLabels, scopePriorities } from "../lib/scope";
 import { createCustomTemplate, createInboxChange, templateRowLimit, type CustomTemplate } from "../lib/workspace-ux";
 
 function field(form: FormData, name: string) {
@@ -97,7 +98,7 @@ export function ChangeDialog({ projects, onCreate }: {
         <label>Project<select name="project" defaultValue="" required><option value="" disabled>Select a project</option>{eligible.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
         <label>Change title<input name="title" required maxLength={300} /></label>
         <div className="pro-form-columns">
-          <label>Priority<select name="priority"><option value="must-have">Must-have</option><option value="nice-to-have">Nice-to-have</option></select></label>
+          <label>Priority<select name="priority" defaultValue="high">{scopePriorities.map((priority) => <option key={priority} value={priority}>{priorityLabels[priority]}</option>)}</select></label>
           <label>Estimated hours<input name="hours" type="number" min="0.01" max="10000" step="0.01" required /></label>
         </div>
         <label>Reason<textarea name="reason" rows={3} required maxLength={500} /></label>

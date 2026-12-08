@@ -1,5 +1,5 @@
 import { loadSampleProjects, type Project, type ProjectData, type ProjectDraftItem } from "./projects";
-import type { AddedScopeItem, ScopeItem, ScopeItemInput } from "./scope";
+import { isScopePriority, type AddedScopeItem, type ScopeItem, type ScopeItemInput } from "./scope";
 import { validTracking } from "./pro";
 import { validScopeDetails } from "./advanced-scope";
 import { validTemplate } from "./workspace-ux";
@@ -26,7 +26,7 @@ function isTimestamp(value: unknown): value is string {
 
 function isItem(value: unknown): value is ScopeItemInput & Record<string, unknown> {
   return isRecord(value) && isNonblank(value.id) && isNonblank(value.text)
-    && (value.priority === "must-have" || value.priority === "nice-to-have")
+    && isScopePriority(value.priority)
     && (value.flags === undefined || (Array.isArray(value.flags)
       && value.flags.every((flag: unknown) => flag === "vague" || flag === "conflict")));
 }
@@ -71,7 +71,24 @@ function isProject(value: unknown): value is Project {
 function isProjectData(value: unknown): value is ProjectData {
   return isRecord(value) && typeof value.samplesLoaded === "boolean" && Array.isArray(value.projects)
     && value.projects.every(isProject) && hasUniqueIds(value.projects)
+    && (value.demoStagesLoaded === undefined || typeof value.demoStagesLoaded === "boolean")
     && (value.templates === undefined || (Array.isArray(value.templates) && value.templates.every(validTemplate) && hasUniqueIds(value.templates)));
+}
+
+function migratePriorities(projects: unknown[]) {
+  for (const project of projects) {
+    if (!isRecord(project) || !isRecord(project.scope)) continue;
+    const scope = project.scope;
+    const lists = scope.phase === "draft" ? [scope.items] : [scope.baseline, scope.addedWork];
+    for (const items of lists) {
+      if (!Array.isArray(items)) continue;
+      for (const item of items) {
+        if (!isRecord(item)) continue;
+        if (item.priority === "must-have") item.priority = "high";
+        if (item.priority === "nice-to-have") item.priority = "medium";
+      }
+    }
+  }
 }
 
 function decodeProjects(raw: string): ProjectData | null {
@@ -82,10 +99,12 @@ function decodeProjects(raw: string): ProjectData | null {
     return null;
   }
 
-  if (!isRecord(value) || value.version !== STORAGE_VERSION || !isProjectData(value)) {
-    return null;
-  }
-  return { projects: value.projects, samplesLoaded: value.samplesLoaded, ...(value.templates === undefined ? {} : { templates: value.templates }) };
+  if (!isRecord(value) || value.version !== STORAGE_VERSION || !Array.isArray(value.projects)) return null;
+  migratePriorities(value.projects);
+  if (!isProjectData(value)) return null;
+  const { projects, samplesLoaded, templates, demoStagesLoaded } = value;
+  return { projects, samplesLoaded, ...(templates === undefined ? {} : { templates }),
+    ...(demoStagesLoaded === undefined ? {} : { demoStagesLoaded }) };
 }
 
 function browserStorage(): ProjectStorage | undefined {
@@ -143,4 +162,11 @@ export function updateStoredProjects(
 
   const next = update(current.data);
   return saveProjects(next, storage) ? next : null;
+}
+
+export function deleteStoredProject(id: string, storage?: ProjectStorage): ProjectData | null {
+  return updateStoredProjects((current) => ({
+    ...current,
+    projects: current.projects.filter((project) => project.id !== id),
+  }), storage);
 }

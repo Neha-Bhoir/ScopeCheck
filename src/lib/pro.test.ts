@@ -14,10 +14,10 @@ it("records estimates and timestamped changes across lock, drop and wrap-up", ()
   const at = "2026-12-03T10:00:00.000Z";
   let project = createProject("Fixture");
   const apply = (action: Parameters<typeof applyProjectAction>[1]) => { project = recordProjectAction(applyProjectAction(project, action), action, at); };
-  apply({ type: "add-draft-item", id: "first", text: "Build a modern homepage", priority: "must-have", hours: estimate("5.25") });
+  apply({ type: "add-draft-item", id: "first", text: "Build a modern homepage", priority: "high", hours: estimate("5.25") });
   apply({ type: "lock" });
   expect(projectVitals(project)).toMatchObject({ stage: "Baseline locked", lockedHours: 5.25, risks: 1 });
-  apply({ type: "add-work", id: "extra", text: "Add reporting", priority: "nice-to-have", hours: estimate("2.5"), reason: "Requested by client", at });
+  apply({ type: "add-work", id: "extra", text: "Add reporting", priority: "medium", hours: estimate("2.5"), reason: "Requested by client", at });
   apply({ type: "drop-item", id: "extra", reason: "Deferred" });
   apply({ type: "wrap-up", at });
   expect(projectTracking(project).events.map((event) => event.title)).toEqual(["Baseline locked", "Scope added", "Item dropped", "Project wrapped up"]);

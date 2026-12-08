@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { applyProjectAction, createProject, type Project } from "../lib/projects";
+import { createDemoProjects } from "../lib/pro";
 import { ProjectOverview } from "./project-overview";
 import { WorkspaceDialog } from "./workspace-dialog";
 
@@ -9,13 +10,32 @@ const at = "2026-12-03T11:00:00Z";
 const renderOverview = (project: Project) => renderToStaticMarkup(createElement(ProjectOverview, {
   project,
   onAction: () => undefined,
+  onDelete: () => undefined,
 }));
 const renderWarning = (project: Project) => renderToStaticMarkup(createElement(WorkspaceDialog, {
   project,
   state: { type: "wrap-up" },
   onAction: () => undefined,
+  onDelete: () => undefined,
   onClose: () => undefined,
 }));
+
+it("offers deletion in every stage and names the project in the confirmation", () => {
+  for (const project of createDemoProjects().projects) {
+    expect(renderOverview(project)).toContain("Delete project");
+  }
+  const project = createProject("Client site");
+  const html = renderToStaticMarkup(createElement(WorkspaceDialog, {
+    project,
+    state: { type: "delete-project" },
+    onAction: () => undefined,
+    onDelete: () => undefined,
+    onClose: () => undefined,
+  }));
+  expect(html).toContain("Delete project?");
+  expect(html).toContain("<strong>Client site</strong>");
+  expect(html).toContain("This action is permanent.");
+});
 
 it("keeps notes visible and disables baseline locking when the draft has no items", () => {
   const project = applyProjectAction(createProject("Studio"), { type: "save-notes", notes: "   " });
@@ -31,7 +51,7 @@ it("shows dropped work in both histories without a progress bar or missed warnin
   const draft = createProject("Studio", "- Add a booking form");
   if (draft.scope.phase !== "draft") throw new Error("Expected draft");
   const scope = applyProjectAction(draft, { type: "lock" });
-  const extra = applyProjectAction(scope, { type: "add-work", id: "print", text: "Print schedules", priority: "nice-to-have", at });
+  const extra = applyProjectAction(scope, { type: "add-work", id: "print", text: "Print schedules", priority: "medium", at });
   const droppedOriginal = applyProjectAction(extra, { type: "drop-item", id: draft.scope.items[0].id, reason: "Use a phone line" });
   const allDropped = applyProjectAction(droppedOriginal, { type: "drop-item", id: "print", reason: "Use digital schedules" });
   const html = renderOverview(allDropped);

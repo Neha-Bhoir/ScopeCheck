@@ -8,11 +8,12 @@ ScopeCheck turns requirements from chat or email into a checklist a team can rev
 - **Draft the checklist.** Paste the original notes and generate a draft with one item per deliverable or requirement. Keep the notes visible so the user can check details, edit wording, add omissions, and remove duplicates before locking.
 - **Lock the starting scope.** Save the reviewed checklist as the baseline. After locking, its wording and membership are fixed. Users can still update completion status.
 - **Track delivery.** Mark items done or open. Show the original scope and work added after the lock in separate sections, with done and open counts for each.
-- **Priorities and readiness.** Give each item a priority of must-have or nice-to-have. At the top of the project view, show overall readiness as the percentage of non-dropped items that are done. Include the original scope and added work, and count both priorities equally.
+- **Priorities and readiness.** Give each item a priority of Urgent, High, or Medium. At the top of the project view, show overall readiness as the percentage of non-dropped items that are done. Count all priorities equally across the original scope and added work.
 - **Record changes.** Add new work to the same project after the lock. Record when each item was added and allow an optional reason. Keep dropped items visible with a reason so they remain part of the scope history.
 - **Wrap up.** Show which items were delivered, which were dropped, and which were still open at wrap-up. Open items count as missed at that point. Keep the original and added-work counts separate.
 - **Export at wrap-up.** Let users copy a Markdown summary to the clipboard or download the project as a JSON file.
 - **Save in the browser.** Automatically save projects and their changes in browser storage so users can resume after refreshing.
+- **Delete a project.** Confirm deletion from the project view, then return to the projects list. Deletion removes the project and its history from browser storage.
 
 ## User flow
 

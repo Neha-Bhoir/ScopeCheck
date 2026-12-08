@@ -4,11 +4,11 @@ import { addWork, dropItem, filterScope, getReadiness, getScopeCounts, lockBasel
 const draft: DraftScope = {
   phase: "draft",
   items: [
-    { id: "login", text: "Add login", priority: "must-have" },
-    { id: "theme", text: "Add dark mode", priority: "nice-to-have" },
+    { id: "login", text: "Add login", priority: "high" },
+    { id: "theme", text: "Add dark mode", priority: "medium" },
   ],
 };
-const report = { id: "report", text: "Export a report", priority: "must-have" } as const;
+const report = { id: "report", text: "Export a report", priority: "high" } as const;
 const addedAt = "2026-12-02T10:00:00.000Z";
 
 describe("locking the baseline", () => {
@@ -98,8 +98,8 @@ describe("tracking scope after lock", () => {
 });
 
 describe("readiness", () => {
-  it("counts must-have and nice-to-have items equally across both parts of scope", () => {
-    const scope = addWork(lockBaseline(draft), report, addedAt);
+  it("counts Urgent, High, and Medium items equally across both parts of scope", () => {
+    const scope = addWork(lockBaseline(draft), { ...report, priority: "urgent" }, addedAt);
     const themeDone = setItemStatus(scope, "theme", "done");
     const reportDone = setItemStatus(themeDone, "report", "done");
 
@@ -144,12 +144,13 @@ describe("dashboard counts", () => {
 describe("scope filters", () => {
   const scope = addWork(lockBaseline(draft), report, addedAt);
 
-  it("shows open work and narrows must-haves without counting done, dropped, or wrapped items", () => {
-    const added = addWork(scope, { id: "optional", text: "Add a theme", priority: "nice-to-have" }, addedAt);
-    const updated = dropItem(setItemStatus(added, "login", "done"), "theme", "Deferred");
-    expect(filterScope(updated, "open", false).added.map((item) => item.id)).toEqual([report.id, "optional"]);
-    expect(filterScope(updated, "open-must-haves", false)).toEqual({ original: [], added: [updated.addedWork[0]] });
-    expect(filterScope(updated, "open-must-haves", true)).toEqual({ original: [], added: [] });
+  it("shows open work and narrows Urgent and High items without counting done, dropped, or wrapped items", () => {
+    const added = addWork(scope, { id: "optional", text: "Add a theme", priority: "medium" }, addedAt);
+    const urgent = addWork(added, { id: "urgent", text: "Fix checkout", priority: "urgent" }, addedAt);
+    const updated = dropItem(setItemStatus(urgent, "login", "done"), "theme", "Deferred");
+    expect(filterScope(updated, "open", false).added.map((item) => item.id)).toEqual([report.id, "optional", "urgent"]);
+    expect(filterScope(updated, "open-priority", false).added.map((item) => item.id)).toEqual([report.id, "urgent"]);
+    expect(filterScope(updated, "open-priority", true)).toEqual({ original: [], added: [] });
   });
 
   it("includes the right scope sections for all, original, and added work", () => {

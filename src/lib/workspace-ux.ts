@@ -2,6 +2,7 @@ import { changeDecision, scopeImpact } from "./advanced-scope";
 import { flagChecklistItems } from "./draftChecklist";
 import { createProject, type Project, type ProjectAction } from "./projects";
 import { estimate, projectStages, projectTracking, projectVitals } from "./pro";
+import { isScopePriority, scopePriorities } from "./scope";
 
 export const templateRowLimit = 40;
 export type CustomTemplate = {
@@ -44,7 +45,7 @@ export function createCustomTemplate(input: { name: string; description: string;
 export function instantiateTemplate(template: CustomTemplate): Project {
   const project = createProject(template.name);
   const reviewed = flagChecklistItems(template.rows.map((row) => row.text));
-  const items = reviewed.map((item, index) => ({ ...item, id: `${project.id}-item-${index + 1}`, priority: "must-have" as const }));
+  const items = reviewed.map((item, index) => ({ ...item, id: `${project.id}-item-${index + 1}`, priority: "high" as const }));
   const hours = Object.fromEntries(items.flatMap((item, index) => {
     const estimate = template.rows[index].hours;
     return estimate === undefined ? [] : [[item.id, estimate]];
@@ -57,7 +58,7 @@ export function createInboxChange(input: { title: string; priority: string; hour
   const reason = input.reason.trim();
   if (!text || text.length > 300) throw Error("Enter a change title of up to 300 characters.");
   if (!reason || reason.length > 500) throw Error("Enter a reason of up to 500 characters.");
-  if (input.priority !== "must-have" && input.priority !== "nice-to-have") throw Error("Choose a priority.");
+  if (!isScopePriority(input.priority)) throw Error("Choose a priority.");
   return { type: "add-work", id, text, priority: input.priority, hours: estimate(input.hours), reason, at };
 }
 
@@ -108,7 +109,7 @@ export function workspaceAnalytics(projects: readonly Project[], now = new Date(
   const upcoming = projects.flatMap((project) => project.scope.phase === "locked" && !project.wrappedAt
     ? [...project.scope.baseline, ...project.scope.addedWork].filter((item) => item.status === "open" && changeDecision(project, item.id) !== "deferred")
       .map((item) => ({ project, item })) : []);
-  upcoming.sort((a, b) => Number(b.item.priority === "must-have") - Number(a.item.priority === "must-have")
+  upcoming.sort((a, b) => scopePriorities.indexOf(a.item.priority) - scopePriorities.indexOf(b.item.priority)
     || Date.parse(a.project.createdAt) - Date.parse(b.project.createdAt));
 
   return { stages, completed: stages[3], inProgress: projects.length - stages[3], originalHours: Math.round(originalHours * 100) / 100,

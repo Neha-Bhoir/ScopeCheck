@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import type { Project } from "../lib/projects";
 import { projectStages } from "../lib/pro";
+import { priorityLabels } from "../lib/scope";
 import { workspaceAnalytics } from "../lib/workspace-ux";
 import { EmptyState } from "./empty-state";
 
@@ -64,10 +65,10 @@ export function WorkspaceAnalytics({ projects, projectUrl }: { projects: readonl
       </article>
       <article className="pro-card pro-analytics-card">
         <h2>Upcoming checklist</h2>
-        <p className="pro-muted">Open items in locked projects, with must-haves first.</p>
+        <p className="pro-muted">Open items in locked projects, ordered by priority.</p>
         {upcoming.length === 0 ? <EmptyState title="No upcoming items" description="Open items will appear here after you lock a project’s baseline." /> :
           <ul className="pro-upcoming-list">{upcoming.map(({ project, item }) => <li key={`${project.id}:${item.id}`}>
-            <Link href={projectUrl(project.id)}><span><strong>{item.text}</strong><small>{project.title}</small></span><span className="pro-upcoming-priority">{item.priority === "must-have" ? "Must-have" : "Nice-to-have"} <ArrowUpRight size={15} /></span></Link>
+            <Link href={projectUrl(project.id)}><span><strong>{item.text}</strong><small>{project.title}</small></span><span className="pro-upcoming-priority">{priorityLabels[item.priority]} <ArrowUpRight size={15} /></span></Link>
           </li>)}</ul>}
       </article>
     </div>

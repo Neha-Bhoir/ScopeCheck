@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { readDraftSuggestions } from "../lib/ai-draft";
 import { trimChecklistText, type DraftChecklistItem } from "../lib/draftChecklist";
 import type { ProjectAction, ProjectDraftItem } from "../lib/projects";
+import { priorityLabels } from "../lib/scope";
 
 const primary = "min-h-10 rounded-lg bg-accent px-3 text-sm font-semibold text-white hover:bg-ink disabled:opacity-45";
 const secondary = "min-h-10 rounded-lg border border-line px-3 text-sm font-semibold text-accent hover:bg-soft";
@@ -89,7 +90,7 @@ export function AiDraftDialog({ notes, existingItems, onAction, onClose, onLocal
             {suggestions.map((item) => (
               <li key={item.text} className="[overflow-wrap:anywhere]">
                 <p className="font-semibold">{item.text}</p>
-                <p className="text-muted">{item.priority === "must-have" ? "Must-have" : "Nice-to-have"}{item.flags.map((flag) => flag === "vague" ? " · Needs detail" : " · Conflict")}</p>
+                <p className="text-muted">{priorityLabels[item.priority]}{item.flags.map((flag) => flag === "vague" ? " · Needs detail" : " · Conflict")}</p>
               </li>
             ))}
           </ol>

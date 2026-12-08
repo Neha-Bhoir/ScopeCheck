@@ -137,8 +137,10 @@ function cleanItem(text: string): string {
 }
 
 function guessPriority(text: string): ScopePriority {
-  const wording = normalizeText(text).replace(/\bnot\s+optional\b/g, "");
-  return /\b(?:optional|if possible|later(?!\s+than\b))\b/.test(wording) ? "nice-to-have" : "must-have";
+  const wording = normalizeText(text).replace(/\bnot\s+(?:optional|urgent)\b/g, "");
+  if (/\b(?:optional|if possible|later(?!\s+than\b))\b/.test(wording)) return "medium";
+  if (/\b(?:urgent(?:ly)?|asap|highest priority)\b/.test(wording)) return "urgent";
+  return "high";
 }
 
 export function draftChecklist(notes: string): DraftChecklistItem[] {

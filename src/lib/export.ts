@@ -1,5 +1,5 @@
 import type { Project } from "./projects";
-import { getReadiness, type AddedScopeItem, type ScopeItem } from "./scope";
+import { getReadiness, priorityLabels, type AddedScopeItem, type ScopeItem } from "./scope";
 
 const statusLabels = { done: "Done", open: "Missed", dropped: "Dropped" } as const;
 
@@ -11,7 +11,7 @@ function summarizeScope(title: string, items: readonly (ScopeItem | AddedScopeIt
   const counts = { done: 0, open: 0, dropped: 0 };
   const rows = items.map((item) => {
     counts[item.status]++;
-    const details = [`**${statusLabels[item.status]}** — ${markdownText(item.text)} (${item.priority})`];
+    const details = [`**${statusLabels[item.status]}** — ${markdownText(item.text)} (${priorityLabels[item.priority]})`];
     if (item.dropReason) details.push(markdownText(item.dropReason));
     if ("addedAt" in item) {
       details.push(`Added ${markdownText(item.addedAt)}`);

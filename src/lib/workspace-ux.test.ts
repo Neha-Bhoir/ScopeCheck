@@ -33,16 +33,16 @@ describe("workspace templates", () => {
 describe("inbox changes and analytics", () => {
   const base = { ...createProject("Portal", "- Publish homepage"), createdAt: new Date(2026, 11, 2, 9).toISOString() };
   const locked = recordProjectAction(applyProjectAction(base, { type: "lock" }), { type: "lock" }, new Date(2026, 11, 3, 9).toISOString());
-  const action = createInboxChange({ title: " Add reporting ", priority: "nice-to-have", hours: "3.5", reason: " Requested by product " }, "request-1", iso);
+  const action = createInboxChange({ title: " Add reporting ", priority: "medium", hours: "3.5", reason: " Requested by product " }, "request-1", iso);
 
   it("uses the shared add-work action and rejects wrapped or unlocked projects and invalid form values", () => {
     const updated = recordProjectAction(applyProjectAction(locked, action), action, iso);
-    expect(updated.scope).toMatchObject({ addedWork: [{ id: "request-1", text: "Add reporting", priority: "nice-to-have", additionReason: "Requested by product" }] });
+    expect(updated.scope).toMatchObject({ addedWork: [{ id: "request-1", text: "Add reporting", priority: "medium", additionReason: "Requested by product" }] });
     expect(updated.tracking?.hours["request-1"]).toBe(3.5);
     expect(() => applyProjectAction(base, action)).toThrow(/lock/i);
     expect(() => applyProjectAction(applyProjectAction(locked, { type: "wrap-up", at: iso }), action)).toThrow(/wrapped/i);
     expect(() => createInboxChange({ title: "Add reporting", priority: "unknown", hours: "3", reason: "Client" }, "id", iso)).toThrow(/priority/i);
-    expect(() => createInboxChange({ title: "Add reporting", priority: "must-have", hours: "0", reason: "Client" }, "id", iso)).toThrow(/hours/i);
+    expect(() => createInboxChange({ title: "Add reporting", priority: "high", hours: "0", reason: "Client" }, "id", iso)).toThrow(/hours/i);
   });
 
   it("calculates stage, active added hours, local period activity, all-time changes, and open priorities", () => {
@@ -58,5 +58,11 @@ describe("inbox changes and analytics", () => {
     expect(workspaceAnalytics([deferred], date)).toMatchObject({ extraHours: 0, totalChanges: 1 });
     expect(workspaceAnalytics([], date)).toMatchObject({ completed: 0, originalHours: 0, upcoming: [] });
     expect(workspaceAnalytics([locked], date).stages).toEqual([0, 1, 0, 0]);
+  });
+
+  it("orders upcoming work by Urgent, High, and then Medium", () => {
+    const withMedium = applyProjectAction(locked, action);
+    const withUrgent = applyProjectAction(withMedium, { ...action, id: "urgent", text: "Fix checkout", priority: "urgent" });
+    expect(workspaceAnalytics([withUrgent], date).upcoming.map(({ item }) => item.priority)).toEqual(["urgent", "high", "medium"]);
   });
 });

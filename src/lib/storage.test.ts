@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createProject } from "./projects";
+import { completeDemoStages, createDemoProjects } from "./pro";
 import { addWork, dropItem, lockBaseline } from "./scope";
-import { loadProjects, saveProjects, STORAGE_KEY, updateStoredProjects } from "./storage";
+import { deleteStoredProject, loadProjects, saveProjects, STORAGE_KEY, updateStoredProjects } from "./storage";
 
 function memoryStorage() {
   const data = new Map<string, string>();
@@ -12,6 +13,54 @@ function memoryStorage() {
 }
 
 describe("project storage", () => {
+  it("migrates legacy priorities in drafts, baselines and added work, and preserves Urgent", () => {
+    const storage = memoryStorage();
+    const draft = createProject("Draft", "- Add a booking form\n- Add a calendar");
+    const baseline = lockBaseline(draft.scope).baseline;
+    storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, samplesLoaded: true, projects: [
+      { ...draft, scope: { phase: "draft", items: [{ ...baseline[0], priority: "must-have" }] } },
+      { ...draft, id: "locked", scope: { phase: "locked", baseline: [{ ...baseline[1], priority: "urgent" }],
+        addedWork: [{ ...baseline[0], addedAt: draft.createdAt, priority: "nice-to-have" }] } },
+    ] }));
+    const result = loadProjects(storage);
+    expect(result).toMatchObject({ ok: true, data: { projects: [
+      { scope: { items: [{ priority: "high" }] } },
+      { scope: { baseline: [{ priority: "urgent" }], addedWork: [{ priority: "medium" }] } },
+    ] } });
+    if (!result.ok) throw Error("Expected the legacy workspace to load");
+    expect(saveProjects(result.data, storage)).toBe(true);
+    expect(storage.getItem(STORAGE_KEY)).not.toMatch(/must-have|nice-to-have/);
+  });
+
+  it("deletes any demo stage without reseeding on reload and preserves templates and other projects", () => {
+    const storage = memoryStorage();
+    const { demoStagesLoaded, ...legacy } = createDemoProjects();
+    expect(demoStagesLoaded).toBe(true);
+    const upgrade = completeDemoStages(legacy);
+    const data = { ...upgrade, templates: [{ id: "saved", name: "Saved", description: "", rows: [{ text: "Keep me" }] }] };
+    expect(saveProjects(data, storage)).toBe(true);
+    expect(completeDemoStages({ ...legacy, projects: legacy.projects.slice(0, 3) }).projects).toHaveLength(4);
+
+    for (const [index, project] of legacy.projects.entries()) {
+      const result = deleteStoredProject(project.id, storage);
+      expect(result?.projects.map((project) => project.id)).toEqual(legacy.projects.slice(index + 1).map((project) => project.id));
+      expect(result?.templates).toEqual(data.templates);
+      expect(loadProjects(storage)).toEqual({ ok: true, data: result });
+      if (!result) throw Error("Expected deletion to persist");
+      expect(completeDemoStages(result)).toBe(result);
+    }
+    expect(deleteStoredProject("already deleted", storage)?.projects).toEqual([]);
+  });
+
+  it("reports a failed delete without changing the saved project", () => {
+    const storage = memoryStorage();
+    const project = createProject("Keep me");
+    const data = { samplesLoaded: true, projects: [project] };
+    expect(saveProjects(data, storage)).toBe(true);
+    storage.setItem.mockImplementation(() => { throw Error("Storage denied"); });
+    expect(deleteStoredProject(project.id, storage)).toBeNull();
+    expect(loadProjects(storage)).toEqual({ ok: true, data });
+  });
   it("applies an edit to the latest saved projects so a stale tab cannot discard another tab's work", () => {
     const storage = memoryStorage();
     const first = createProject("First tab");
@@ -61,7 +110,7 @@ describe("project storage", () => {
   it("rejects unreadable dates that would appear in the project view", () => {
     const project = createProject("Studio", "- Add a booking form");
     const locked = lockBaseline(project.scope);
-    const item = { id: "extra", text: "Print schedules", priority: "nice-to-have" } as const;
+    const item = { id: "extra", text: "Print schedules", priority: "medium" } as const;
     const invalid = [
       { ...project, createdAt: "not a date" },
       { ...project, scope: locked, wrappedAt: "not a date" },
@@ -91,7 +140,7 @@ describe("project storage", () => {
   it("round-trips drafts and locked work with change history", () => {
     const draft = createProject("Newsletter setup", "- Add a signup form\n- Maybe add preference controls");
     const scope = lockBaseline(draft.scope);
-    const added = addWork(scope, { id: "archive", text: "Add archive", priority: "nice-to-have" }, draft.createdAt, "Client request");
+    const added = addWork(scope, { id: "archive", text: "Add archive", priority: "medium" }, draft.createdAt, "Client request");
     const project = { ...draft, id: "locked-project", scope: dropItem(added, "archive", "Deferred"), wrappedAt: "2026-12-03T12:00:00Z" };
     const data = { projects: [draft, project], samplesLoaded: true };
     const storage = memoryStorage();
@@ -104,7 +153,7 @@ describe("project storage", () => {
     "{bad json",
     JSON.stringify({ version: 2, projects: [], samplesLoaded: true }),
     JSON.stringify({ version: 1, projects: [{ scope: { phase: "locked" } }], samplesLoaded: true }),
-    JSON.stringify({ version: 1, projects: [{ id: "bad", title: "Bad", notes: "", createdAt: "2026-12-02", scope: { phase: "draft", items: [{ id: "item", text: "Item", priority: "urgent" }] } }], samplesLoaded: true }),
+    JSON.stringify({ version: 1, projects: [{ id: "bad", title: "Bad", notes: "", createdAt: "2026-12-02", scope: { phase: "draft", items: [{ id: "item", text: "Item", priority: "unknown" }] } }], samplesLoaded: true }),
   ])("reports invalid stored data without overwriting it", (payload) => {
     const storage = memoryStorage();
     storage.setItem(STORAGE_KEY, payload);

@@ -1,4 +1,5 @@
 import { trimChecklistText, type DraftChecklistItem, type DraftChecklistFlag } from "./draftChecklist";
+import { isScopePriority, scopePriorities } from "./scope";
 
 export const AI_INPUT_LIMIT = 6_000;
 export const AI_ITEM_LIMIT = 24;
@@ -11,7 +12,7 @@ export function readDraftSuggestions(value: unknown): DraftChecklistItem[] | nul
   const unique = new Map<string, DraftChecklistItem>();
   for (const item of value.items) {
     if (!item || typeof item !== "object" || Object.keys(item).length !== 3 || typeof item.text !== "string" || item.text.length > AI_ITEM_TEXT_LIMIT
-      || (item.priority !== "must-have" && item.priority !== "nice-to-have")
+      || !isScopePriority(item.priority)
       || !Array.isArray(item.flags) || item.flags.length > 2
       || !item.flags.every((flag: unknown) => flag === "vague" || flag === "conflict")) return null;
 
@@ -22,7 +23,8 @@ export function readDraftSuggestions(value: unknown): DraftChecklistItem[] | nul
     const flags = [...new Set<DraftChecklistFlag>([...(existing?.flags ?? []), ...item.flags])];
     unique.set(key, {
       text: existing?.text ?? text,
-      priority: existing?.priority === "must-have" ? "must-have" : item.priority,
+      priority: existing && scopePriorities.indexOf(existing.priority) < scopePriorities.indexOf(item.priority)
+        ? existing.priority : item.priority,
       flags,
     });
   }

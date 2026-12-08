@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight, ClipboardList, FileText } from "lucide-react";
 import { changeDecision, scopeImpact, type ChangeDecision } from "../lib/advanced-scope";
 import { projectTemplates, type Project, type ProjectAction } from "../lib/projects";
+import { priorityLabels } from "../lib/scope";
 import type { CustomTemplate } from "../lib/workspace-ux";
 import { EmptyState } from "./empty-state";
 import { ChangeDialog, TemplateDialog } from "./workspace-dialogs";
@@ -57,7 +58,7 @@ export function ChangeInbox({ projects, projectUrl, onReview, onCreate, error }:
       const impact = scopeImpact(project, item);
       return <article key={`${project.id}:${item.id}`} className="pro-card pro-request">
         <div className="pro-request-content"><Link className="pro-muted pro-request-project" href={projectUrl(project.id)}>{project.title} <ArrowUpRight size={14} /></Link><h2>{item.text}</h2><p className="pro-muted">{item.additionReason || "No reason provided"}</p>
-          <div className="pro-request-meta"><span>{item.priority === "must-have" ? "Must-have" : "Nice-to-have"}</span><span>{project.tracking?.hours[item.id] ?? 0} hrs estimated</span>
+          <div className="pro-request-meta"><span>{priorityLabels[item.priority]}</span><span>{project.tracking?.hours[item.id] ?? 0} hrs estimated</span>
             {impact.addedHours > 0 && <><span>+{impact.days} days</span>{impact.cost !== null && <span>+{new Intl.NumberFormat(undefined, { style: "currency", currency: impact.currency }).format(impact.cost)}</span>}</>}
           </div>
         </div>

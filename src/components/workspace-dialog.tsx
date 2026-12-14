@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Project, ProjectAction } from "../lib/projects";
 import { isScopePriority, priorityLabels, scopePriorities, type ScopeItemInput } from "../lib/scope";
@@ -127,15 +128,15 @@ export function WorkspaceDialog({ state, project, onAction, onDelete, onClose, p
     if (failure) setError(failure);
     else if (manual) {
       event.currentTarget.reset();
-      event.currentTarget.querySelector<HTMLTextAreaElement>('textarea[name="text"]')?.focus();
+      event.currentTarget.querySelector<HTMLInputElement>('input[name="text"]')?.focus();
       setError("");
       setAdded((count) => count + 1);
     } else dismiss();
   }
 
   return (
-    <dialog ref={ref} aria-labelledby="workspace-dialog-heading" onCancel={(event) => { event.preventDefault(); dismiss(); }} className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-ink/35 sm:p-7">
-      <form onSubmit={submit} className="space-y-5">
+    <dialog ref={ref} aria-labelledby="workspace-dialog-heading" onCancel={(event) => { event.preventDefault(); dismiss(); }} className={manual ? "pro-dialog manual-checklist-dialog" : "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-ink/35 sm:p-7"}>
+      <form onSubmit={submit} className={manual ? "space-y-3" : "space-y-5"}>
         <h2 id="workspace-dialog-heading" className="text-2xl font-semibold tracking-tight">{titles[state.type]}</h2>
         {state.type === "delete-project" && <p className="text-sm text-muted [overflow-wrap:anywhere]">Delete <strong>{project.title}</strong> and its checklist, notes, and scope history? This action is permanent.</p>}
         {state.type === "generate-draft" && <p className="text-sm text-muted">Generating a new checklist will replace the current draft and its edits.</p>}
@@ -149,13 +150,17 @@ export function WorkspaceDialog({ state, project, onAction, onDelete, onClose, p
         {isItemForm && <>
           <label className="block text-sm font-semibold">
             Item wording
-            <textarea name="text" required rows={3} defaultValue={item?.text} className={fieldClass} />
+            {manual ? <input name="text" required placeholder="e.g. Add a booking form" className={fieldClass} /> :
+              <textarea name="text" required rows={3} defaultValue={item?.text} className={fieldClass} />}
           </label>
           <label className="block text-sm font-semibold">
             Priority
-            <select name="priority" defaultValue={item?.priority ?? "high"} className={fieldClass}>
-              {scopePriorities.map((priority) => <option key={priority} value={priority}>{priorityLabels[priority]}</option>)}
-            </select>
+            <span className="priority-select-field">
+              <select name="priority" defaultValue={item?.priority ?? "high"} className={fieldClass + " priority-select"}>
+                {scopePriorities.map((priority) => <option key={priority} value={priority}>{priorityLabels[priority]}</option>)}
+              </select>
+              <ChevronDown size={16} aria-hidden="true" />
+            </span>
           </label>
           {pro && <label className="block text-sm font-semibold">Estimated hours {state.type !== "add-work" && "(optional)"}<input name="hours" type="number" min="0.01" step="0.01" max="10000" required={state.type === "add-work"} defaultValue={item ? projectTracking(project).hours[item.id] : undefined} className={fieldClass} /></label>}
         </>}

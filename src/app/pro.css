@@ -26,6 +26,14 @@
 .pro :is(input:not([type=file]),textarea),.pro select{min-height:40px;padding:8px 12px;border:1px solid var(--color-line);border-radius:8px}
 .pro :is(input:not([type=file]),textarea){background:var(--color-canvas);color:var(--color-ink)}
 .pro select,.pro select :is(option,optgroup){color-scheme:dark;background:#19191b;color:#ededed}
+.pro-ai-usage{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid #35435c;border-radius:8px;background:#222938;color:#b9ceff;font-size:.78rem}
+.pro-ai-usage strong{font-variant-numeric:tabular-nums}
+.pro-ai-limit{display:grid;gap:10px;padding:12px;border:1px solid #5b4528;border-radius:9px;background:#30251a;color:#f4dbb9;font-size:.875rem}
+.pro-dialog.manual-checklist-dialog{width:min(calc(100% - 2rem),26rem)}
+.priority-select-field{position:relative;display:block}
+.pro select.priority-select{appearance:none;padding-right:2.5rem;border-color:#414754;border-radius:9px;background:#22252b}
+.pro select.priority-select:hover{border-color:#849bd5}
+.priority-select-field svg{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#b9ceff;pointer-events:none}
 .pro :is(button,a,input,textarea,select,summary):focus-visible{outline:2px solid #5083ff;outline-offset:3px}
 .pro-brand,.pro-actions,.pro-button,.landing-label,.hero-vital>span{display:inline-flex;align-items:center;gap:8px}
 .pro-brand{font-size:1rem;font-weight:600;white-space:nowrap}

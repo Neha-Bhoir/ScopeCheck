@@ -1,4 +1,5 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { freeAiLimit } from "../lib/access";
 import { UpgradeButton } from "./account-controls";
 import { ProLock } from "./pro-lock";
 import { isPreset } from "../lib/projects";
@@ -202,6 +203,16 @@ function WrapUpExports({ project, pro }: { project: Project; pro: boolean }) {
   );
 }
 
+async function readRemainingAi(signal?: AbortSignal): Promise<number> {
+  const response = await fetch("/api/ai/parse", { signal, cache: "no-store" });
+  if (!response.ok) throw Error("AI usage is temporarily unavailable.");
+  const { remaining } = await response.json();
+  if (!Number.isInteger(remaining) || remaining < 0 || remaining > freeAiLimit) {
+    throw Error("Could not read remaining AI uses.");
+  }
+  return remaining;
+}
+
 export function ProjectOverview({ project, aiEnabled = false, pro = false, initialAi = false, localDemo = false, onAction, onDelete, onEditPreset }: {
   project: Project;
   aiEnabled?: boolean;
@@ -232,6 +243,15 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
   const prioritized = locked && !wrapped ? filterScope(scope, "open-priority", false) : undefined;
   const openPriorityCount = prioritized ? prioritized.original.length + prioritized.added.length : 0;
 
+  useEffect(() => {
+    if (!aiEnabled || pro || locked || showAiDraft) return;
+    const controller = new AbortController();
+    void readRemainingAi(controller.signal).then((uses) => {
+      if (!controller.signal.aborted) setRemaining(uses);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [aiEnabled, pro, locked, showAiDraft]);
+
   function run(action: ProjectAction) {
     const failure = onAction(action);
     if (!failure && (action.type === "generate-draft" || action.type === "apply-ai-draft" || action.type === "add-draft-item")) {
@@ -258,10 +278,7 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
     }
     setCheckingQuota(true);
     try {
-      const response = await fetch("/api/ai/parse");
-      if (!response.ok) throw Error();
-      const { remaining } = await response.json();
-      if (typeof remaining !== "number") throw Error();
+      const remaining = await readRemainingAi();
       setRemaining(remaining);
       if (remaining === 0) setShowUpgrade(true);
       else setShowAiDraft(true);
@@ -275,6 +292,13 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
   function generateLocally() {
     if (scope.phase === "draft" && scope.items.length && trimChecklistText(project.notes)) openDialog({ type: "generate-draft" });
     else apply({ type: "generate-draft" });
+  }
+
+  function refreshAiUsage(signal: AbortSignal) {
+    if (pro) return;
+    void readRemainingAi(signal).then((uses) => {
+      if (!signal.aborted) setRemaining(uses);
+    }).catch(() => {});
   }
 
   function draftActions(item: DisplayItem) {
@@ -366,10 +390,21 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
             <textarea id="project-notes" rows={9} placeholder="Paste requirements from chat or email" value={project.notes} onChange={(event) => apply({ type: "save-notes", notes: event.target.value })} className="mt-3 block w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm leading-relaxed" />
             {!pro && <div className="pro-actions mt-3"><ProLock label="Upload brief" /></div>}
             {pro && <BriefUpload allowPdf={!localDemo} onText={(text) => apply({ type: "save-notes", notes: project.notes ? project.notes + "\n\n" + text : text })} />}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className={primaryButton} onClick={generateLocally}>Generate checklist</button>
-              {aiEnabled && <button type="button" className={`${secondaryButton} disabled:opacity-45`} disabled={checkingQuota || (!trimChecklistText(project.notes) && remaining !== 0)} onClick={openAiDraft}>{checkingQuota ? "Checking AI access…" : "Generate with AI"}</button>}
-            </div>
+            {aiEnabled && <div className="mt-3 space-y-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button type="button" className={primaryButton} disabled={checkingQuota || (!trimChecklistText(project.notes) && remaining !== 0)} onClick={openAiDraft}>
+                  {checkingQuota ? "Checking AI access…" : "Generate with AI"}
+                </button>
+                {!pro && <span role="status" className="pro-ai-usage"><strong>{remaining ?? "–"} / {freeAiLimit}</strong> AI uses left</span>}
+              </div>
+              {!pro && remaining === 0 && <div className="pro-ai-limit">
+                <p>You’ve used all {freeAiLimit} free AI generations. Upgrade to continue with AI or add checklist items manually.</p>
+                <div className="pro-actions">
+                  <button type="button" className="pro-button secondary" onClick={() => setShowUpgrade(true)}>Upgrade to Pro</button>
+                  <button type="button" className="pro-button secondary" onClick={() => openDialog({ type: "manual-checklist" })}>Manual checklist</button>
+                </div>
+              </div>}
+            </div>}
           </div>
           <div id="draft-checklist-panel" className={draftPanel === "checklist" ? "" : "hidden min-[56rem]:block"}>
             <Checklist title="Draft checklist" items={scope.items} empty="Generate a checklist from your notes or add an item manually." rowActions={draftActions} hours={hours}
@@ -381,7 +416,7 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
       {pro && <SignOffReport project={project} />}
       {dialog && <WorkspaceDialog state={dialog} project={project} pro={pro} onAction={run} onDelete={onDelete} onClose={() => setDialog(undefined)} />}
       {showUpgrade && <UpgradeButton initiallyOpen exhausted onDismiss={() => setShowUpgrade(false)} />}
-      {showAiDraft && scope.phase === "draft" && <AiDraftDialog notes={project.notes} existingItems={scope.items} remaining={remaining} onExhausted={() => { setRemaining(0); setShowUpgrade(true); }} onAction={run} onClose={() => { setShowAiDraft(false); if (initialAi) window.history.replaceState(null, "", window.location.pathname); }} onLocal={generateLocally} />}
+      {showAiDraft && scope.phase === "draft" && <AiDraftDialog notes={project.notes} existingItems={scope.items} remaining={remaining} onGenerated={refreshAiUsage} onExhausted={() => { setRemaining(0); setShowUpgrade(true); }} onAction={run} onClose={() => { setShowAiDraft(false); if (initialAi) window.history.replaceState(null, "", window.location.pathname); }} onLocal={generateLocally} />}
     </article>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { freeAiLimit } from "../lib/access";
 import { readDraftSuggestions } from "../lib/ai-draft";
 import { trimChecklistText, type DraftChecklistItem } from "../lib/draftChecklist";
 import type { ProjectAction, ProjectDraftItem } from "../lib/projects";
@@ -7,7 +8,7 @@ import { priorityLabels } from "../lib/scope";
 const primary = "min-h-10 rounded-lg bg-accent px-3 text-sm font-semibold text-white hover:bg-ink disabled:opacity-45";
 const secondary = "min-h-10 rounded-lg border border-line px-3 text-sm font-semibold text-accent hover:bg-soft";
 
-export function AiDraftDialog({ notes, existingItems, onAction, onClose, onLocal, onExhausted, remaining }: {
+export function AiDraftDialog({ notes, existingItems, onAction, onClose, onLocal, onExhausted, onGenerated, remaining }: {
   notes: string;
   existingItems: readonly ProjectDraftItem[];
   onAction: (action: ProjectAction) => string | undefined;
@@ -15,6 +16,7 @@ export function AiDraftDialog({ notes, existingItems, onAction, onClose, onLocal
   onLocal: () => void;
   remaining?: number;
   onExhausted: () => void;
+  onGenerated: (signal: AbortSignal) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const inFlight = useRef<AbortController | null>(null);
@@ -67,7 +69,10 @@ export function AiDraftDialog({ notes, existingItems, onAction, onClose, onLocal
       }
       const items = readDraftSuggestions({ items: body?.items });
       setNotice(typeof body?.notice === "string" ? body.notice : "");
-      if (items?.length) setSuggestions(items);
+      if (items?.length) {
+        setSuggestions(items);
+        if (body.source === "ai") onGenerated(controller.signal);
+      }
       else setError(items
         ? "No actionable requirements were found. Revise the preview or use the local checklist."
         : "The response was unusable. Try again or use the local checklist.");
@@ -92,6 +97,7 @@ export function AiDraftDialog({ notes, existingItems, onAction, onClose, onLocal
       {notice && <p className="mt-2 text-sm text-muted" role="status">{notice}</p>}
       {suggestions ? (
         <>
+          {remaining === 0 && <p className="mt-2 text-sm text-muted" role="status">This was your last free AI generation. You can still apply these suggestions.</p>}
           <ol className="my-4 list-decimal space-y-3 pl-5 text-sm">
             {suggestions.map((item) => (
               <li key={item.text} className="[overflow-wrap:anywhere]">
@@ -111,7 +117,7 @@ export function AiDraftDialog({ notes, existingItems, onAction, onClose, onLocal
       ) : (
         <form onSubmit={send} className="mt-4 space-y-4">
           <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">When enabled, Google receives the text below. Use only non-sensitive, non-confidential text. Remove client identifiers and credentials. Edits here are separate from Original notes.</p>
-          {remaining !== undefined && <p className="text-sm text-muted">{remaining} of 5 included AI generations left</p>}
+          {remaining !== undefined && <p className="text-sm text-muted">{remaining} of {freeAiLimit} included AI generations left</p>}
           <label className="block text-sm font-semibold">
             Text to send
             <textarea value={preview} readOnly={loading} onChange={(event) => { setPreview(event.target.value); setError(""); }} rows={8} className="mt-2 w-full rounded-lg border border-line bg-canvas p-3 font-normal" />

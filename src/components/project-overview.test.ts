@@ -24,7 +24,8 @@ const renderWarning = (project: Project) => renderToStaticMarkup(createElement(W
 it("shows locked Pro controls alongside Free actions and read-only history", () => {
   const [delivery, draft, wrapped] = createDemoProjects().projects;
   const draftHtml = renderOverview(draft);
-  expect(draftHtml).toContain("Generate checklist");
+  expect(draftHtml).not.toContain(">Generate checklist</button>");
+  expect(draftHtml).toContain("AI uses left");
   expect(draftHtml).toContain("Generate with AI");
   expect(draftHtml).toContain("Manual checklist");
   expect(draftHtml).toContain("Pro · ₹99");
@@ -70,7 +71,7 @@ it("keeps notes visible and disables baseline locking when the draft has no item
 
   expect(html).toMatch(/<button[^>]*disabled[^>]*>Lock baseline<\/button>/);
   expect(html).toContain("Original notes");
-  expect(html).toContain("Generate checklist");
+  expect(html).toContain("Generate with AI");
   expect(html).toContain("No items to track");
 });
 
@@ -106,4 +107,17 @@ it("puts reopened work back in the warning and displays it as missed only after 
   expect(renderOverview(wrapped)).toContain("Wrap-up exports");
   expect(renderOverview(wrapped)).toMatch(/<dt[^>]*>Missed<\/dt><dd[^>]*>1<\/dd>/);
   expect(renderOverview(wrapped)).not.toContain("Mark done Add a booking form");
+});
+
+it("uses a compact requirement input and a themed priority selector in the manual dialog", () => {
+  const html = renderToStaticMarkup(createElement(WorkspaceDialog, {
+    project: createProject("Client site"),
+    state: { type: "manual-checklist" },
+    onAction: () => undefined,
+    onDelete: () => undefined,
+    onClose: () => undefined,
+  }));
+  expect(html).toMatch(/<input[^>]*name="text"/);
+  expect(html).toMatch(/<select[^>]*name="priority"[^>]*class="[^"]*priority-select/);
+  expect(html).toContain(">Add item</button>");
 });

@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { join } from "node:path";
 import postgres from "postgres";
+import { freeAiLimit } from "../access";
 
 const derive = promisify(scrypt);
 const ttl = 7 * 86400_000;
@@ -32,7 +33,8 @@ async function database() {
   }
   sql ??= postgres(url, { max: 3, idle_timeout: 10, connect_timeout: 5 });
   ready ??= sql`CREATE TABLE IF NOT EXISTS scopecheck_accounts (id text PRIMARY KEY, email text UNIQUE NOT NULL, data jsonb NOT NULL);
-    CREATE TABLE IF NOT EXISTS scopecheck_rate_limits (bucket text PRIMARY KEY, hits bigint[] NOT NULL)`.simple().catch((error) => { ready = undefined; throw error; });
+    CREATE TABLE IF NOT EXISTS scopecheck_rate_limits (bucket text PRIMARY KEY, hits bigint[] NOT NULL);
+    CREATE TABLE IF NOT EXISTS scopecheck_ai_trials (account_id text PRIMARY KEY, used integer NOT NULL CHECK (used >= 0))`.simple().catch((error) => { ready = undefined; throw error; });
   await ready;
   return sql;
 }
@@ -158,6 +160,36 @@ export async function changeAccount(account: Account, change: { provider?: "gemi
     stored.encryptedKey = change.key ? encryptKey(change.key) : undefined;
   }
   await save(stored);
+}
+
+const localTrials = new Map<string, number>();
+
+export async function readAiTrial(id: string) {
+  const db = await database();
+  const used = db
+    ? (await db<{ used: number }[]>`SELECT used FROM scopecheck_ai_trials WHERE account_id = ${id}`)[0]?.used
+    : localTrials.get(id);
+  return Math.max(0, freeAiLimit - (used ?? 0));
+}
+
+export async function reserveAiTrial(id: string) {
+  const db = await database();
+  if (db) {
+    const rows = await db`INSERT INTO scopecheck_ai_trials (account_id, used) VALUES (${id}, 1)
+      ON CONFLICT (account_id) DO UPDATE SET used = scopecheck_ai_trials.used + 1
+      WHERE scopecheck_ai_trials.used < ${freeAiLimit} RETURNING used`;
+    return rows.length > 0;
+  }
+  const used = localTrials.get(id) ?? 0;
+  if (used >= freeAiLimit) return false;
+  localTrials.set(id, used + 1);
+  return true;
+}
+
+export async function releaseAiTrial(id: string) {
+  const db = await database();
+  if (db) await db`UPDATE scopecheck_ai_trials SET used = GREATEST(0, used - 1) WHERE account_id = ${id}`;
+  else localTrials.set(id, Math.max(0, (localTrials.get(id) ?? 0) - 1));
 }
 
 const localRate = new Map<string, number[]>();

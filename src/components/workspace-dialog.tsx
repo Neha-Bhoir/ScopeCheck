@@ -4,7 +4,7 @@ import { isScopePriority, priorityLabels, scopePriorities, type ScopeItemInput }
 import { estimate, projectTracking, projectVitals } from "../lib/pro";
 
 export type WorkspaceDialogState =
-  | { type: "generate-draft" | "lock" | "wrap-up" | "add-draft-item" | "add-work" | "delete-project" }
+  | { type: "generate-draft" | "lock" | "wrap-up" | "add-draft-item" | "add-work" | "delete-project" | "manual-checklist" }
   | { type: "edit-draft-item" | "drop-item"; item: ScopeItemInput };
 
 const titles = {
@@ -16,6 +16,7 @@ const titles = {
   "edit-draft-item": "Edit checklist item",
   "drop-item": "Drop item?",
   "delete-project": "Delete project?",
+  "manual-checklist": "Manual checklist",
 };
 
 const submitLabels = {
@@ -27,6 +28,7 @@ const submitLabels = {
   "edit-draft-item": "Save item",
   "drop-item": "Drop item",
   "delete-project": "Delete project",
+  "manual-checklist": "Add item",
 };
 
 const fieldClass = "mt-2 block min-h-11 w-full rounded-lg border border-line bg-white px-3 py-2 font-normal";
@@ -64,8 +66,10 @@ export function WorkspaceDialog({ state, project, onAction, onDelete, onClose, p
   pro?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [added, setAdded] = useState(0);
   const [error, setError] = useState("");
-  const isItemForm = state.type === "add-draft-item" || state.type === "edit-draft-item" || state.type === "add-work";
+  const manual = state.type === "manual-checklist";
+  const isItemForm = manual || state.type === "add-draft-item" || state.type === "edit-draft-item" || state.type === "add-work";
   const item = "item" in state ? state.item : undefined;
 
   useEffect(() => {
@@ -99,8 +103,9 @@ export function WorkspaceDialog({ state, project, onAction, onDelete, onClose, p
     let action: ProjectAction;
 
     switch (state.type) {
+      case "manual-checklist":
       case "add-draft-item":
-        action = { type: state.type, id: crypto.randomUUID(), text, priority, hours };
+        action = { type: "add-draft-item", id: crypto.randomUUID(), text, priority, hours };
         break;
       case "edit-draft-item":
         action = { type: state.type, id: state.item.id, text, priority, hours };
@@ -120,7 +125,12 @@ export function WorkspaceDialog({ state, project, onAction, onDelete, onClose, p
 
     const failure = onAction(action);
     if (failure) setError(failure);
-    else dismiss();
+    else if (manual) {
+      event.currentTarget.reset();
+      event.currentTarget.querySelector<HTMLTextAreaElement>('textarea[name="text"]')?.focus();
+      setError("");
+      setAdded((count) => count + 1);
+    } else dismiss();
   }
 
   return (
@@ -135,6 +145,7 @@ export function WorkspaceDialog({ state, project, onAction, onDelete, onClose, p
           <WrapUpWarning scope={project.scope} />
           <p className="text-sm text-muted">Confirm to save the final status and unlock the exports.</p>
         </>}
+        {manual && <p className="text-sm text-muted">Add one requirement at a time. Each item saves to the draft immediately.</p>}
         {isItemForm && <>
           <label className="block text-sm font-semibold">
             Item wording
@@ -155,9 +166,10 @@ export function WorkspaceDialog({ state, project, onAction, onDelete, onClose, p
             <textarea name="reason" rows={2} required={state.type === "drop-item"} className={fieldClass} />
           </label>
         )}
+        {manual && added > 0 && <p role="status" className="text-sm text-muted">{added} {added === 1 ? "item" : "items"} added</p>}
         {error && <p role="alert" className="pro-error">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={dismiss} className="min-h-11 rounded-lg px-4 text-sm font-semibold text-muted hover:bg-canvas">Cancel</button>
+          <button type="button" onClick={dismiss} className="min-h-11 rounded-lg px-4 text-sm font-semibold text-muted hover:bg-canvas">{manual ? "Done" : "Cancel"}</button>
           <button type="submit" className={state.type === "delete-project" ? "pro-button pro-delete-confirm" : "min-h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-ink"}>{submitLabels[state.type]}</button>
         </div>
       </form>

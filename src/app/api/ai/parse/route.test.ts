@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { POST } from "./route";
-import { consumeLimit } from "../../../../lib/server/accounts";
+import { GET, POST } from "./route";
+import { consumeLimit, readAiTrial, reserveAiTrial, releaseAiTrial } from "../../../../lib/server/accounts";
 import { getAccount } from "../../../../lib/server/session";
 import { sameOrigin } from "../../../../lib/server/session";
 
-vi.mock("../../../../lib/server/accounts", () => ({ clientBucket: () => "test-ip", consumeLimit: vi.fn(), decryptKey: vi.fn() }));
+vi.mock("../../../../lib/server/accounts", () => ({ clientBucket: () => "test-ip", consumeLimit: vi.fn(), readAiTrial: vi.fn(), reserveAiTrial: vi.fn(), releaseAiTrial: vi.fn() }));
 vi.mock("../../../../lib/server/session", async (original) => {
   const real = await original<typeof import("../../../../lib/server/session")>();
   return { ...real, getAccount: vi.fn() };
@@ -15,7 +15,12 @@ const request = (text: string, origin = "http://localhost") => new Request("http
   method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ text }),
 });
 
+const free = { id: "free-fixture", email: "free@example.com", demo: false, plan: "free" } as const;
+
 beforeEach(() => {
+  vi.mocked(readAiTrial).mockResolvedValue(5);
+  vi.mocked(reserveAiTrial).mockResolvedValue(true);
+  vi.mocked(releaseAiTrial).mockResolvedValue(undefined);
   vi.mocked(getAccount).mockResolvedValue(demo);
   vi.mocked(consumeLimit).mockResolvedValue(true);
   vi.stubEnv("GEMINI_API_KEY", "fixture-secret");
@@ -30,14 +35,12 @@ it("accepts the actual host header when Next normalizes a loopback URL", () => {
   expect(sameOrigin(request)).toBe(true);
 });
 
-it("rejects cross-origin, anonymous, Free, blank and oversized requests without calling Gemini", async () => {
+it("rejects cross-origin, anonymous, blank and oversized requests without calling Gemini", async () => {
   const fetcher = vi.fn();
   vi.stubGlobal("fetch", fetcher);
   expect((await POST(request("Add login", "https://other.example"))).status).toBe(415);
   vi.mocked(getAccount).mockResolvedValueOnce(null);
   expect((await POST(request("Add login"))).status).toBe(401);
-  vi.mocked(getAccount).mockResolvedValueOnce({ ...demo, plan: "free", demo: false });
-  expect((await POST(request("Add login"))).status).toBe(403);
   expect((await POST(request("   "))).status).toBe(400);
   expect((await POST(request("x".repeat(8001)))).status).toBe(413);
   expect(fetcher).not.toHaveBeenCalled();
@@ -69,4 +72,27 @@ it("returns local suggestions on quota failure, limiter denial, malformed output
   vi.stubEnv("GEMINI_API_KEY", "");
   expect(await (await POST(request("Add login"))).json()).toMatchObject({ source: "local", notice: "Using local parser" });
   expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it("uses the admin key for Free, reports quota, and blocks exhausted accounts before Gemini", async () => {
+  vi.mocked(getAccount).mockResolvedValue(free);
+  const items = [{ text: "Add login", priority: "high", flags: [] }];
+  const fetcher = vi.fn(async () => Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ items }) }] } }] }));
+  vi.stubGlobal("fetch", fetcher);
+  expect(await (await GET(request("unused"))).json()).toEqual({ remaining: 5 });
+  expect(await (await POST(request("Add login"))).json()).toEqual({ source: "ai", items });
+  expect(reserveAiTrial).toHaveBeenCalledWith(free.id);
+  expect(releaseAiTrial).not.toHaveBeenCalled();
+  vi.mocked(reserveAiTrial).mockResolvedValue(false);
+  const exhausted = await POST(request("Add login"));
+  expect(exhausted.status).toBe(403);
+  expect(await exhausted.json()).toMatchObject({ code: "AI_TRIAL_EXHAUSTED" });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it("returns a Free credit when the provider fails", async () => {
+  vi.mocked(getAccount).mockResolvedValue(free);
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 429 })));
+  expect(await (await POST(request("Add login"))).json()).toMatchObject({ source: "local" });
+  expect(releaseAiTrial).toHaveBeenCalledWith(free.id);
 });

@@ -9,6 +9,7 @@ import { WorkspaceDialog } from "./workspace-dialog";
 const at = "2026-12-03T11:00:00Z";
 const renderOverview = (project: Project) => renderToStaticMarkup(createElement(ProjectOverview, {
   project,
+  aiEnabled: true,
   onAction: () => undefined,
   onDelete: () => undefined,
 }));
@@ -25,6 +26,7 @@ it("shows locked Pro controls alongside Free actions and read-only history", () 
   const draftHtml = renderOverview(draft);
   expect(draftHtml).toContain("Generate checklist");
   expect(draftHtml).toContain("Generate with AI");
+  expect(draftHtml).toContain("Manual checklist");
   expect(draftHtml).toContain("Pro · ₹99");
   expect(draftHtml).not.toContain('type="file"');
   const history = renderOverview(delivery);

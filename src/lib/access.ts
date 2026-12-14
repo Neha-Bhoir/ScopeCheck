@@ -2,6 +2,7 @@ import { freeProjectLimit } from "./pro";
 import type { Project, ProjectAction, ProjectData } from "./projects";
 import type { CustomTemplate } from "./workspace-ux";
 
+export const freeAiLimit = 5;
 export const proPrice = "₹99";
 
 export function startTemplate(pro: boolean, create: () => Project) {
@@ -16,7 +17,6 @@ export function canAddProject(pro: boolean, count: number) {
 export function canChangeProject(pro: boolean, project: Project, action: ProjectAction) {
   if (pro) return true;
   switch (action.type) {
-    case "apply-ai-draft":
     case "add-work":
     case "review-change":
     case "set-scope-rate":

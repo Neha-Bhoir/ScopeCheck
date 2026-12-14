@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
-import { authenticate, canSignSession, changeAccount, clientBucket, consumeLimit, issueSession, sessionCookie, validateCredentials } from "../../../lib/server/accounts";
+import { authenticate, canSignSession, clientBucket, consumeLimit, issueSession, sessionCookie, validateCredentials } from "../../../lib/server/accounts";
 import { readBoundedJson } from "../../../lib/server/bounded-json";
-import { apiJson, getAccount, sameOrigin } from "../../../lib/server/session";
+import { apiJson, sameOrigin } from "../../../lib/server/session";
 
 export async function POST(request: Request) {
   if (!sameOrigin(request) || request.headers.get("content-type")?.split(";")[0] !== "application/json") return apiJson({ error: "Invalid request." }, 403);
@@ -13,16 +13,10 @@ export async function POST(request: Request) {
     if ((input?.action === "login" || input?.action === "signup") && (!canSignSession() || (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL))) {
       return apiJson({ error: "Hosted sign-in is not configured. You can still try the browser demo." }, 503);
     }
+    if (input?.action === "settings") return apiJson({ error: "AI credentials are managed by ScopeCheck." }, 410);
     const jar = await cookies();
     if (input?.action === "logout") {
       jar.delete(sessionCookie);
-      return apiJson({ ok: true });
-    }
-    if (input?.action === "settings") {
-      const account = await getAccount();
-      if (!account || account.demo) return apiJson({ error: "This account’s settings are managed by ScopeCheck." }, 403);
-      if ((input.provider !== "gemini" && input.provider !== "openai") || typeof input.key !== "string" || input.key.length > 512 || /\s/.test(input.key)) return apiJson({ error: "Enter a valid provider key." }, 400);
-      await changeAccount(account, { provider: input.provider, key: input.key });
       return apiJson({ ok: true });
     }
     let subject: string;

@@ -64,33 +64,6 @@ export function AccountForm({ mode, proIntent = false, onExistingAccount }: {
   </form>;
 }
 
-export function SettingsForm({ demo, configured, provider }: { demo: boolean; configured: boolean; provider?: string }) {
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const router = useRouter();
-
-  if (demo) return <div className="pro-key"><LockKeyhole size={18} strokeWidth={1.5} /><div><strong>Managed demo key</strong><p>{configured ? "Active and protected on server" : "Protected on server · local parser active"}</p></div></div>;
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError(""); setMessage("");
-    const element = event.currentTarget;
-    const fields = new FormData(element);
-    const remove = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "remove";
-    const key = remove ? "" : String(fields.get("key") ?? "").trim();
-    if (!remove && !key) { setError("Enter a new key or choose Remove key."); setBusy(false); return; }
-    try { await accountRequest({ action: "settings", provider: fields.get("provider"), key }); element.reset(); setMessage(remove ? "Provider key removed." : "Provider key saved."); router.refresh(); }
-    catch (error) { setError(error instanceof Error ? error.message : "Could not save settings."); }
-    finally { setBusy(false); }
-  }
-  return <form onSubmit={submit} className="pro-form">
-    <label>Provider<select name="provider" defaultValue={provider ?? "gemini"}><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option></select></label>
-    <label>API key<input name="key" type="password" autoComplete="off" maxLength={512} placeholder={configured ? "•••••••• · key saved" : "Enter your provider key"} /></label>
-    <p className="pro-muted">Provider extraction requires Pro. Keys are encrypted and stored on the server.</p>
-    <div className="pro-actions"><button className="pro-button" disabled={busy}>Save key</button>{configured && <button className="pro-button secondary" value="remove" disabled={busy}>Remove key</button>}</div>
-    {message && <p role="status">{message}</p>}{error && <p role="alert" className="pro-error">{error}</p>}
-  </form>;
-}
-
 export function SignOut() {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -101,18 +74,19 @@ export function SignOut() {
   }}>Sign out</button>{error && <p className="pro-error" role="alert">{error}</p>}</>;
 }
 
-export function UpgradeButton({ initiallyOpen = false, feature, card = false }: { initiallyOpen?: boolean; feature?: string; card?: boolean }) {
+export function UpgradeButton({ initiallyOpen = false, feature, card = false, exhausted = false, onDismiss }: { initiallyOpen?: boolean; feature?: string; card?: boolean; exhausted?: boolean; onDismiss?: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   useEffect(() => {
     if (initiallyOpen && !dialog.current?.open) dialog.current?.showModal();
   }, [initiallyOpen]);
   return <>
-    <button type="button" className={feature ? "pro-button secondary locked-action" + (card ? " template-trigger" : "") : "pro-button"} onClick={() => dialog.current?.showModal()}>
+    {!exhausted && <button type="button" className={feature ? "pro-button secondary locked-action" + (card ? " template-trigger" : "") : "pro-button"} onClick={() => dialog.current?.showModal()}>
       {feature ? <><LockKeyhole size={15} /> {feature} <span>Pro</span></> : "Upgrade to Pro"}
-    </button>
-    <dialog ref={dialog} className="pro-dialog upgrade-dialog" aria-labelledby={title}>
+    </button>}
+    <dialog ref={dialog} className="pro-dialog upgrade-dialog" aria-labelledby={title} onClose={onDismiss}>
       <header><h2 id={title}>Upgrade to Pro</h2><strong>{proPrice}</strong></header>
+      {exhausted && <p>You’ve used all five included AI generations. Upgrade for continued AI access or add checklist items manually.</p>}
       {feature && <p>This feature requires Pro. Your workspace is on the Free plan.</p>}
       <ul className="my-4 grid list-disc gap-2 pl-5 text-sm">
         <li>Unlimited projects and custom templates</li>

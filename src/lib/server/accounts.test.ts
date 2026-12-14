@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { mkdtemp, readdir, readFile, writeFile, unlink, rmdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { authenticate, changeAccount, consumeLimit, currentAccount, decryptKey, encryptKey, issueSession, readSessionToken, validateCredentials } from "./accounts";
+import { authenticate, changeAccount, consumeLimit, readAiTrial, reserveAiTrial, releaseAiTrial, currentAccount, decryptKey, encryptKey, issueSession, readSessionToken, validateCredentials } from "./accounts";
 
 it("validates email and password and rejects altered or expired sessions", () => {
   vi.stubEnv("SCOPECHECK_SESSION_SECRET", "test-secret-with-thirty-two-or-more-characters");
@@ -60,4 +60,17 @@ it("keeps signups and logins Free even with a legacy simulated plan or saved key
     for (const file of await readdir(directory)) await unlink(join(directory, file));
     await rmdir(directory);
   }
+});
+
+it("reserves at most five lifetime credits per account even when requests start together", async () => {
+  vi.stubEnv("DATABASE_URL", "");
+  try {
+    const results = await Promise.all(Array.from({ length: 8 }, () => reserveAiTrial("trial-fixture")));
+    expect(results.filter(Boolean)).toHaveLength(5);
+    expect(await readAiTrial("trial-fixture")).toBe(0);
+    expect(await readAiTrial("other-fixture")).toBe(5);
+    await releaseAiTrial("trial-fixture");
+    expect(await reserveAiTrial("trial-fixture")).toBe(true);
+    expect(await reserveAiTrial("trial-fixture")).toBe(false);
+  } finally { vi.unstubAllEnvs(); }
 });

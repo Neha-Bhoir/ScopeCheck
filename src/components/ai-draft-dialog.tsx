@@ -7,13 +7,14 @@ import { priorityLabels } from "../lib/scope";
 const primary = "min-h-10 rounded-lg bg-accent px-3 text-sm font-semibold text-white hover:bg-ink disabled:opacity-45";
 const secondary = "min-h-10 rounded-lg border border-line px-3 text-sm font-semibold text-accent hover:bg-soft";
 
-export function AiDraftDialog({ notes, existingItems, onAction, onClose, onLocal, provider = "Gemini" }: {
+export function AiDraftDialog({ notes, existingItems, onAction, onClose, onLocal, onExhausted, remaining }: {
   notes: string;
   existingItems: readonly ProjectDraftItem[];
   onAction: (action: ProjectAction) => string | undefined;
   onClose: () => void;
   onLocal: () => void;
-  provider?: "Gemini" | "OpenAI";
+  remaining?: number;
+  onExhausted: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const inFlight = useRef<AbortController | null>(null);
@@ -52,6 +53,11 @@ export function AiDraftDialog({ notes, existingItems, onAction, onClose, onLocal
       });
       const body = await response.json().catch(() => null);
       if (controller.signal.aborted) return;
+      if (body?.code === "AI_TRIAL_EXHAUSTED") {
+        close();
+        onExhausted();
+        return;
+      }
       if (!response.ok && !(response.status === 429 && body?.source === "local")) {
         const fallback = response.status === 429
           ? "AI drafting is rate-limited. Try again later or use the local checklist."
@@ -82,7 +88,7 @@ export function AiDraftDialog({ notes, existingItems, onAction, onClose, onLocal
 
   return (
     <dialog ref={dialog} aria-labelledby="ai-draft-heading" onCancel={(event) => { event.preventDefault(); close(); }} className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-ink/35 sm:p-7">
-      <h2 id="ai-draft-heading" className="text-2xl font-semibold tracking-tight">{suggestions ? "Review draft suggestions" : `Review text for ${provider}`}</h2>
+      <h2 id="ai-draft-heading" className="text-2xl font-semibold tracking-tight">{suggestions ? "Review draft suggestions" : "Review text for Gemini"}</h2>
       {notice && <p className="mt-2 text-sm text-muted" role="status">{notice}</p>}
       {suggestions ? (
         <>
@@ -104,7 +110,8 @@ export function AiDraftDialog({ notes, existingItems, onAction, onClose, onLocal
         </>
       ) : (
         <form onSubmit={send} className="mt-4 space-y-4">
-          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">When enabled, {provider === "Gemini" ? "Google" : "OpenAI"} receives the text below. Use only non-sensitive, non-confidential text. Remove client identifiers and credentials. Edits here are separate from Original notes.</p>
+          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">When enabled, Google receives the text below. Use only non-sensitive, non-confidential text. Remove client identifiers and credentials. Edits here are separate from Original notes.</p>
+          {remaining !== undefined && <p className="text-sm text-muted">{remaining} of 5 included AI generations left</p>}
           <label className="block text-sm font-semibold">
             Text to send
             <textarea value={preview} readOnly={loading} onChange={(event) => { setPreview(event.target.value); setError(""); }} rows={8} className="mt-2 w-full rounded-lg border border-line bg-canvas p-3 font-normal" />
@@ -115,7 +122,7 @@ export function AiDraftDialog({ notes, existingItems, onAction, onClose, onLocal
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" className={secondary} onClick={close}>Cancel</button>
             {!loading && error && <button type="button" className={secondary} onClick={() => { close(); onLocal(); }}>Generate checklist locally</button>}
-            <button type="submit" className={primary} disabled={loading || !trimChecklistText(preview) || preview.length > limit}>Send to {provider}</button>
+            <button type="submit" className={primary} disabled={loading || !trimChecklistText(preview) || preview.length > limit}>Generate with AI</button>
           </div>
         </form>
       )}

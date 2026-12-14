@@ -19,7 +19,7 @@ import { WorkspaceList } from "./workspace-list";
 import { ChangeInbox, Templates } from "./advanced-workspace";
 import { WorkspaceAnalytics } from "./workspace-analytics";
 
-type WorkspaceAccount = { id: string; email: string; plan: "free" | "pro"; demo: boolean; provider?: "gemini" | "openai" };
+type WorkspaceAccount = { id: string; email: string; plan: "free" | "pro"; demo: boolean };
 const links = [[LayoutDashboard, "Overview", "/dashboard?view=list"], [Columns3, "Projects", "/dashboard"], [LayoutTemplate, "Templates", "/dashboard?view=templates"], [Inbox, "Change Requests", "/dashboard?view=changes"], [FileChartColumn, "Analytics", "/dashboard?view=reports"], [Settings, "Settings", "/settings"]] as const;
 
 export function Dashboard({ account, projectId, initialView = "pipeline", reports = false, extract = false, localDemo = false, section }: {
@@ -179,7 +179,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
         <WorkspaceList pro={pro} key={initialView} projects={projects} initialView={initialView} projectUrl={projectUrl} />
       </>}
       {selected && sectionError && <p role="alert" className="pro-error">{sectionError}</p>}
-      {selected && <ProjectOverview key={selected.id} project={selected} pro={pro} aiEnabled={pro && !localDemo} aiProvider={account.provider === "openai" ? "OpenAI" : "Gemini"} initialAi={extract} localDemo={localDemo} onAction={(action) => runAction(selected.id, action)} onEditPreset={() => useTemplate(() => editableCopy(selected))} onDelete={() => deleteProject(selected.id)} />}
+      {selected && <ProjectOverview key={selected.id} project={selected} pro={pro} aiEnabled={!localDemo} initialAi={extract} localDemo={localDemo} onAction={(action) => runAction(selected.id, action)} onEditPreset={() => useTemplate(() => editableCopy(selected))} onDelete={() => deleteProject(selected.id)} />}
       {data && projectId && !selected && <EmptyState title="Project unavailable" description="This project is not in this browser workspace."><Link className="pro-button" href={workspace}>Back to projects</Link></EmptyState>}
     </main>
     <dialog ref={dialog} className="pro-dialog" aria-labelledby="new-project-heading">
@@ -187,7 +187,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
         <h2 id="new-project-heading">New project</h2>
         <label>Project title<input name="title" required maxLength={160} /></label>
         <label>Client notes<textarea rows={5} value={notes} maxLength={32000} onChange={(event) => setNotes(event.target.value)} /></label>
-        {!pro && <div className="pro-actions"><ProLock label="Upload brief" /><ProLock label="Extract with AI" /></div>}
+        {!pro && <div className="pro-actions"><ProLock label="Upload brief" /></div>}
         {pro && <BriefUpload allowPdf={!localDemo} onText={(text) => setNotes((previous) => (previous ? previous + "\n\n" + text : text).slice(0, 32000))} />}
         <p className="pro-muted">{draftChecklist(notes).length} detected items</p>
         {formError && <p role="alert" className="pro-error">{formError}</p>}

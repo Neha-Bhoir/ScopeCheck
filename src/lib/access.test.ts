@@ -23,11 +23,11 @@ it("keeps existing changes read-only on Free and allows original delivery update
     { type: "review-change", id, decision: "deferred" },
     { type: "drop-item", id, reason: "Later" },
     { type: "set-status", id, status: "done" },
-    { type: "apply-ai-draft", notes: "", expectedItems: [], items: [] },
   ] as const) {
     expect(canChangeProject(false, project, action)).toBe(false);
     expect(canChangeProject(true, project, action)).toBe(true);
   }
+  expect(canChangeProject(false, project, { type: "apply-ai-draft", notes: "", expectedItems: [], items: [] })).toBe(true);
   expect(canChangeProject(false, project, { type: "set-status", id: project.scope.baseline[0].id, status: "open" })).toBe(true);
   for (const type of ["generate-draft", "lock"] as const) expect(canChangeProject(false, project, { type })).toBe(true);
 });

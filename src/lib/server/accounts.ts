@@ -45,7 +45,16 @@ function devDirectory() { return process.env.SCOPECHECK_DEV_STORE || join(proces
 
 async function find(email: string): Promise<StoredAccount | undefined> {
   const db = await database();
-  if (db) return (await db<{ data: StoredAccount }[]>`SELECT data FROM scopecheck_accounts WHERE email=${email}`)[0]?.data;
+  if (db) {
+    const [row] = await db<{ data: StoredAccount | string }[]>`SELECT data FROM scopecheck_accounts WHERE email=${email}`;
+    if (!row) return undefined;
+    // Older writes could store a JSON string inside the JSONB column.
+    const account: StoredAccount = typeof row.data === "string" ? JSON.parse(row.data) : row.data;
+    if (!account?.id || account.email !== email || typeof account.password !== "string") {
+      throw Error("Invalid stored account.");
+    }
+    return account;
+  }
   try { return JSON.parse(await readFile(devPath(email), "utf8")); }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
 }
@@ -53,8 +62,9 @@ async function find(email: string): Promise<StoredAccount | undefined> {
 async function save(account: StoredAccount, create = false) {
   const db = await database();
   if (db) {
-    if (create) await db`INSERT INTO scopecheck_accounts (id,email,data) VALUES (${account.id},${account.email},${JSON.stringify(account)}::jsonb)`;
-    else await db`UPDATE scopecheck_accounts SET data=${JSON.stringify(account)}::jsonb WHERE id=${account.id}`;
+    const data = db.json(account);
+    if (create) await db`INSERT INTO scopecheck_accounts (id,email,data) VALUES (${account.id},${account.email},${data}::jsonb)`;
+    else await db`UPDATE scopecheck_accounts SET data=${data}::jsonb WHERE id=${account.id}`;
     return;
   }
   await mkdir(devDirectory(), { recursive: true });

@@ -5,10 +5,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
 
+class ExistingAccountError extends Error {}
+
 export async function accountRequest(input: Record<string, unknown>) {
   const response = await fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
+    if (response.status === 409 && body?.code === "ACCOUNT_EXISTS") throw new ExistingAccountError(body.error);
     throw Error(body?.error ?? "Could not complete the request. Try again.");
   }
   return await response.json() as { ok?: boolean; localDemo?: boolean };
@@ -28,7 +31,11 @@ export function DemoButton({ label = "Try demo account", inline = false }: { lab
   </div>;
 }
 
-export function AccountForm({ mode, proIntent = false }: { mode: "login" | "signup"; proIntent?: boolean }) {
+export function AccountForm({ mode, proIntent = false, onExistingAccount }: {
+  mode: "login" | "signup";
+  proIntent?: boolean;
+  onExistingAccount: () => void;
+}) {
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -40,11 +47,18 @@ export function AccountForm({ mode, proIntent = false }: { mode: "login" | "sign
     try {
       await accountRequest({ action: mode, email: form.get("email"), password: form.get("password") });
       router.push(proIntent ? "/settings?upgrade=1" : "/dashboard"); router.refresh();
-    } catch (error) { setError(error instanceof Error ? error.message : "Unable to continue."); setBusy(false); }
+    } catch (error) {
+      if (error instanceof ExistingAccountError && mode === "signup") {
+        setVisible(false);
+        onExistingAccount();
+      }
+      setError(error instanceof Error ? error.message : "Unable to continue.");
+      setBusy(false);
+    }
   }
   return <form className="pro-form" onSubmit={submit}>
     <label>Email<input name="email" type="email" autoComplete="email" required placeholder="you@example.com" maxLength={254} /></label>
-    <label>Password<span className="pro-password"><input name="password" type={visible ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={8} maxLength={128} required /><button type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button></span></label>
+    <label>Password<span className="pro-password"><input key={mode} name="password" type={visible ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={8} maxLength={128} required /><button type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button></span></label>
     {error && <p className="pro-error" role="alert">{error}</p>}
     <button className="pro-button" disabled={busy}>{busy ? "Please wait…" : mode === "signup" ? "Create free account" : "Sign in"}</button>
   </form>;

@@ -34,7 +34,10 @@ export async function POST(request: Request) {
         subject = await authenticate(email, password, input.action === "signup");
       } catch (error) {
         const message = error instanceof Error ? error.message : "";
-        if (/^(Enter a valid email|Use a password|This email cannot be registered|Email or password is incorrect)/.test(message)) return apiJson({ error: message }, 400);
+        if (message.startsWith("This email cannot be registered")) {
+          return apiJson({ error: "This email is already registered. Sign in with your existing password.", code: "ACCOUNT_EXISTS" }, 409);
+        }
+        if (/^(Enter a valid email|Use a password|Email or password is incorrect)/.test(message)) return apiJson({ error: message }, 400);
         throw error;
       }
     } else return apiJson({ error: "Unknown account action." }, 400);

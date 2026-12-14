@@ -1,4 +1,4 @@
-import { loadSampleProjects, type Project, type ProjectData, type ProjectDraftItem } from "./projects";
+import { isPreset, loadSampleProjects, type Project, type ProjectData, type ProjectDraftItem } from "./projects";
 import { isScopePriority, type AddedScopeItem, type ScopeItem, type ScopeItemInput } from "./scope";
 import { validTracking } from "./pro";
 import { validScopeDetails } from "./advanced-scope";
@@ -56,6 +56,7 @@ function isProject(value: unknown): value is Project {
     return false;
   }
 
+  if (value.preset !== undefined && value.preset !== true) return false;
   const scope = value.scope;
   if (value.tracking !== undefined && !validTracking(value.tracking)) return false;
   if (value.scopeDetails !== undefined && !validScopeDetails(value.scopeDetails)) return false;
@@ -165,8 +166,8 @@ export function updateStoredProjects(
 }
 
 export function deleteStoredProject(id: string, storage?: ProjectStorage): ProjectData | null {
-  return updateStoredProjects((current) => ({
-    ...current,
-    projects: current.projects.filter((project) => project.id !== id),
-  }), storage);
+  const current = loadProjects(storage);
+  if (!current.ok || current.data.projects.some((project) => project.id === id && isPreset(project))) return null;
+  const next = { ...current.data, projects: current.data.projects.filter((project) => project.id !== id) };
+  return saveProjects(next, storage) ? next : null;
 }

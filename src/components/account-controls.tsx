@@ -87,16 +87,19 @@ export function SignOut() {
   }}>Sign out</button>{error && <p className="pro-error" role="alert">{error}</p>}</>;
 }
 
-export function UpgradeButton({ initiallyOpen = false }: { initiallyOpen?: boolean }) {
+export function UpgradeButton({ initiallyOpen = false, feature, card = false }: { initiallyOpen?: boolean; feature?: string; card?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   useEffect(() => {
     if (initiallyOpen && !dialog.current?.open) dialog.current?.showModal();
   }, [initiallyOpen]);
   return <>
-    <button type="button" className="pro-button" onClick={() => dialog.current?.showModal()}>Upgrade to Pro — {proPrice}</button>
-    <dialog ref={dialog} className="pro-dialog" aria-labelledby={title}>
-      <h2 id={title}>Upgrade to Pro — {proPrice}</h2>
+    <button type="button" className={feature ? "pro-button secondary locked-action" + (card ? " template-trigger" : "") : "pro-button"} onClick={() => dialog.current?.showModal()}>
+      {feature ? <><LockKeyhole size={15} /> {feature} <span>Pro</span></> : "Upgrade to Pro"}
+    </button>
+    <dialog ref={dialog} className="pro-dialog upgrade-dialog" aria-labelledby={title}>
+      <header><h2 id={title}>Upgrade to Pro</h2><strong>{proPrice}</strong></header>
+      {feature && <p>This feature requires Pro. Your workspace is on the Free plan.</p>}
       <ul className="my-4 grid list-disc gap-2 pl-5 text-sm">
         <li>Unlimited projects and custom templates</li>
         <li>AI brief extraction and document uploads</li>

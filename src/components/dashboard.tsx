@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Columns3, FileChartColumn, Inbox, LayoutDashboard, LayoutTemplate, Plus, Settings, SquareCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { applyProjectAction, createProject, createProjectFromTemplate, isSampleProject, type Project, type ProjectAction, type ProjectData } from "../lib/projects";
+import { editableCopy, applyProjectAction, createProject, createProjectFromTemplate, isSampleProject, type Project, type ProjectAction, type ProjectData } from "../lib/projects";
 import { draftChecklist } from "../lib/draftChecklist";
 import { completeDemoStages, createDemoProjects, freeProjectLimit, recordProjectAction } from "../lib/pro";
 import { STORAGE_KEY, deleteStoredProject, loadProjects, saveProjects, updateStoredProjects } from "../lib/storage";
-import { canAddProject, canChangeProject, saveTemplate } from "../lib/access";
+import { startTemplate, canAddProject, canChangeProject, saveTemplate } from "../lib/access";
 import { ProLock } from "./pro-lock";
 import { instantiateTemplate } from "../lib/workspace-ux";
 import { SignOut, UpgradeButton } from "./account-controls";
@@ -120,7 +120,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
 
   function useTemplate(create: () => Project) {
     try {
-      const project = create();
+      const project = startTemplate(pro, create);
       addProject(project);
       setSectionError("");
       router.push(projectUrl(project.id));
@@ -168,16 +168,18 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
           return error;
         }}
         onReview={(projectId, id, decision) => setSectionError(runAction(projectId, { type: "review-change", id, decision }) ?? "")} />}
-      {data && !projectId && reports && <WorkspaceAnalytics projects={projects} projectUrl={projectUrl} />}
+      {data && !projectId && reports && (pro ? <WorkspaceAnalytics projects={projects} projectUrl={projectUrl} /> :
+        <section className="pro-board pro-suite"><h1>Analytics</h1><p className="pro-muted">Explore project stages, hours, and workspace activity with Pro.</p><UpgradeButton feature="View analytics" /></section>)}
       {data && !projectId && !section && !reports && <>
         {imports.length > 0 && <div className="pro-card mb-4 flex flex-wrap items-center justify-between gap-3"><p>Projects from the previous browser workspace are available to copy.</p><button className="pro-button secondary" disabled={!pro && projects.length >= freeProjectLimit} onClick={() => persist((current) => {
           const allowed = pro ? imports.length : Math.max(0, freeProjectLimit - current.projects.length);
           const fresh = imports.filter((project) => !current.projects.some((item) => item.id === project.id));
           return { ...current, projects: [...current.projects, ...fresh.slice(0, allowed)] };
         })}>Copy into this account</button></div>}
-        <WorkspaceList key={initialView} projects={projects} initialView={initialView} projectUrl={projectUrl} />
+        <WorkspaceList pro={pro} key={initialView} projects={projects} initialView={initialView} projectUrl={projectUrl} />
       </>}
-      {selected && <ProjectOverview key={selected.id} project={selected} pro={pro} aiEnabled={pro && !localDemo} aiProvider={account.provider === "openai" ? "OpenAI" : "Gemini"} initialAi={extract} localDemo={localDemo} onAction={(action) => runAction(selected.id, action)} onDelete={() => deleteProject(selected.id)} />}
+      {selected && sectionError && <p role="alert" className="pro-error">{sectionError}</p>}
+      {selected && <ProjectOverview key={selected.id} project={selected} pro={pro} aiEnabled={pro && !localDemo} aiProvider={account.provider === "openai" ? "OpenAI" : "Gemini"} initialAi={extract} localDemo={localDemo} onAction={(action) => runAction(selected.id, action)} onEditPreset={() => useTemplate(() => editableCopy(selected))} onDelete={() => deleteProject(selected.id)} />}
       {data && projectId && !selected && <EmptyState title="Project unavailable" description="This project is not in this browser workspace."><Link className="pro-button" href={workspace}>Back to projects</Link></EmptyState>}
     </main>
     <dialog ref={dialog} className="pro-dialog" aria-labelledby="new-project-heading">

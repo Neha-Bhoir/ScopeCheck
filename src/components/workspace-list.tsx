@@ -7,7 +7,7 @@ import type { Project } from "../lib/projects";
 import { projectStages, projectVitals } from "../lib/pro";
 import { getScopeCounts } from "../lib/scope";
 
-export function WorkspaceList({ projects, initialView, projectUrl }: { projects: readonly Project[]; initialView: "list" | "pipeline"; projectUrl: (id: string) => string }) {
+export function WorkspaceList({ pro, projects, initialView, projectUrl }: { pro: boolean; projects: readonly Project[]; initialView: "list" | "pipeline"; projectUrl: (id: string) => string }) {
   const [view, setView] = useState(initialView);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("newest");
@@ -33,8 +33,8 @@ export function WorkspaceList({ projects, initialView, projectUrl }: { projects:
     const status = tone === "healthy" ? "Healthy" : tone === "watch" ? "Needs attention" : tone === "risk" ? "At risk" : "Unscored";
     return <Link className="pro-card pro-project-card" key={card.project.id} href={projectUrl(card.project.id)}>
       <span className="pro-muted">{card.stage}</span><h3>{card.project.title} <ArrowUpRight size={16} strokeWidth={1.5} /></h3>
-      <span className="pro-health-badge" data-tone={tone}>{status}{health !== null && ` · ${health}`}</span>
-      <div className="pro-project-metrics"><span>{card.readiness.label}</span><span>{card.extraHours ? `+${card.extraHours} hrs` : `${card.lockedHours} hrs`}</span><span>{card.risks} {card.risks === 1 ? "risk" : "risks"}</span></div>
+      {pro && <span className="pro-health-badge" data-tone={tone}>{status}{health !== null && ` · ${health}`}</span>}
+      <div className="pro-project-metrics"><span>{card.readiness.label}</span>{pro && <><span>{card.extraHours ? `+${card.extraHours} hrs` : `${card.lockedHours} hrs`}</span><span>{card.risks} {card.risks === 1 ? "risk" : "risks"}</span></>}</div>
       {card.readiness.percentage !== null && <progress className="pro-card-progress" max={100} value={card.readiness.percentage} aria-label={`${card.project.title} delivery readiness`} />}
     </Link>;
   }
@@ -43,10 +43,10 @@ export function WorkspaceList({ projects, initialView, projectUrl }: { projects:
     <header><p className="pro-muted">Workspace</p><h1>{view === "pipeline" ? "Project Pipeline" : "Project overview"}</h1></header>
     <div className="pro-toolbar">
       <label className="pro-search"><Search size={16} strokeWidth={1.5} /><input aria-label="Search projects" placeholder="Search projects" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-      <select aria-label="Sort projects" value={sort} onChange={(event) => setSort(event.target.value)}><option value="newest">Newest</option><option value="hours">Highest hours</option><option value="risk">Risk level</option></select>
+      {pro && <select aria-label="Sort projects" value={sort} onChange={(event) => setSort(event.target.value)}><option value="newest">Newest</option><option value="hours">Highest hours</option><option value="risk">Risk level</option></select>}
       <div className="pro-actions"><button className="pro-button secondary" aria-pressed={view === "pipeline"} onClick={() => setView("pipeline")}><Columns3 size={16} strokeWidth={1.5}/> Project Pipeline</button><button className="pro-button secondary" aria-pressed={view === "list"} onClick={() => setView("list")}><List size={16} strokeWidth={1.5}/> List</button></div>
     </div>
-    {cards.length > 0 && <section className="pro-vitals" aria-label="Workspace vitals">
+    {pro && cards.length > 0 && <section className="pro-vitals" aria-label="Workspace vitals">
       {[ ["Scope health score", totals.scored ? `${Math.round(totals.health / totals.scored)} / 100` : "No items to track"],
         ["Delivery readiness", active ? `${Math.round(totals.done / active * 100)}%` : "No items to track"],
         ["Hours impact", `${totals.hours} hrs · +${totals.extra} hrs`], ["Active risks", totals.risks] ].map(([label, value]) => <div key={label} className="pro-card"><span className="pro-muted">{label}</span><strong>{value}</strong></div>)}

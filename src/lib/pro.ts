@@ -109,12 +109,12 @@ export function createDemoProjects(): ProjectData {
   report = setItemStatus(report, report.baseline[0].id, "done");
   report = dropItem(report, report.baseline[2].id, "The client retained the existing archive.");
   return { samplesLoaded: true, demoStagesLoaded: true, projects: [
-    { ...delivery, createdAt: "2026-11-16T10:00:00.000Z", scope, tracking: { hours: { ...Object.fromEntries(scope.baseline.map((item) => [item.id, 10])), biometrics: 8, translations: 6 }, events: [
+    { ...delivery, preset: true, createdAt: "2026-11-16T10:00:00.000Z", scope, tracking: { hours: { ...Object.fromEntries(scope.baseline.map((item) => [item.id, 10])), biometrics: 8, translations: 6 }, events: [
       { at: date, title: "Baseline locked" }, { at: date, title: "Scope added", detail: "Biometric sign-in · +8 hrs · Client request" },
       { at: date, title: "Scope added", detail: "Two languages · +6 hrs · Pilot feedback" },
     ] } },
-    clinic,
-    { ...analytics, createdAt: "2026-11-12T10:00:00.000Z", scope: report, wrappedAt: date, tracking: { hours: Object.fromEntries(report.baseline.map((item) => [item.id, 8])), events: [
+    { ...clinic, preset: true },
+    { ...analytics, preset: true, createdAt: "2026-11-12T10:00:00.000Z", scope: report, wrappedAt: date, tracking: { hours: Object.fromEntries(report.baseline.map((item) => [item.id, 8])), events: [
       { at: date, title: "Baseline locked" }, { at: date, title: "Item dropped", detail: "The client retained the existing archive." }, { at: date, title: "Project wrapped up" },
     ] } },
     lockedDemoProject(),
@@ -126,12 +126,29 @@ const lockedDemoId = "demo-retail-help-center";
 function lockedDemoProject(): Project {
   const project = createProject("Retail Help Center", "- Publish an order help page\n- Write the return policy\n- Add a contact support form");
   const scope = lockBaseline(project.scope);
-  return { ...project, id: lockedDemoId, createdAt: "2026-11-25T10:00:00.000Z", scope,
+  return { ...project, preset: true, id: lockedDemoId, createdAt: "2026-11-25T10:00:00.000Z", scope,
     tracking: { hours: Object.fromEntries(scope.baseline.map((item, index) => [item.id, [6, 4, 8][index]])), events: [{ at: "2026-11-27T10:00:00.000Z", title: "Baseline locked" }] } };
 }
 
 export function completeDemoStages(data: ProjectData): ProjectData {
-  if (data.demoStagesLoaded) return data;
-  const projects = data.projects.some((project) => project.id === lockedDemoId) ? data.projects : [...data.projects, lockedDemoProject()];
+  const projects = [...data.projects];
+  let changed = !data.demoStagesLoaded;
+  // Older demo workspaces used random IDs. Match their original seed data as well as titles.
+  const seeds = [
+    { title: "FinTech Mobile Onboarding", createdAt: "2026-11-16T10:00:00.000Z" },
+    { title: "Q4 Analytics Migration", createdAt: "2026-11-12T10:00:00.000Z" },
+    { title: "Clinic Portal Redesign", notes: "Hi, we need a homepage, appointment booking form with name and email, and login. If possible, add text reminders later." },
+    { title: "Retail Help Center", id: lockedDemoId },
+  ];
+  for (const seed of seeds) {
+    const index = projects.findLastIndex((project) => project.title === seed.title &&
+      (project.id === seed.id || project.createdAt === seed.createdAt || project.notes === seed.notes));
+    if (index >= 0 && !projects[index].preset) {
+      projects[index] = { ...projects[index], preset: true };
+      changed = true;
+    }
+  }
+  if (!changed) return data;
+  if (!data.demoStagesLoaded && !projects.some((project) => project.id === lockedDemoId)) projects.push(lockedDemoProject());
   return { ...data, demoStagesLoaded: true, projects };
 }

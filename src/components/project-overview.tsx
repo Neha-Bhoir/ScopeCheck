@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { ProLock } from "./pro-lock";
+import { isPreset } from "../lib/projects";
 import { Trash2 } from "lucide-react";
 import { trimChecklistText, type DraftChecklistFlag } from "../lib/draftChecklist";
 import { exportJson, exportMarkdown } from "../lib/export";
@@ -200,7 +201,7 @@ function WrapUpExports({ project, pro }: { project: Project; pro: boolean }) {
   );
 }
 
-export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = false, initialAi = false, localDemo = false, onAction, onDelete }: {
+export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = false, initialAi = false, localDemo = false, onAction, onDelete, onEditPreset }: {
   project: Project;
   aiEnabled?: boolean;
   aiProvider?: "Gemini" | "OpenAI";
@@ -209,6 +210,7 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
   localDemo?: boolean;
   onAction: (action: ProjectAction) => string | undefined;
   onDelete: () => string | undefined;
+  onEditPreset?: () => void;
 }) {
   const { scope } = project;
   const locked = scope.phase === "locked";
@@ -252,14 +254,14 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
 
   function draftActions(item: DisplayItem) {
     return <>
-      {item.flags?.includes("vague") && <ClarifyButton text={item.text} onEdit={() => openDialog({ type: "edit-draft-item", item })} />}
+      {pro && item.flags?.includes("vague") && <ClarifyButton text={item.text} onEdit={() => openDialog({ type: "edit-draft-item", item })} />}
       <button type="button" className={rowButton} aria-label={`Edit ${item.text}`} onClick={() => openDialog({ type: "edit-draft-item", item })}>Edit</button>
       <button type="button" className={rowButton} aria-label={`Remove ${item.text}`} onClick={() => apply({ type: "remove-draft-item", id: item.id })}>Remove</button>
     </>;
   }
 
   function trackingActions(item: DisplayItem) {
-    const wording = item.flags?.includes("vague") ? <ClarifyButton text={item.text} /> : null;
+    const wording = pro && item.flags?.includes("vague") ? <ClarifyButton text={item.text} /> : null;
     if (wrapped || item.status === "dropped") return wording;
     const label = item.status === "done" ? "Mark open" : "Mark done";
     return <>
@@ -279,7 +281,8 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
           <h2 id="project-title" className="max-w-4xl text-[1.8rem] leading-tight font-semibold tracking-[-0.035em] [overflow-wrap:anywhere] sm:text-[2.65rem]">{project.title}</h2>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="pro-button secondary pro-delete-button" onClick={() => openDialog({ type: "delete-project" })}><Trash2 size={16} /> Delete project</button>
+          {isPreset(project) ? <button type="button" className="pro-button secondary" onClick={onEditPreset} disabled={!pro} title="Open an editable draft copy">Edit this project</button> :
+            <button type="button" className="pro-button secondary pro-delete-button" onClick={() => openDialog({ type: "delete-project" })}><Trash2 size={16} /> Delete project</button>}
           {!wrapped && <>
             {pro ? <ScopeSettings project={project} onAction={run} /> : <ProLock label="Hourly rate" />}
             {locked ? (
@@ -312,9 +315,9 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
       {pro && locked && <ImpactSummary project={project} />}
       <div className="pro-actions mb-4" role="group" aria-label="Project views">
         <button type="button" className="pro-button secondary" aria-pressed={projectTab === "checklist"} onClick={() => setProjectTab("checklist")}>Checklist</button>
-        <button type="button" className="pro-button secondary" aria-pressed={projectTab === "diff"} onClick={() => setProjectTab("diff")}>Before vs After Diff</button>
+        {pro ? <button type="button" className="pro-button secondary" aria-pressed={projectTab === "diff"} onClick={() => setProjectTab("diff")}>Before vs After Diff</button> : <ProLock label="Before vs After Diff" />}
       </div>
-      {projectTab === "diff" ? <BeforeAfterDiff project={project} /> : locked ? (
+      {pro && projectTab === "diff" ? <BeforeAfterDiff project={project} /> : locked ? (
         <div className="space-y-4">
           <LockedChecklists pro={pro} scope={scope} wrapped={wrapped} rowActions={trackingActions} hours={hours} onAdd={() => openDialog({ type: "add-work" })} />
           {project.notes.trim() && (

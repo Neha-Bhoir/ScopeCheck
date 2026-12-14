@@ -43,11 +43,13 @@ it("shows locked Pro controls alongside Free actions and read-only history", () 
   expect(demo).not.toContain("Pro · ₹99");
 });
 
-it("offers deletion in every stage and names the project in the confirmation", () => {
+it("protects preset projects in every stage and names the project in the confirmation", () => {
   for (const project of createDemoProjects().projects) {
-    expect(renderOverview(project)).toContain("Delete project");
+    expect(renderOverview(project)).toContain("Edit this project");
+    expect(renderOverview(project)).not.toContain("Delete project");
   }
   const project = createProject("Client site");
+  expect(renderOverview(project)).toContain("Delete project");
   const html = renderToStaticMarkup(createElement(WorkspaceDialog, {
     project,
     state: { type: "delete-project" },

@@ -12,6 +12,7 @@ export type ProjectDraftItem = ScopeItemInput & { readonly flags?: readonly Draf
 type ProjectDraft = Omit<DraftScope, "items"> & { readonly items: readonly ProjectDraftItem[] };
 
 export type Project = {
+  readonly preset?: true;
   readonly id: string;
   readonly title: string;
   readonly notes: string;
@@ -61,7 +62,24 @@ export const projectTemplates = [
 export function createProjectFromTemplate(id: string): Project {
   const template = projectTemplates.find((candidate) => candidate.id === id);
   if (!template) throw Error("Project template not found.");
-  return createProject(template.title, template.notes);
+  return { ...createProject(template.title, template.notes), preset: true };
+}
+
+export function editableCopy(source: Project): Project {
+  const project = createProject(source.title + " (copy)");
+  const rows = source.scope.phase === "draft" ? source.scope.items
+    : [...source.scope.baseline, ...source.scope.addedWork].filter((item) => item.status !== "dropped");
+  const scope = makeDraft(rows.map(({ text, priority, flags }) => ({ text, priority, flags })), project.id);
+  const hours: Record<string, number> = {};
+  scope.items.forEach((item, index) => {
+    const estimate = source.tracking?.hours[rows[index].id];
+    if (estimate !== undefined) hours[item.id] = estimate;
+  });
+  return { ...project, scope, notes: source.notes, tracking: { hours, events: [] } };
+}
+
+export function isPreset(project: Project) {
+  return project.preset === true || isSampleProject(project.id);
 }
 
 export type ProjectAction =

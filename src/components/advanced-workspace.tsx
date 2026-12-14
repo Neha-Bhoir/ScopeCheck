@@ -1,3 +1,4 @@
+import { UpgradeButton } from "./account-controls";
 import { ProLock } from "./pro-lock";
 import Link from "next/link";
 import { ArrowUpRight, ClipboardList, FileText } from "lucide-react";
@@ -22,17 +23,20 @@ export function Templates({ pro, onCreate, onSave, onUseCustom, custom, error }:
       rows: template.notes.split("\n").map((line) => ({ text: line.slice(2), hours: undefined })), custom: false, use: () => onCreate(template.id) })),
   ];
   return <section className="pro-board pro-suite">
-    <header className="pro-suite-header"><div><h1>Templates</h1><p className="pro-muted">Start with a ready-made checklist or save one you use often.</p></div>{pro ? <TemplateDialog onSave={onSave} /> : <ProLock label="Create template" />}</header>
+    <header className="pro-suite-header"><div><h1>Templates</h1><p className="pro-muted">{pro ? "Start with a ready-made checklist or save one you use often." : "Preview the checklists below. Use or create templates with Pro."}</p></div>{pro ? <TemplateDialog onSave={onSave} /> : <UpgradeButton feature="Create template" />}</header>
     {error && <p role="alert" className="pro-error">{error}</p>}
     <div className="pro-template-grid">{cards.map((template) => {
       const Icon = template.custom ? FileText : ClipboardList;
-      return <article className="pro-card pro-template-card" key={template.id}>
+      return <article className="pro-card pro-template-card" data-locked={!pro} key={template.id}>
         <div className="pro-template-card-meta"><span className="pro-template-icon"><Icon size={19} strokeWidth={1.5} /></span><span className="pro-health-badge">{template.custom ? "Custom" : "Built-in"}</span></div>
         <div><h2>{template.name}</h2>{template.description && <p className="pro-muted">{template.description}</p>}</div>
-        <details className="pro-template-preview"><summary>{template.rows.length} checklist {template.rows.length === 1 ? "item" : "items"}</summary>
+        {pro ? <details className="pro-template-preview"><summary>{template.rows.length} checklist {template.rows.length === 1 ? "item" : "items"}</summary>
           <ul>{template.rows.map((row, index) => <li key={index}>{row.text}{row.hours !== undefined && <span> · {row.hours} hrs</span>}</li>)}</ul>
-        </details>
-        <button type="button" className="pro-button secondary" onClick={template.use} aria-label={`Use ${template.name} template`}>Use template <ArrowUpRight size={16} /></button>
+        </details> : <div className="pro-template-preview">
+          <p>{template.rows.length} checklist {template.rows.length === 1 ? "item" : "items"}</p>
+          <ul>{template.rows.slice(0, 3).map((row, index) => <li key={index}>{row.text}</li>)}</ul>
+        </div>}
+        {pro ? <button type="button" className="pro-button secondary" onClick={template.use} aria-label={`Use ${template.name} template`}>Use template <ArrowUpRight size={16} /></button> : <UpgradeButton feature="Use template" card />}
       </article>;
     })}</div>
   </section>;

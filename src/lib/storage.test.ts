@@ -32,7 +32,7 @@ describe("project storage", () => {
     expect(storage.getItem(STORAGE_KEY)).not.toMatch(/must-have|nice-to-have/);
   });
 
-  it("deletes any demo stage without reseeding on reload and preserves templates and other projects", () => {
+  it("protects demo projects and deletes only user projects while preserving templates", () => {
     const storage = memoryStorage();
     const { demoStagesLoaded, ...legacy } = createDemoProjects();
     expect(demoStagesLoaded).toBe(true);
@@ -41,15 +41,13 @@ describe("project storage", () => {
     expect(saveProjects(data, storage)).toBe(true);
     expect(completeDemoStages({ ...legacy, projects: legacy.projects.slice(0, 3) }).projects).toHaveLength(4);
 
-    for (const [index, project] of legacy.projects.entries()) {
-      const result = deleteStoredProject(project.id, storage);
-      expect(result?.projects.map((project) => project.id)).toEqual(legacy.projects.slice(index + 1).map((project) => project.id));
-      expect(result?.templates).toEqual(data.templates);
-      expect(loadProjects(storage)).toEqual({ ok: true, data: result });
-      if (!result) throw Error("Expected deletion to persist");
-      expect(completeDemoStages(result)).toBe(result);
+    for (const project of legacy.projects) {
+      expect(deleteStoredProject(project.id, storage)).toBeNull();
     }
-    expect(deleteStoredProject("already deleted", storage)?.projects).toEqual([]);
+    const own = createProject("Personal project");
+    expect(saveProjects({ ...data, projects: [...data.projects, own] }, storage)).toBe(true);
+    expect(deleteStoredProject(own.id, storage)).toEqual(data);
+    expect(loadProjects(storage)).toEqual({ ok: true, data });
   });
 
   it("reports a failed delete without changing the saved project", () => {

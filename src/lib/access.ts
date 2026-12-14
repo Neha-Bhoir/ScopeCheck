@@ -4,6 +4,11 @@ import type { CustomTemplate } from "./workspace-ux";
 
 export const proPrice = "₹99";
 
+export function startTemplate(pro: boolean, create: () => Project) {
+  if (!pro) throw Error("Using templates requires Pro.");
+  return create();
+}
+
 export function canAddProject(pro: boolean, count: number) {
   return pro || count < freeProjectLimit;
 }

@@ -1,3 +1,4 @@
+import { ProLock } from "./pro-lock";
 import { Activity, AlertTriangle, Clock3, Gauge } from "lucide-react";
 import type { Project } from "../lib/projects";
 import { projectTracking, projectVitals } from "../lib/pro";
@@ -13,11 +14,12 @@ export function ProjectVitals({ project }: { project: Project }) {
   return <section className="pro-vitals" aria-label="Project vitals">{metrics.map(([Icon, label, value]) => <div key={label} className="pro-card"><span className="pro-muted"><Icon size={16} strokeWidth={1.5} /> {label}</span><strong>{value}</strong></div>)}</section>;
 }
 
-export function ProjectTimeline({ project }: { project: Project }) {
+export function ProjectTimeline({ project, pro }: { project: Project; pro: boolean }) {
   const { events } = projectTracking(project);
   const { lockedAt, stage } = projectVitals(project);
   const timeline = [{ title: "Project created", at: project.createdAt, detail: undefined }, ...events].sort((first, second) => Date.parse(first.at) - Date.parse(second.at));
   return <section className="pro-card project-timeline" aria-label="Audit timeline"><h3>Audit timeline</h3>
+    {!pro && <ProLock label="Read-only history" />}
     <p className="pro-muted">{stage}{lockedAt && <> · Baseline locked <time dateTime={lockedAt}>{new Date(lockedAt).toLocaleDateString()}</time></>}</p>
     <ol>{timeline.map((event, index) => <li key={`${event.title}-${index}`}><strong>{event.title}</strong><time dateTime={event.at}>{new Date(event.at).toLocaleString()}</time>{event.detail && <p>{event.detail}</p>}</li>)}</ol>
   </section>;

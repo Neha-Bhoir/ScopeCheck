@@ -8,6 +8,7 @@ export async function POST(request: Request) {
   if (!sameOrigin(request) || request.headers.get("content-type")?.split(";")[0] !== "application/json") return apiJson({ error: "Invalid request." }, 403);
   try {
     const input = await readBoundedJson(request, 4096) as Record<string, unknown> | null;
+    if (input?.action === "upgrade") return apiJson({ error: "Pro requires a verified purchase." }, 403);
     if (input?.action === "demo" && !canSignSession()) return apiJson({ ok: true, localDemo: true });
     if ((input?.action === "login" || input?.action === "signup") && (!canSignSession() || (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL))) {
       return apiJson({ error: "Hosted sign-in is not configured. You can still try the browser demo." }, 503);
@@ -17,14 +18,11 @@ export async function POST(request: Request) {
       jar.delete(sessionCookie);
       return apiJson({ ok: true });
     }
-    if (input?.action === "settings" || input?.action === "upgrade") {
+    if (input?.action === "settings") {
       const account = await getAccount();
       if (!account || account.demo) return apiJson({ error: "This account’s settings are managed by ScopeCheck." }, 403);
-      if (input.action === "upgrade") await changeAccount(account, { plan: "pro" });
-      else {
-        if ((input.provider !== "gemini" && input.provider !== "openai") || typeof input.key !== "string" || input.key.length > 512 || /\s/.test(input.key)) return apiJson({ error: "Enter a valid provider key." }, 400);
-        await changeAccount(account, { provider: input.provider, key: input.key });
-      }
+      if ((input.provider !== "gemini" && input.provider !== "openai") || typeof input.key !== "string" || input.key.length > 512 || /\s/.test(input.key)) return apiJson({ error: "Enter a valid provider key." }, 400);
+      await changeAccount(account, { provider: input.provider, key: input.key });
       return apiJson({ ok: true });
     }
     let subject: string;

@@ -116,8 +116,9 @@ export async function currentAccount(token?: string): Promise<Account | null> {
   const email = Buffer.from(subject.slice(8), "base64url").toString();
   const account = await find(email);
   if (!account) return null;
-  const { id, plan, demo, provider, encryptedKey } = account;
-  return { id, email, plan, demo, provider, encryptedKey };
+  // Legacy plan values came from simulated upgrades and cannot establish payment.
+  const { id, provider, encryptedKey } = account;
+  return { id, email, plan: "free", demo: false, provider, encryptedKey };
 }
 
 function encryptionKey() { return createHmac("sha256", secret()).update("scopecheck-provider-key").digest(); }
@@ -136,11 +137,11 @@ export function decryptKey(value: string) {
   return Buffer.concat([cipher.update(data), cipher.final()]).toString("utf8");
 }
 
-export async function changeAccount(account: Account, change: { plan?: "pro"; provider?: "gemini" | "openai"; key?: string }) {
+export async function changeAccount(account: Account, change: { provider?: "gemini" | "openai"; key?: string }) {
   if (account.demo) throw Error("Demo account settings are managed by ScopeCheck.");
   const stored = await find(account.email);
   if (!stored) throw Error("Sign in again to update settings.");
-  if (change.plan) stored.plan = change.plan;
+  stored.plan = "free";
   if (change.key !== undefined) {
     if (change.key.length > 512 || /\s/.test(change.key)) throw Error("Enter a valid API key.");
     stored.provider = change.key ? change.provider : undefined;

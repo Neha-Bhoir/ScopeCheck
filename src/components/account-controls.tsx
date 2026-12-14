@@ -1,7 +1,8 @@
 "use client";
 
+import { proPrice } from "../lib/access";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
 
 export async function accountRequest(input: Record<string, unknown>) {
@@ -88,24 +89,25 @@ export function SignOut() {
 
 export function UpgradeButton({ initiallyOpen = false }: { initiallyOpen?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const router = useRouter();
+  const title = useId();
   useEffect(() => {
     if (initiallyOpen && !dialog.current?.open) dialog.current?.showModal();
   }, [initiallyOpen]);
   return <>
-    <button type="button" className="pro-button" onClick={() => dialog.current?.showModal()}>Upgrade to Pro</button>
-    <dialog ref={dialog} className="pro-dialog" aria-labelledby="upgrade-title"><h2 id="upgrade-title">Upgrade to Pro</h2>
-      <p>Free includes up to three projects, Quick parse, Markdown, and JSON. Pro adds unlimited projects, AI extraction, document upload, CSV, and client sign-off.</p>
-      <p className="pro-muted">This checkout is simulated. No payment is collected.</p>
-      {error && <p className="pro-error" role="alert">{error}</p>}
-      <div className="pro-actions"><button className="pro-button secondary" onClick={() => dialog.current?.close()}>Cancel</button><button className="pro-button" disabled={busy} onClick={async () => {
-        setBusy(true); setError("");
-        try { await accountRequest({ action: "upgrade" }); dialog.current?.close(); router.refresh(); }
-        catch (error) { setError(error instanceof Error ? error.message : "Unable to upgrade."); }
-        finally { setBusy(false); }
-      }}>{busy ? "Activating…" : "Activate Pro"}</button></div>
+    <button type="button" className="pro-button" onClick={() => dialog.current?.showModal()}>Upgrade to Pro — {proPrice}</button>
+    <dialog ref={dialog} className="pro-dialog" aria-labelledby={title}>
+      <h2 id={title}>Upgrade to Pro — {proPrice}</h2>
+      <ul className="my-4 grid list-disc gap-2 pl-5 text-sm">
+        <li>Unlimited projects and custom templates</li>
+        <li>AI brief extraction and document uploads</li>
+        <li>Change approvals, hour estimates, and cost impact</li>
+        <li>CSV exports and printable client sign-off</li>
+      </ul>
+      <p className="pro-muted">Checkout is currently unavailable. Try Pro in a separate Demo Account with sample projects.</p>
+      <div className="pro-actions">
+        <button type="button" className="pro-button secondary" onClick={() => dialog.current?.close()}>Close</button>
+        <DemoButton label="Try Demo Account" />
+      </div>
     </dialog>
   </>;
 }

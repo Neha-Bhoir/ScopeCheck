@@ -20,6 +20,29 @@ const renderWarning = (project: Project) => renderToStaticMarkup(createElement(W
   onClose: () => undefined,
 }));
 
+it("shows locked Pro controls alongside Free actions and read-only history", () => {
+  const [delivery, draft, wrapped] = createDemoProjects().projects;
+  const draftHtml = renderOverview(draft);
+  expect(draftHtml).toContain("Generate checklist");
+  expect(draftHtml).toContain("Generate with AI");
+  expect(draftHtml).toContain("Pro · ₹99");
+  expect(draftHtml).not.toContain('type="file"');
+  const history = renderOverview(delivery);
+  expect(history).toContain("Audit timeline");
+  expect(history).toContain("Scope added");
+  expect(history).not.toContain("Mark done Add biometric sign-in");
+  const exports = renderOverview(wrapped);
+  expect(exports).toContain("Copy Markdown summary");
+  expect(exports).toContain("Download JSON");
+  expect(exports).toContain("Download CSV");
+  expect(exports).not.toContain('class="signoff-print"');
+  const demo = renderToStaticMarkup(createElement(ProjectOverview, {
+    project: wrapped, pro: true, onAction: () => undefined, onDelete: () => undefined,
+  }));
+  expect(demo).toContain('class="signoff-print"');
+  expect(demo).not.toContain("Pro · ₹99");
+});
+
 it("offers deletion in every stage and names the project in the confirmation", () => {
   for (const project of createDemoProjects().projects) {
     expect(renderOverview(project)).toContain("Delete project");

@@ -21,6 +21,8 @@
 .pro a:hover{color:#ededed}
 .pro button{cursor:pointer}
 .pro button:disabled{cursor:not-allowed;opacity:.5}
+.pro-feature-lock{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%;font-size:.84rem;color:#c2c2ca}
+.pro-feature-lock>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;background:#222938;color:#b9ceff;border:1px solid #35435c;border-radius:6px;padding:3px 7px;font-size:.74rem;font-weight:500}
 .pro :is(input:not([type=file]),textarea),.pro select{min-height:40px;padding:8px 12px;border:1px solid var(--color-line);border-radius:8px}
 .pro :is(input:not([type=file]),textarea){background:var(--color-canvas);color:var(--color-ink)}
 .pro select,.pro select :is(option,optgroup){color-scheme:dark;background:#19191b;color:#ededed}

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { mkdtemp, readdir, readFile, unlink, rmdir } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile, unlink, rmdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { authenticate, changeAccount, consumeLimit, currentAccount, decryptKey, encryptKey, issueSession, readSessionToken, validateCredentials } from "./accounts";
@@ -30,7 +30,7 @@ it("enforces fifteen requests in a rolling ten-minute window", async () => {
   } finally { vi.unstubAllEnvs(); }
 });
 
-it("creates Free accounts, checks passwords, simulates Pro, and stores provider keys encrypted", async () => {
+it("keeps signups and logins Free even with a legacy simulated plan or saved key", async () => {
   const directory = await mkdtemp(join(tmpdir(), "scopecheck-auth-test-"));
   vi.stubEnv("SCOPECHECK_DEV_STORE", directory);
   vi.stubEnv("DATABASE_URL", "");
@@ -42,13 +42,18 @@ it("creates Free accounts, checks passwords, simulates Pro, and stores provider 
     const token = issueSession(subject);
     const account = await currentAccount(token);
     expect(account?.plan).toBe("free");
-    await changeAccount(account!, { plan: "pro", provider: "openai", key: "fixture-provider-key" });
-    expect(await currentAccount(token)).toMatchObject({ plan: "pro", provider: "openai", encryptedKey: expect.any(String) });
+    await changeAccount(account!, { provider: "openai", key: "fixture-provider-key" });
+    expect(await currentAccount(token)).toMatchObject({ plan: "free", provider: "openai", encryptedKey: expect.any(String) });
     const [file] = await readdir(directory);
     const stored = await readFile(join(directory, file), "utf8");
     expect(stored).not.toContain("fixture-password");
     expect(stored).not.toContain("fixture-provider-key");
+    await writeFile(join(directory, file), JSON.stringify({ ...JSON.parse(stored), plan: "pro" }));
+    expect(await currentAccount(token)).toMatchObject({ plan: "free", demo: false });
+    const login = await authenticate(email, "fixture-password", false);
+    expect(await currentAccount(issueSession(login))).toMatchObject({ plan: "free", demo: false });
     const demo = await currentAccount(issueSession("demo:fixture"));
+    expect(demo).toMatchObject({ plan: "pro", demo: true });
     await expect(changeAccount(demo!, { key: "attempt" })).rejects.toThrow(/managed/);
   } finally {
     vi.unstubAllEnvs();

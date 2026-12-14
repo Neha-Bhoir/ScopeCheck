@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from "react";
+import { ProLock } from "./pro-lock";
 import { Trash2 } from "lucide-react";
 import { trimChecklistText, type DraftChecklistFlag } from "../lib/draftChecklist";
 import { exportJson, exportMarkdown } from "../lib/export";
@@ -100,7 +101,8 @@ function Checklist({ title, items, empty, wrapped, headerAction, rowActions, hou
   );
 }
 
-function LockedChecklists({ scope, wrapped, rowActions, onAdd, hours }: {
+function LockedChecklists({ pro, scope, wrapped, rowActions, onAdd, hours }: {
+  pro: boolean;
   scope: LockedScope;
   wrapped: boolean;
   rowActions: (item: DisplayItem) => ReactNode;
@@ -128,9 +130,9 @@ function LockedChecklists({ scope, wrapped, rowActions, onAdd, hours }: {
           description={filter === "missed" && !wrapped ? "Open items count as missed after wrap-up." : undefined} />
       )}
       {showOriginal && <Checklist title="Original checklist" items={original} empty="No checklist items yet." wrapped={wrapped} rowActions={rowActions} hours={hours} />}
-      {showAdded && <Checklist title="Added work" items={added} empty="No work added yet." wrapped={wrapped} rowActions={rowActions} hours={hours}
+      {showAdded && <Checklist title="Added work" items={added} empty="No work added yet." wrapped={wrapped} rowActions={pro ? rowActions : undefined} hours={hours}
         headerAction={!wrapped && (filter === "all" || filter === "added") && (
-          <button type="button" className={secondaryButton} onClick={onAdd}>Add work</button>
+          pro ? <button type="button" className={secondaryButton} onClick={onAdd}>Add work</button> : <ProLock label="Add work" />
         )} />}
     </>
   );
@@ -160,6 +162,7 @@ function WrapUpExports({ project, pro }: { project: Project; pro: boolean }) {
   }
 
   function download(format: "json" | "csv") {
+    if (format === "csv" && !pro) return;
     const url = URL.createObjectURL(new Blob([format === "json" ? exportJson(project) : "\uFEFF" + exportScopeCsv(project)], { type: format === "json" ? "application/json" : "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
@@ -188,6 +191,7 @@ function WrapUpExports({ project, pro }: { project: Project; pro: boolean }) {
             {pro && <button type="button" onClick={() => { closeMenu(); download("csv"); }} className="block min-h-10 w-full rounded-md px-2.5 text-left text-sm font-medium hover:bg-soft">Download CSV</button>}
           </div>
         </div>
+        {!pro && <><ProLock label="Download CSV" /><ProLock label="Print client sign-off" /></>}
         {pro && <button type="button" className={secondaryButton} onClick={() => window.print()}>Print client sign-off</button>}
       </div>
       {copyMessage && <p role="status" className="mt-3 text-sm text-muted">{copyMessage}</p>}
@@ -212,7 +216,7 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
   const readiness = getReadiness(scope);
   const counts = getScopeCounts(scope);
   const [dialog, setDialog] = useState<WorkspaceDialogState>();
-  const [showAiDraft, setShowAiDraft] = useState(initialAi && aiEnabled && !locked);
+  const [showAiDraft, setShowAiDraft] = useState(pro && initialAi && aiEnabled && !locked);
   const hours = pro ? projectTracking(project).hours : undefined;
   const [error, setError] = useState("");
   const [selectedDraftPanel, setDraftPanel] = useState<"notes" | "checklist">();
@@ -277,7 +281,7 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
         <div className="flex flex-wrap gap-2">
           <button type="button" className="pro-button secondary pro-delete-button" onClick={() => openDialog({ type: "delete-project" })}><Trash2 size={16} /> Delete project</button>
           {!wrapped && <>
-            <ScopeSettings project={project} onAction={run} />
+            {pro ? <ScopeSettings project={project} onAction={run} /> : <ProLock label="Hourly rate" />}
             {locked ? (
               <button type="button" className={primaryButton} onClick={() => openDialog({ type: "wrap-up" })}>Wrap up</button>
             ) : (
@@ -305,14 +309,14 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
 
       {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
       {wrapped && <WrapUpExports project={project} pro={pro} />}
-      {locked && <ImpactSummary project={project} />}
+      {pro && locked && <ImpactSummary project={project} />}
       <div className="pro-actions mb-4" role="group" aria-label="Project views">
         <button type="button" className="pro-button secondary" aria-pressed={projectTab === "checklist"} onClick={() => setProjectTab("checklist")}>Checklist</button>
         <button type="button" className="pro-button secondary" aria-pressed={projectTab === "diff"} onClick={() => setProjectTab("diff")}>Before vs After Diff</button>
       </div>
       {projectTab === "diff" ? <BeforeAfterDiff project={project} /> : locked ? (
         <div className="space-y-4">
-          <LockedChecklists scope={scope} wrapped={wrapped} rowActions={trackingActions} hours={hours} onAdd={() => openDialog({ type: "add-work" })} />
+          <LockedChecklists pro={pro} scope={scope} wrapped={wrapped} rowActions={trackingActions} hours={hours} onAdd={() => openDialog({ type: "add-work" })} />
           {project.notes.trim() && (
             <details className="rounded-2xl border border-line bg-white px-4 py-4 sm:px-5">
               <summary className="cursor-pointer text-sm font-semibold text-accent">Original notes</summary>
@@ -329,10 +333,11 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
           <div id="draft-notes-panel" className={`min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5 ${draftPanel === "notes" ? "" : "hidden min-[56rem]:block"}`}>
             <label htmlFor="project-notes" className="text-base font-semibold">Original notes</label>
             <textarea id="project-notes" rows={9} placeholder="Paste requirements from chat or email" value={project.notes} onChange={(event) => apply({ type: "save-notes", notes: event.target.value })} className="mt-3 block w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm leading-relaxed" />
+            {!pro && <div className="pro-actions mt-3"><ProLock label="Upload brief" /><ProLock label="Generate with AI" /></div>}
             {pro && <BriefUpload allowPdf={!localDemo} onText={(text) => apply({ type: "save-notes", notes: project.notes ? project.notes + "\n\n" + text : text })} />}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className={primaryButton} onClick={generateLocally}>Generate checklist</button>
-              {aiEnabled && <button type="button" className={`${secondaryButton} disabled:opacity-45`} disabled={!trimChecklistText(project.notes)} onClick={() => setShowAiDraft(true)}>Generate with AI</button>}
+              {pro && aiEnabled && <button type="button" className={`${secondaryButton} disabled:opacity-45`} disabled={!trimChecklistText(project.notes)} onClick={() => setShowAiDraft(true)}>Generate with AI</button>}
             </div>
           </div>
           <div id="draft-checklist-panel" className={draftPanel === "checklist" ? "" : "hidden min-[56rem]:block"}>
@@ -341,10 +346,10 @@ export function ProjectOverview({ project, aiEnabled = false, aiProvider, pro = 
           </div>
         </div>
       )}
-      {pro && <ProjectTimeline project={project} />}
+      <ProjectTimeline project={project} pro={pro} />
       {pro && <SignOffReport project={project} />}
       {dialog && <WorkspaceDialog state={dialog} project={project} pro={pro} onAction={run} onDelete={onDelete} onClose={() => setDialog(undefined)} />}
-      {showAiDraft && scope.phase === "draft" && <AiDraftDialog notes={project.notes} existingItems={scope.items} provider={aiProvider} onAction={run} onClose={() => { setShowAiDraft(false); if (initialAi) window.history.replaceState(null, "", window.location.pathname); }} onLocal={generateLocally} />}
+      {pro && showAiDraft && scope.phase === "draft" && <AiDraftDialog notes={project.notes} existingItems={scope.items} provider={aiProvider} onAction={run} onClose={() => { setShowAiDraft(false); if (initialAi) window.history.replaceState(null, "", window.location.pathname); }} onLocal={generateLocally} />}
     </article>
   );
 }

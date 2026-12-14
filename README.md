@@ -41,7 +41,7 @@ AI is off by default in production. For Netlify configuration, abuse controls, a
 
 ## ScopeCheck Pro deployment
 
-The workspace is at `/dashboard`. Use the one-click demo to explore three sample projects, including 14 hours of added scope. Free accounts can create up to three projects. The Pro upgrade is simulated and collects no payment.
+The workspace is at `/dashboard`. Use the one-click demo to explore four sample projects, including 14 hours of added scope. Free accounts can create up to three projects. Pro costs ₹99. Checkout is unavailable. Regular accounts stay Free, including accounts with a legacy simulated upgrade. The separate demo account has Pro access.
 
 Local development supports a private, ignored `.scopecheck-dev` account store. For production, set a stable server-only `SCOPECHECK_SESSION_SECRET` of at least 32 characters and `DATABASE_URL` for a PostgreSQL database. The application creates its account and rate-limit tables on first use. Use a TLS-enabled connection and grant table creation during initial setup. Use a separate database and secret for deploy previews. Existing projects and audit history are kept in the current browser and namespaced by account. Accounts and encrypted provider keys are server-side. A different browser will have its own project data.
 

@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Activity, ArrowUpRight, Check, ClipboardCheck, FileUp, History, LayoutGrid, LockKeyhole, SquareCheck } from "lucide-react";
-import { DemoButton } from "../components/account-controls";
+import { proPrice } from "../lib/access";
+import { DemoButton, UpgradeButton } from "../components/account-controls";
 import { LandingMotion } from "../components/landing-motion";
 import { LandingShowcase } from "../components/landing-showcase";
 
@@ -15,11 +16,13 @@ const features = [
 ] as const;
 
 const comparison = [
-  ["Active projects", "Up to 3", "Unlimited"],
+  ["Projects", "Up to 3", "Unlimited"],
   ["Local checklist, baseline and readiness", "Included", "Included"],
   ["Markdown and JSON export", "Included", "Included"],
   ["AI extraction and brief upload", "—", "Included"],
-  ["Hours estimates and audit timeline", "—", "Included"],
+  ["Custom template creation and hour estimates", "—", "Included"],
+  ["Change requests", "Read-only", "Create and review"],
+  ["Audit history", "Read-only", "Included"],
   ["CSV export and printable client sign-off", "—", "Included"],
 ];
 
@@ -47,7 +50,7 @@ export default function Home() {
       <section className="landing-section" id="pricing"><h2>Free and Pro</h2><p className="landing-section-intro">Start with the essentials. Upgrade when you need to estimate changes and prepare client handoffs.</p>
         <div className="landing-pricing" data-reveal>
           <article className="pro-card plan-card"><p className="plan-eyebrow">For your first projects</p><h3>Free</h3><p>Turn a rough brief into a checklist and track the original agreement.</p><ul>{["Up to 3 projects", "Local checklist generator", "Baseline lock and readiness tracking", "Markdown and JSON exports"].map(feature => <li key={feature}><Check size={16} />{feature}</li>)}</ul><Link className="pro-button secondary" href="/signup">Create free account</Link><Link className="landing-text-link" href="/signup">Try a free account here</Link></article>
-          <article className="pro-card plan-card plan-pro"><p className="plan-eyebrow">For ongoing client work</p><h3>Pro</h3><p>See how changes affect delivery and prepare a clear record for sign-off.</p><ul>{["Unlimited projects", "AI extraction and document uploads", "Hours impact and audit timeline", "CSV and printable client sign-off"].map(feature => <li key={feature}><Check size={16} />{feature}</li>)}</ul><Link className="pro-button" href="/signup?plan=pro">Upgrade to Pro <ArrowUpRight size={16} /></Link><DemoButton inline label="Try the Pro demo account" /><p className="plan-note">Pro activation is a simulated upgrade. No payment is collected.</p></article>
+          <article className="pro-card plan-card plan-pro"><p className="plan-eyebrow">For ongoing client work</p><h3>Pro · {proPrice}</h3><p>See how changes affect delivery and prepare a clear record for sign-off.</p><ul>{["Unlimited projects", "AI extraction and document uploads", "Custom templates and change approvals", "Hours impact and audit timeline", "CSV and printable client sign-off"].map(feature => <li key={feature}><Check size={16} />{feature}</li>)}</ul><UpgradeButton /><DemoButton inline label="Try the Pro demo account" /></article>
         </div>
         <details className="landing-comparison"><summary>Compare all plan features</summary><div><table><thead><tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead><tbody>{comparison.map(([label, free, pro]) => <tr key={label}><th scope="row">{label}</th><td>{free}</td><td>{pro}</td></tr>)}</tbody></table></div></details>
       </section>

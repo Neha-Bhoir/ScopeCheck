@@ -8,6 +8,8 @@ import { applyProjectAction, createProject, createProjectFromTemplate, isSampleP
 import { draftChecklist } from "../lib/draftChecklist";
 import { completeDemoStages, createDemoProjects, freeProjectLimit, recordProjectAction } from "../lib/pro";
 import { STORAGE_KEY, deleteStoredProject, loadProjects, saveProjects, updateStoredProjects } from "../lib/storage";
+import { canAddProject, canChangeProject, saveTemplate } from "../lib/access";
+import { ProLock } from "./pro-lock";
 import { instantiateTemplate } from "../lib/workspace-ux";
 import { SignOut, UpgradeButton } from "./account-controls";
 import { BriefUpload } from "./brief-upload";
@@ -73,6 +75,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       persist((current) => {
         const project = current.projects.find((entry) => entry.id === id);
         if (!project) throw Error("This project could not be found.");
+        if (!canChangeProject(pro, project, action)) throw Error("This action requires Pro.");
         const updated = applyProjectAction(project, action);
         const recorded = updated === project ? project : recordProjectAction(updated, action, now);
         return { ...current, projects: current.projects.map((entry) => entry.id === id ? recorded : entry) };
@@ -89,6 +92,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     const fields = new FormData(form);
     const useAi = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "ai";
     try {
+      if (useAi && !pro) throw Error("AI extraction requires Pro.");
       if (useAi && !notes.trim()) throw Error("Paste or upload requirements first.");
       const title = String(fields.get("title") ?? "");
       const project = createProject(title, useAi ? "" : notes);
@@ -102,7 +106,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
 
   function addProject(project: Project) {
     persist((current) => {
-      if (!pro && current.projects.length >= freeProjectLimit) throw Error("Free includes three projects. Upgrade to Pro to add another.");
+      if (!canAddProject(pro, current.projects.length)) throw Error("You’ve reached the Free plan limit of 3 projects.");
       return { ...current, projects: [project, ...current.projects] };
     });
   }
@@ -137,9 +141,9 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     <aside className="workspace-sidebar">
       <Link href="/" className="pro-brand"><SquareCheck size={20} strokeWidth={1.5} />ScopeCheck</Link>
       <nav aria-label="Workspace" className="workspace-desktop-nav">{navigation}</nav>
-      <details className="workspace-mobile-nav"><summary>Workspace menu</summary><div className="workspace-drawer"><nav aria-label="Mobile workspace">{navigation}</nav><div className="workspace-drawer-profile"><p>{pro ? "Pro plan" : "Free plan"}</p><p className="pro-muted break-all">{account.email}</p>{localDemo ? <Link href="/" className="pro-button secondary">Exit demo</Link> : <SignOut />}</div></div></details>
+      <details className="workspace-mobile-nav"><summary>Workspace menu</summary><div className="workspace-drawer"><nav aria-label="Mobile workspace">{navigation}</nav><div className="workspace-drawer-profile">{!pro && <UpgradeButton />}<p>{pro ? "Pro plan" : `Free plan · ${projects.length} / ${freeProjectLimit} projects`}</p><p className="pro-muted break-all">{account.email}</p>{localDemo ? <Link href="/" className="pro-button secondary">Exit demo</Link> : <SignOut />}</div></div></details>
       <div className="workspace-profile">
-        <div className="pro-card"><strong>{pro ? "Pro plan" : "Free plan"}</strong><p className="pro-muted">{account.demo ? "Demo account" : pro ? "Unlimited projects" : "Up to 3 projects"}</p>{!pro && <UpgradeButton />}</div>
+        <div className="pro-card"><strong>{pro ? "Pro plan" : "Free plan"}</strong><p className="pro-muted">{account.demo ? "Demo account" : pro ? "Unlimited projects" : `${projects.length} / ${freeProjectLimit} projects`}</p>{!pro && <UpgradeButton />}</div>
         <p className="pro-muted break-all">{account.email}</p>{localDemo ? <Link href="/" className="pro-button secondary">Exit demo</Link> : <SignOut />}
       </div>
     </aside>
@@ -150,14 +154,14 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       </div>}
       {storageNotice && <p role="status" className="pro-error">{storageNotice}</p>}
       {!data && <p role="status" className="pro-muted">Loading projects…</p>}
-      {data && !projectId && section === "templates" && <Templates error={sectionError} custom={data.templates ?? []}
+      {data && !projectId && section === "templates" && <Templates pro={pro} error={sectionError} custom={data.templates ?? []}
         onCreate={(id) => useTemplate(() => createProjectFromTemplate(id))}
         onUseCustom={(template) => useTemplate(() => instantiateTemplate(template))}
         onSave={(template) => {
-          persist((current) => ({ ...current, templates: [template, ...(current.templates ?? [])] }));
+          persist((current) => saveTemplate(current, template, pro));
           setSectionError("");
         }} />}
-      {data && !projectId && section === "changes" && <ChangeInbox projects={projects} projectUrl={projectUrl} error={sectionError}
+      {data && !projectId && section === "changes" && <ChangeInbox pro={pro} projects={projects} projectUrl={projectUrl} error={sectionError}
         onCreate={(id, action) => {
           const error = runAction(id, action);
           setSectionError("");
@@ -181,6 +185,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
         <h2 id="new-project-heading">New project</h2>
         <label>Project title<input name="title" required maxLength={160} /></label>
         <label>Client notes<textarea rows={5} value={notes} maxLength={32000} onChange={(event) => setNotes(event.target.value)} /></label>
+        {!pro && <div className="pro-actions"><ProLock label="Upload brief" /><ProLock label="Extract with AI" /></div>}
         {pro && <BriefUpload allowPdf={!localDemo} onText={(text) => setNotes((previous) => (previous ? previous + "\n\n" + text : text).slice(0, 32000))} />}
         <p className="pro-muted">{draftChecklist(notes).length} detected items</p>
         {formError && <p role="alert" className="pro-error">{formError}</p>}

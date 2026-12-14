@@ -1,3 +1,4 @@
+import { ProLock } from "./pro-lock";
 import Link from "next/link";
 import { ArrowUpRight, ClipboardList, FileText } from "lucide-react";
 import { changeDecision, scopeImpact, type ChangeDecision } from "../lib/advanced-scope";
@@ -7,7 +8,8 @@ import type { CustomTemplate } from "../lib/workspace-ux";
 import { EmptyState } from "./empty-state";
 import { ChangeDialog, TemplateDialog } from "./workspace-dialogs";
 
-export function Templates({ onCreate, onSave, onUseCustom, custom, error }: {
+export function Templates({ pro, onCreate, onSave, onUseCustom, custom, error }: {
+  pro: boolean;
   onCreate: (id: string) => void;
   onSave: (template: CustomTemplate) => void;
   onUseCustom: (template: CustomTemplate) => void;
@@ -20,7 +22,7 @@ export function Templates({ onCreate, onSave, onUseCustom, custom, error }: {
       rows: template.notes.split("\n").map((line) => ({ text: line.slice(2), hours: undefined })), custom: false, use: () => onCreate(template.id) })),
   ];
   return <section className="pro-board pro-suite">
-    <header className="pro-suite-header"><div><h1>Templates</h1><p className="pro-muted">Start with a ready-made checklist or save one you use often.</p></div><TemplateDialog onSave={onSave} /></header>
+    <header className="pro-suite-header"><div><h1>Templates</h1><p className="pro-muted">Start with a ready-made checklist or save one you use often.</p></div>{pro ? <TemplateDialog onSave={onSave} /> : <ProLock label="Create template" />}</header>
     {error && <p role="alert" className="pro-error">{error}</p>}
     <div className="pro-template-grid">{cards.map((template) => {
       const Icon = template.custom ? FileText : ClipboardList;
@@ -36,7 +38,8 @@ export function Templates({ onCreate, onSave, onUseCustom, custom, error }: {
   </section>;
 }
 
-export function ChangeInbox({ projects, projectUrl, onReview, onCreate, error }: {
+export function ChangeInbox({ pro, projects, projectUrl, onReview, onCreate, error }: {
+  pro: boolean;
   projects: readonly Project[];
   projectUrl: (id: string) => string;
   onReview: (projectId: string, itemId: string, decision: ChangeDecision) => void;
@@ -48,8 +51,9 @@ export function ChangeInbox({ projects, projectUrl, onReview, onCreate, error }:
     ? project.scope.addedWork.map((item) => ({ project, item, decision: changeDecision(project, item.id) })) : []);
   requests.sort((a, b) => b.item.addedAt.localeCompare(a.item.addedAt));
   return <section className="pro-board pro-suite">
-    <header className="pro-suite-header"><div><h1>Change Requests</h1><p className="pro-muted">Review work added after a baseline is locked.</p></div><ChangeDialog projects={projects} onCreate={onCreate} /></header>
-    {!canCreate && <p className="pro-muted">Lock a project’s baseline to submit a change request.</p>}
+    <header className="pro-suite-header"><div><h1>Change Requests</h1><p className="pro-muted">Review work added after a baseline is locked.</p></div>{pro ? <ChangeDialog projects={projects} onCreate={onCreate} /> : <ProLock label="New change request" />}</header>
+    {!pro && <p className="pro-muted">Read-only history. Creating, approving, and deferring requests requires Pro.</p>}
+    {pro && !canCreate && <p className="pro-muted">Lock a project’s baseline to submit a change request.</p>}
     {error && <p role="alert" className="pro-error">{error}</p>}
     {requests.length === 0 && <EmptyState title="No change requests" description="Work added to a locked project will appear here." />}
     <div className="pro-request-list">{requests.map(({ project, item, decision }) => {
@@ -62,7 +66,7 @@ export function ChangeInbox({ projects, projectUrl, onReview, onCreate, error }:
             {impact.addedHours > 0 && <><span>+{impact.days} days</span>{impact.cost !== null && <span>+{new Intl.NumberFormat(undefined, { style: "currency", currency: impact.currency }).format(impact.cost)}</span>}</>}
           </div>
         </div>
-        <div className="pro-request-controls"><span className="pro-health-badge" data-tone={actionable ? "watch" : "neutral"}>{status}</span>{actionable && <div className="pro-actions"><button type="button" className="pro-button secondary" onClick={() => onReview(project.id, item.id, "approved")}>Approve</button>{item.status !== "done" && <button type="button" className="pro-button secondary" onClick={() => onReview(project.id, item.id, "deferred")}>Defer to Phase 2</button>}</div>}</div>
+        <div className="pro-request-controls"><span className="pro-health-badge" data-tone={actionable ? "watch" : "neutral"}>{status}</span>{actionable && !pro && <ProLock label="Review request" />}{actionable && pro && <div className="pro-actions"><button type="button" className="pro-button secondary" onClick={() => onReview(project.id, item.id, "approved")}>Approve</button>{item.status !== "done" && <button type="button" className="pro-button secondary" onClick={() => onReview(project.id, item.id, "deferred")}>Defer to Phase 2</button>}</div>}</div>
       </article>;
     })}</div>
   </section>;

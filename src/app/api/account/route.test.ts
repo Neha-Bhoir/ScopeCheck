@@ -3,6 +3,12 @@ import { POST } from "./route";
 
 afterEach(() => vi.unstubAllEnvs());
 
+it("rejects the old upgrade action without issuing a session", async () => {
+  const response = await POST(request("upgrade"));
+  expect(response.status).toBe(403);
+  expect(response.headers.get("set-cookie")).toBeNull();
+});
+
 function request(action: string) {
   return new Request("https://scopecheck.example/api/account", {
     method: "POST", headers: { origin: "https://scopecheck.example", "content-type": "application/json" },

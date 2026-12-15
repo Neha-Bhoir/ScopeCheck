@@ -47,12 +47,14 @@ it("rejects cross-origin, anonymous, blank and oversized requests without callin
 });
 
 it("keeps the Gemini credential server-side and accepts only validated structured suggestions", async () => {
+  vi.stubEnv("GEMINI_MODEL", undefined);
   const items = [{ text: "Add login", priority: "high", flags: [] }];
   const fetcher = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ items }) }] } }] }));
   vi.stubGlobal("fetch", fetcher);
   const response = await POST(request("Add login"));
   expect(await response.json()).toEqual({ source: "ai", items });
   const [url, init] = fetcher.mock.calls[0];
+  expect(url).toContain("/models/gemini-2.5-flash:generateContent");
   expect(url).not.toContain("fixture-secret");
   expect(new Headers(init.headers).get("x-goog-api-key")).toBe("fixture-secret");
   expect(JSON.parse(String(init.body)).contents).toEqual([{ role: "user", parts: [{ text: "Add login" }] }]);

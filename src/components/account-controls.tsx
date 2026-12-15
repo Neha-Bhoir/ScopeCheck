@@ -17,12 +17,12 @@ export async function accountRequest(input: Record<string, unknown>) {
   return await response.json() as { ok?: boolean; localDemo?: boolean };
 }
 
-export function DemoButton({ label = "Try demo account", inline = false }: { label?: string; inline?: boolean }) {
+export function DemoButton({ label = "Try demo account", inline = false, fullWidth = false }: { label?: string; inline?: boolean; fullWidth?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
   return <div>
-    <button className={inline ? "landing-text-link" : "pro-button"} type="button" disabled={busy} onClick={async () => {
+    <button className={`${inline ? "landing-text-link" : "pro-button"}${fullWidth ? " w-full" : ""}`} type="button" disabled={busy} onClick={async () => {
       setBusy(true); setError("");
       try { const result = await accountRequest({ action: "demo" }); router.push(result.localDemo ? "/demo" : "/dashboard"); router.refresh(); }
       catch (error) { setError(error instanceof Error ? error.message : "Demo is unavailable."); setBusy(false); }

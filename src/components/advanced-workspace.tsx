@@ -67,7 +67,7 @@ export function ChangeInbox({ pro, projects, projectUrl, onReview, onCreate, err
       return <article key={`${project.id}:${item.id}`} className="pro-card pro-request">
         <div className="pro-request-content"><Link className="pro-muted pro-request-project" href={projectUrl(project.id)}>{project.title} <ArrowUpRight size={14} /></Link><h2>{item.text}</h2><p className="pro-muted">{item.additionReason || "No reason provided"}</p>
           <div className="pro-request-meta"><span>{priorityLabels[item.priority]}</span><span>{project.tracking?.hours[item.id] ?? 0} hrs estimated</span>
-            {impact.addedHours > 0 && <><span>+{impact.days} days</span>{impact.cost !== null && <span>+{new Intl.NumberFormat(undefined, { style: "currency", currency: impact.currency }).format(impact.cost)}</span>}</>}
+            {impact.addedHours > 0 && <><span>+{impact.days} {impact.days === 1 ? "day" : "days"}</span>{impact.cost !== null && <span>+{new Intl.NumberFormat(undefined, { style: "currency", currency: impact.currency }).format(impact.cost)}</span>}</>}
           </div>
         </div>
         <div className="pro-request-controls"><span className="pro-health-badge" data-tone={actionable ? "watch" : "neutral"}>{status}</span>{actionable && !pro && <ProLock label="Review request" />}{actionable && pro && <div className="pro-actions"><button type="button" className="pro-button secondary" onClick={() => onReview(project.id, item.id, "approved")}>Approve</button>{item.status !== "done" && <button type="button" className="pro-button secondary" onClick={() => onReview(project.id, item.id, "deferred")}>Defer to Phase 2</button>}</div>}</div>

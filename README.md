@@ -30,7 +30,6 @@ For local use, add these settings to `.env.local`, replace the placeholder priva
 ```dotenv
 AI_DRAFT_ENABLED=true
 GEMINI_API_KEY=replace-with-your-private-key
-GEMINI_MODEL=gemini-3.1-flash-lite
 ```
 
 ```sh

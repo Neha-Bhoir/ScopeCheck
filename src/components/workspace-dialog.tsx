@@ -135,7 +135,7 @@ export function WorkspaceDialog({ state, project, onAction, onDelete, onClose, p
   }
 
   return (
-    <dialog ref={ref} aria-labelledby="workspace-dialog-heading" onCancel={(event) => { event.preventDefault(); dismiss(); }} className={manual ? "pro-dialog manual-checklist-dialog" : "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-ink/35 sm:p-7"}>
+    <dialog ref={ref} aria-labelledby="workspace-dialog-heading" onCancel={(event) => { event.preventDefault(); dismiss(); }} className={manual ? "pro-dialog manual-checklist-dialog" : "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-black/60 sm:p-7"}>
       <form onSubmit={submit} className={manual ? "space-y-3" : "space-y-5"}>
         <h2 id="workspace-dialog-heading" className="text-2xl font-semibold tracking-tight">{titles[state.type]}</h2>
         {state.type === "delete-project" && <p className="text-sm text-muted [overflow-wrap:anywhere]">Delete <strong>{project.title}</strong> and its checklist, notes, and scope history? This action is permanent.</p>}
@@ -174,8 +174,8 @@ export function WorkspaceDialog({ state, project, onAction, onDelete, onClose, p
         {manual && added > 0 && <p role="status" className="text-sm text-muted">{added} {added === 1 ? "item" : "items"} added</p>}
         {error && <p role="alert" className="pro-error">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={dismiss} className="min-h-11 rounded-lg px-4 text-sm font-semibold text-muted hover:bg-canvas">{manual ? "Done" : "Cancel"}</button>
-          <button type="submit" className={state.type === "delete-project" ? "pro-button pro-delete-confirm" : "min-h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-ink"}>{submitLabels[state.type]}</button>
+          <button type="button" onClick={dismiss} className="pro-button secondary min-h-11">{manual ? "Done" : "Cancel"}</button>
+          <button type="submit" className={state.type === "delete-project" ? "pro-button pro-delete-confirm" : "pro-button min-h-11"}>{submitLabels[state.type]}</button>
         </div>
       </form>
     </dialog>

@@ -19,9 +19,9 @@ import { BeforeAfterDiff, ClarifyButton, ImpactSummary, ScopeSettings } from "./
 const statuses = ["done", "open", "dropped"] as const;
 const statusLabels = { done: "Done", open: "Open", dropped: "Dropped" };
 const statusColors = { done: "bg-soft text-accent", open: "bg-canvas text-muted", dropped: "bg-amber-50 text-amber-900" };
-const primaryButton = "inline-flex min-h-10 items-center rounded-lg bg-accent px-3.5 text-sm font-semibold text-white hover:bg-ink disabled:opacity-45";
-const secondaryButton = "inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-3 text-sm font-semibold text-accent hover:bg-soft";
-const rowButton = "min-h-8 rounded-md px-2 font-semibold text-accent hover:bg-soft";
+const primaryButton = "pro-button";
+const secondaryButton = "pro-button secondary";
+const rowButton = "pro-control min-h-8 rounded-md px-2 font-semibold";
 const filters: readonly { id: ScopeFilter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "original", label: "Original Scope" },
@@ -123,7 +123,7 @@ function LockedChecklists({ pro, scope, wrapped, rowActions, onAdd, hours }: {
     <>
       <div role="group" aria-label="Filter checklist" className="flex flex-wrap gap-1 self-start rounded-xl border border-line bg-white p-1">
         {activeFilters.map(({ id, label }) => (
-          <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className="min-h-9 rounded-lg px-3 text-sm font-semibold text-muted hover:bg-canvas aria-pressed:bg-soft aria-pressed:text-accent">
+          <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className="pro-control min-h-9 rounded-lg px-3 text-sm font-semibold">
             {label}
           </button>
         ))}
@@ -189,9 +189,9 @@ function WrapUpExports({ project, pro }: { project: Project; pro: boolean }) {
             Export <span aria-hidden="true" className="text-xs">▾</span>
           </button>
           <div id={optionsId} hidden={!menuOpen} className="absolute right-0 z-10 mt-2 w-46 rounded-xl border border-line bg-white p-1.5 shadow-lg">
-            <button type="button" onClick={() => { closeMenu(); void copySummary(); }} className="block min-h-10 w-full rounded-md px-2.5 text-left text-sm font-medium hover:bg-soft">Copy Markdown summary</button>
-            <button type="button" onClick={() => { closeMenu(); download("json"); }} className="block min-h-10 w-full rounded-md px-2.5 text-left text-sm font-medium hover:bg-soft">Download JSON</button>
-            {pro && <button type="button" onClick={() => { closeMenu(); download("csv"); }} className="block min-h-10 w-full rounded-md px-2.5 text-left text-sm font-medium hover:bg-soft">Download CSV</button>}
+            <button type="button" onClick={() => { closeMenu(); void copySummary(); }} className="pro-control block min-h-10 w-full rounded-md px-2.5 text-left text-sm font-medium">Copy Markdown summary</button>
+            <button type="button" onClick={() => { closeMenu(); download("json"); }} className="pro-control block min-h-10 w-full rounded-md px-2.5 text-left text-sm font-medium">Download JSON</button>
+            {pro && <button type="button" onClick={() => { closeMenu(); download("csv"); }} className="pro-control block min-h-10 w-full rounded-md px-2.5 text-left text-sm font-medium">Download CSV</button>}
           </div>
         </div>
         {!pro && <><ProLock label="Download CSV" /><ProLock label="Print client sign-off" /></>}
@@ -405,7 +405,7 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
           <LockedChecklists pro={pro} scope={scope} wrapped={wrapped} rowActions={trackingActions} hours={hours} onAdd={() => openDialog({ type: "add-work" })} />
           {project.notes.trim() && (
             <details className="rounded-2xl border border-line bg-white px-4 py-4 sm:px-5">
-              <summary className="cursor-pointer text-sm font-semibold text-accent">Original notes</summary>
+              <summary className="pro-control cursor-pointer text-sm font-semibold">Original notes</summary>
               <p className="mt-3 text-sm leading-relaxed whitespace-pre-wrap text-muted [overflow-wrap:anywhere]">{project.notes}</p>
             </details>
           )}
@@ -413,8 +413,8 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
       ) : (
         <div className="grid items-start gap-4 min-[56rem]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <div role="group" aria-label="Draft view" className="flex gap-2 min-[56rem]:hidden">
-            <button type="button" aria-controls="draft-notes-panel" aria-pressed={draftPanel === "notes"} onClick={() => setDraftPanel("notes")} className={`${secondaryButton} aria-pressed:bg-soft`}>Notes</button>
-            <button type="button" aria-controls="draft-checklist-panel" aria-pressed={draftPanel === "checklist"} onClick={() => setDraftPanel("checklist")} className={`${secondaryButton} aria-pressed:bg-soft`}>Checklist</button>
+            <button type="button" aria-controls="draft-notes-panel" aria-pressed={draftPanel === "notes"} onClick={() => setDraftPanel("notes")} className={secondaryButton}>Notes</button>
+            <button type="button" aria-controls="draft-checklist-panel" aria-pressed={draftPanel === "checklist"} onClick={() => setDraftPanel("checklist")} className={secondaryButton}>Checklist</button>
           </div>
           <div id="draft-notes-panel" className={`min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5 ${draftPanel === "notes" ? "" : "hidden min-[56rem]:block"}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -432,7 +432,7 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
                 {!pro && <span role="status" className="pro-ai-usage">{remaining ?? "–"}/{freeAiLimit} AI uses left</span>}
               </div>
               {remaining !== 0 && <p className="text-xs text-muted">AI sends these notes for processing. Remove sensitive details first.{scope.items.length > 0 && " Generating replaces this draft."}</p>}
-              {aiError && !generating && remaining !== 0 && <p role="alert" className="text-sm text-muted">{aiError} <button type="button" className="underline" onClick={() => { setAiError(""); generateLocally(); }}>Generate locally</button></p>}
+              {aiError && !generating && remaining !== 0 && <p role="alert" className="text-sm text-muted">{aiError} <button type="button" className="pro-control rounded underline" onClick={() => { setAiError(""); generateLocally(); }}>Generate locally</button></p>}
               {!pro && remaining === 0 && <div className="pro-ai-limit">
                 <p>You’ve used all {freeAiLimit} free AI generations. Upgrade to continue with AI or add checklist items manually.</p>
                 <div className="pro-actions">

@@ -50,7 +50,7 @@ export function BeforeAfterDiff({ project }: { project: Project }) {
 export function ClarifyButton({ text, onEdit }: { text: string; onEdit?: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   return <>
-    <button type="button" className="min-h-8 rounded-md px-2 font-semibold text-accent hover:bg-soft" onClick={() => dialog.current?.showModal()}>Clarify wording</button>
+    <button type="button" className="pro-control min-h-8 rounded-md px-2 font-semibold" onClick={() => dialog.current?.showModal()}>Clarify wording</button>
     <dialog ref={dialog} className="pro-dialog" aria-label="Clarify wording"><h2>Clarify wording</h2><p className="pro-muted break-words">{text}</p>
       <ul className="mt-3 list-disc space-y-2 pl-5">{clarifyWording(text).map((question) => <li key={question}>{question}</li>)}</ul>
       <div className="pro-actions"><button type="button" className="pro-button secondary" onClick={() => dialog.current?.close()}>Close</button>{onEdit && <button type="button" className="pro-button" onClick={() => { dialog.current?.close(); onEdit(); }}>Edit requirement</button>}</div>

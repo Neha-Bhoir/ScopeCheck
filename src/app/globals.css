@@ -8,6 +8,7 @@
   --color-line: #dce4db;
   --color-accent: #245641;
   --color-soft: #e8f2e8;
+  --color-focus-ring: #245641;
 }
 
 @layer base {
@@ -16,6 +17,7 @@
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-3 outline-accent;
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 3px;
   }
 }

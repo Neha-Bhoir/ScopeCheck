@@ -100,6 +100,10 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       addProject(next);
       dialog.current?.close();
       form.reset(); setNotes(""); setFormError("");
+      if (useAi && !localDemo) {
+        try { sessionStorage.setItem("scopecheck:extract", project.id); }
+        catch { /* Generate remains available in the project. */ }
+      }
       router.push(projectUrl(project.id) + (useAi && !localDemo ? "?extract=1" : ""));
     } catch (error) { setFormError(error instanceof Error ? error.message : "The project could not be created."); }
   }
@@ -191,6 +195,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
         {pro && <BriefUpload allowPdf={!localDemo} onText={(text) => setNotes((previous) => (previous ? previous + "\n\n" + text : text).slice(0, 32000))} />}
         <p className="pro-muted">{draftChecklist(notes).length} detected items</p>
         {formError && <p role="alert" className="pro-error">{formError}</p>}
+        {pro && !localDemo && <p>AI sends your notes for processing. Remove confidential details first.</p>}
         <div className="pro-actions"><button type="button" className="pro-button secondary" onClick={() => dialog.current?.close()}>Cancel</button><button type="submit" className="pro-button">Quick parse</button>{pro && !localDemo && <button type="submit" value="ai" className="pro-button secondary" disabled={!notes.trim()}>Extract with AI</button>}</div>
       </form>
     </dialog>

@@ -137,7 +137,7 @@ export function applyProjectAction(project: Project, action: ProjectAction): Pro
     case "apply-ai-draft": {
       const draft = requireDraft(project);
       if (project.notes !== action.notes || JSON.stringify(draft.items) !== JSON.stringify(action.expectedItems)) {
-        throw new Error("The notes or checklist changed. Close these suggestions and generate a new draft.");
+        throw new Error("The notes or checklist changed. Generate a new draft.");
       }
       const items = readDraftSuggestions({ items: action.items });
       if (!items?.length) throw new Error("There are no actionable AI suggestions to apply.");

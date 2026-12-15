@@ -28,7 +28,10 @@ it("shows locked Pro controls alongside Free actions and read-only history", () 
   expect(draftHtml).toContain("AI uses left");
   expect(draftHtml).toContain("Generate with AI");
   expect(draftHtml).toContain("Manual checklist");
-  expect(draftHtml).toContain("Pro · ₹99");
+  expect(draftHtml).toContain("pro-feature-lock");
+  expect(draftHtml).not.toContain("₹99");
+  expect(draftHtml).toContain("Generating replaces");
+  expect(draftHtml).not.toContain("Gemini");
   expect(draftHtml).not.toContain('type="file"');
   const history = renderOverview(delivery);
   expect(history).toContain("Audit timeline");
@@ -43,7 +46,7 @@ it("shows locked Pro controls alongside Free actions and read-only history", () 
     project: wrapped, pro: true, onAction: () => undefined, onDelete: () => undefined,
   }));
   expect(demo).toContain('class="signoff-print"');
-  expect(demo).not.toContain("Pro · ₹99");
+  expect(demo).not.toContain("pro-feature-lock");
 });
 
 it("protects preset projects in every stage and names the project in the confirmation", () => {
@@ -52,7 +55,8 @@ it("protects preset projects in every stage and names the project in the confirm
     expect(renderOverview(project)).not.toContain("Delete project");
   }
   const project = createProject("Client site");
-  expect(renderOverview(project)).toContain("Delete project");
+  expect(renderOverview(project)).toContain('aria-label="Delete project"');
+  expect(renderOverview(project)).not.toContain("Delete project</button>");
   const html = renderToStaticMarkup(createElement(WorkspaceDialog, {
     project,
     state: { type: "delete-project" },

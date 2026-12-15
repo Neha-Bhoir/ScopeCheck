@@ -26,8 +26,7 @@
 .pro :is(input:not([type=file]),textarea),.pro select{min-height:40px;padding:8px 12px;border:1px solid var(--color-line);border-radius:8px}
 .pro :is(input:not([type=file]),textarea){background:var(--color-canvas);color:var(--color-ink)}
 .pro select,.pro select :is(option,optgroup){color-scheme:dark;background:#19191b;color:#ededed}
-.pro-ai-usage{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid #35435c;border-radius:8px;background:#222938;color:#b9ceff;font-size:.78rem}
-.pro-ai-usage strong{font-variant-numeric:tabular-nums}
+.pro-ai-usage{color:var(--color-muted);font-size:.8125rem;font-variant-numeric:tabular-nums}
 .pro-ai-limit{display:grid;gap:10px;padding:12px;border:1px solid #5b4528;border-radius:9px;background:#30251a;color:#f4dbb9;font-size:.875rem}
 .pro-dialog.manual-checklist-dialog{width:min(calc(100% - 2rem),26rem)}
 .priority-select-field{position:relative;display:block}
@@ -91,7 +90,10 @@
 .workspace-mobile-nav{display:none}.workspace-profile{display:grid;gap:12px;margin-top:auto}.workspace-profile .pro-card{padding:16px}.workspace-profile .pro-card p{margin:4px 0}.workspace-profile .pro-card button{margin-top:8px}
 .workspace-drawer{position:absolute;z-index:20;right:0;top:calc(100% + 8px);width:min(230px,calc(100vw - 32px));padding:8px;background:#19191b;border:1px solid var(--color-line);border-radius:8px}.workspace-drawer-profile{padding:8px;border-top:1px solid var(--color-line);display:grid;gap:8px;font-size:.875rem}
 .workspace-main{padding:24px 32px;min-width:0;max-width:1580px;width:100%;margin-inline:auto}.workspace-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:12px}.workspace-top a{font-size:.875rem;color:#a1a1a6}.workspace-top>button{margin-left:auto}
-.pro-button.pro-delete-button{color:#fda4a4}
+.pro-button.pro-delete-button{margin-left:auto;width:40px;padding:0;color:#aaaab3;background:transparent}
+.pro-button.pro-delete-button:hover{background:#392325;color:#ffabab}
+.pro-button.pro-generate:hover{background:#1e4fc2;color:#fff}
+.pro-button.pro-generate:disabled{opacity:.55;cursor:default}
 .pro-button.pro-delete-confirm{background:#a62929;color:#fff}
 .pro-button.pro-delete-confirm:hover{background:#bc3434}
 .pro-board h1{font-size:clamp(2rem,4vw,3rem);letter-spacing:-.054em}.pro-toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:20px 0}.pro-search{display:flex;align-items:center;gap:8px;color:#a1a1a6}.pro-search input{width:min(220px,100%)}

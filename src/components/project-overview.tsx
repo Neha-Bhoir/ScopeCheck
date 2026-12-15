@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 import { freeAiLimit } from "../lib/access";
 import { UpgradeButton } from "./account-controls";
 import { ProLock } from "./pro-lock";
@@ -10,7 +10,7 @@ import type { Project, ProjectAction } from "../lib/projects";
 import { filterScope, getReadiness, getScopeCounts, priorityLabels, type LockedScope, type ScopeCounts, type ScopeFilter, type ScopeItem } from "../lib/scope";
 import { EmptyState } from "./empty-state";
 import { WorkspaceDialog, type WorkspaceDialogState } from "./workspace-dialog";
-import { AiDraftDialog } from "./ai-draft-dialog";
+import { readDraftSuggestions } from "../lib/ai-draft";
 import { BriefUpload } from "./brief-upload";
 import { ProjectTimeline, ProjectVitals, SignOffReport } from "./project-insights";
 import { exportScopeCsv, projectTracking } from "../lib/pro";
@@ -231,8 +231,9 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
   const [dialog, setDialog] = useState<WorkspaceDialogState>();
   const [remaining, setRemaining] = useState<number>();
   const [showUpgrade, setShowUpgrade] = useState(false);
-  const [checkingQuota, setCheckingQuota] = useState(false);
-  const [showAiDraft, setShowAiDraft] = useState(pro && initialAi && aiEnabled && !locked);
+  const [generating, setGenerating] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const request = useRef<AbortController | null>(null);
   const hours = pro ? projectTracking(project).hours : undefined;
   const [error, setError] = useState("");
   const [selectedDraftPanel, setDraftPanel] = useState<"notes" | "checklist">();
@@ -244,13 +245,13 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
   const openPriorityCount = prioritized ? prioritized.original.length + prioritized.added.length : 0;
 
   useEffect(() => {
-    if (!aiEnabled || pro || locked || showAiDraft) return;
+    if (!aiEnabled || pro || locked || generating) return;
     const controller = new AbortController();
     void readRemainingAi(controller.signal).then((uses) => {
       if (!controller.signal.aborted) setRemaining(uses);
     }).catch(() => {});
     return () => controller.abort();
-  }, [aiEnabled, pro, locked, showAiDraft]);
+  }, [aiEnabled, pro, locked, generating]);
 
   function run(action: ProjectAction) {
     const failure = onAction(action);
@@ -270,35 +271,68 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
     setDialog(state);
   }
 
-  async function openAiDraft() {
+  async function generateAi() {
+    if (request.current || !aiEnabled || scope.phase !== "draft") return;
+    if (!pro && remaining === 0) return setShowUpgrade(true);
+    if (!trimChecklistText(project.notes)) return;
+    if (project.notes.length > 8000) return setAiError("Use at most 8,000 characters for AI generation.");
+    const controller = new AbortController();
+    request.current = controller;
+    setGenerating(true);
+    setAiError("");
     setError("");
-    if (pro) {
-      setShowAiDraft(true);
-      return;
-    }
-    setCheckingQuota(true);
     try {
-      const remaining = await readRemainingAi();
-      setRemaining(remaining);
-      if (remaining === 0) setShowUpgrade(true);
-      else setShowAiDraft(true);
+      const response = await fetch("/api/ai/parse", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: project.notes }), signal: controller.signal,
+      });
+      const body = await response.json();
+      if (controller.signal.aborted) return;
+      if (body?.code === "AI_TRIAL_EXHAUSTED") {
+        setRemaining(0);
+        setShowUpgrade(true);
+        return;
+      }
+      if (!response.ok || body?.source !== "ai") {
+        setAiError(response.status === 429 ? "AI is busy. Try again later." : "AI is unavailable right now.");
+        return;
+      }
+      const items = readDraftSuggestions({ items: body.items });
+      if (!items?.length) {
+        setAiError("No usable requirements found. Try adding more detail.");
+        return;
+      }
+      apply({ type: "apply-ai-draft", notes: project.notes, expectedItems: scope.items, items });
     } catch {
-      setError("AI usage is temporarily unavailable. You can generate locally or add items manually.");
+      if (!controller.signal.aborted) setAiError("AI is unavailable right now.");
     } finally {
-      setCheckingQuota(false);
+      request.current = null;
+      if (!controller.signal.aborted) setGenerating(false);
     }
   }
+
+  const startExtraction = useEffectEvent(generateAi);
+  useEffect(() => {
+    return () => request.current?.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!initialAi || !pro || !aiEnabled || locked) return;
+    const timer = window.setTimeout(() => {
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+      // A shared project URL alone must never submit notes.
+      try {
+        if (sessionStorage.getItem("scopecheck:extract") !== project.id) return;
+        sessionStorage.removeItem("scopecheck:extract");
+      } catch { return; }
+      void startExtraction();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [initialAi, pro, aiEnabled, locked, project.id]);
 
   function generateLocally() {
     if (scope.phase === "draft" && scope.items.length && trimChecklistText(project.notes)) openDialog({ type: "generate-draft" });
     else apply({ type: "generate-draft" });
-  }
-
-  function refreshAiUsage(signal: AbortSignal) {
-    if (pro) return;
-    void readRemainingAi(signal).then((uses) => {
-      if (!signal.aborted) setRemaining(uses);
-    }).catch(() => {});
   }
 
   function draftActions(item: DisplayItem) {
@@ -330,8 +364,7 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
           <h2 id="project-title" className="max-w-4xl text-[1.8rem] leading-tight font-semibold tracking-[-0.035em] [overflow-wrap:anywhere] sm:text-[2.65rem]">{project.title}</h2>
         </div>
         <div className="flex flex-wrap gap-2">
-          {isPreset(project) ? <button type="button" className="pro-button secondary" onClick={onEditPreset} disabled={!pro} title="Open an editable draft copy">Edit this project</button> :
-            <button type="button" className="pro-button secondary pro-delete-button" onClick={() => openDialog({ type: "delete-project" })}><Trash2 size={16} /> Delete project</button>}
+          {isPreset(project) && <button type="button" className="pro-button secondary" onClick={onEditPreset} disabled={!pro} title="Open an editable draft copy">Edit this project</button>}
           {!wrapped && <>
             {pro ? <ScopeSettings project={project} onAction={run} /> : <ProLock label="Hourly rate" />}
             {locked ? (
@@ -362,9 +395,10 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
       {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
       {wrapped && <WrapUpExports project={project} pro={pro} />}
       {pro && locked && <ImpactSummary project={project} />}
-      <div className="pro-actions mb-4" role="group" aria-label="Project views">
+      <div className="pro-actions mb-4 w-full" role="group" aria-label="Project views">
         <button type="button" className="pro-button secondary" aria-pressed={projectTab === "checklist"} onClick={() => setProjectTab("checklist")}>Checklist</button>
         {pro ? <button type="button" className="pro-button secondary" aria-pressed={projectTab === "diff"} onClick={() => setProjectTab("diff")}>Before vs After Diff</button> : <ProLock label="Before vs After Diff" />}
+        {!isPreset(project) && <button type="button" className="pro-button pro-delete-button" aria-label="Delete project" title="Delete project" onClick={() => openDialog({ type: "delete-project" })}><Trash2 size={17} aria-hidden="true" /></button>}
       </div>
       {pro && projectTab === "diff" ? <BeforeAfterDiff project={project} /> : locked ? (
         <div className="space-y-4">
@@ -392,11 +426,13 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
             {pro && <BriefUpload allowPdf={!localDemo} onText={(text) => apply({ type: "save-notes", notes: project.notes ? project.notes + "\n\n" + text : text })} />}
             {aiEnabled && <div className="mt-3 space-y-2">
               <div className="flex flex-wrap items-center gap-2.5">
-                <button type="button" className={primaryButton} disabled={checkingQuota || (!trimChecklistText(project.notes) && remaining !== 0)} onClick={openAiDraft}>
-                  {checkingQuota ? "Checking AI access…" : "Generate with AI"}
+                <button type="button" className="pro-button pro-generate" disabled={generating || (!trimChecklistText(project.notes) && remaining !== 0)} onClick={generateAi}>
+                  {generating ? "Generating…" : "Generate with AI"}
                 </button>
-                {!pro && <span role="status" className="pro-ai-usage"><strong>{remaining ?? "–"} / {freeAiLimit}</strong> AI uses left</span>}
+                {!pro && <span role="status" className="pro-ai-usage">{remaining ?? "–"}/{freeAiLimit} AI uses left</span>}
               </div>
+              {remaining !== 0 && <p className="text-xs text-muted">AI sends these notes for processing. Remove sensitive details first.{scope.items.length > 0 && " Generating replaces this draft."}</p>}
+              {aiError && !generating && remaining !== 0 && <p role="alert" className="text-sm text-muted">{aiError} <button type="button" className="underline" onClick={() => { setAiError(""); generateLocally(); }}>Generate locally</button></p>}
               {!pro && remaining === 0 && <div className="pro-ai-limit">
                 <p>You’ve used all {freeAiLimit} free AI generations. Upgrade to continue with AI or add checklist items manually.</p>
                 <div className="pro-actions">
@@ -416,7 +452,6 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
       {pro && <SignOffReport project={project} />}
       {dialog && <WorkspaceDialog state={dialog} project={project} pro={pro} onAction={run} onDelete={onDelete} onClose={() => setDialog(undefined)} />}
       {showUpgrade && <UpgradeButton initiallyOpen exhausted onDismiss={() => setShowUpgrade(false)} />}
-      {showAiDraft && scope.phase === "draft" && <AiDraftDialog notes={project.notes} existingItems={scope.items} remaining={remaining} onGenerated={refreshAiUsage} onExhausted={() => { setRemaining(0); setShowUpgrade(true); }} onAction={run} onClose={() => { setShowAiDraft(false); if (initialAi) window.history.replaceState(null, "", window.location.pathname); }} onLocal={generateLocally} />}
     </article>
   );
 }

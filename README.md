@@ -23,7 +23,7 @@ npm test
 
 ## Optional Gemini drafting
 
-**Generate checklist** runs locally. When enabled, **Generate with AI** lets users edit the text they will send to Google and review suggestions before applying them. Use the free integration only for non-sensitive, non-confidential notes.
+**Generate with AI** sends Original notes directly to Google and replaces the editable draft on success. Review and redact notes before clicking. Use only non-sensitive, non-confidential text. If AI is unavailable, choose **Generate locally** or **Manual checklist**.
 
 For local use, add these settings to `.env.local`, replace the placeholder privately, and restart the dev server. Bind it to localhost when testing with a key.
 

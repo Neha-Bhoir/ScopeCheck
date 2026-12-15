@@ -30,7 +30,7 @@ const comparison = [
 const questions = [
   ["Can I start from a WhatsApp message or an email?", "Yes. Paste the text into Original notes and use the local checklist generator. You can change every item before locking the baseline."],
   ["What happens when requirements change after kickoff?", "Add the new work separately or drop an original item with a reason. The baseline remains a record of what was agreed, and the project shows what changed afterward."],
-  ["Do I need an API key to use ScopeCheck?", "ScopeCheck manages AI access. Free includes five AI generations per account. Review the text before sending it to Google Gemini."],
+  ["Do I need an API key to use ScopeCheck?", "ScopeCheck manages AI access. Free includes five AI generations per account. Remove confidential details before generating with AI."],
   ["Can I test Pro before signing up?", "Yes. The demo includes sample projects at different stages. If hosted services are unavailable, the browser demo still lets you try the core workflow with the local parser."],
 ];
 

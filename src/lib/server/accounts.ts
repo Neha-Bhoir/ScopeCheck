@@ -10,7 +10,7 @@ const derive = promisify(scrypt);
 const ttl = 7 * 86400_000;
 const devGlobal = globalThis as typeof globalThis & { scopecheckDevSecret?: string };
 export const sessionCookie = "scopecheck_session";
-export type Account = { id: string; email: string; plan: "free" | "pro"; demo: boolean; profile?: AccountProfile; provider?: "gemini" | "openai"; encryptedKey?: string };
+export type Account = { id: string; email: string; plan: "free" | "pro"; demo: boolean; profile?: AccountProfile; provider?: "gemini" | "openai"; encryptedKey?: string; sessionVersion?: string };
 type StoredAccount = Account & { password: string; sessionBound?: true };
 let sql: ReturnType<typeof postgres> | undefined;
 let ready: Promise<unknown> | undefined;
@@ -62,14 +62,16 @@ async function find(email: string): Promise<StoredAccount | undefined> {
   catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
 }
 
-async function save(account: StoredAccount, create = false) {
+async function save(account: StoredAccount, create = false, previous?: StoredAccount) {
   const db = await database();
   if (db) {
     const data = db.json(account);
     if (create) await db`INSERT INTO scopecheck_accounts (id,email,data) VALUES (${account.id},${account.email},${data}::jsonb)`;
     else {
-      const rows = await db`UPDATE scopecheck_accounts SET data=${data}::jsonb WHERE id=${account.id} RETURNING id`;
-      if (!rows.length) throw Error("Sign in again to update your account.");
+      const rows = await db`UPDATE scopecheck_accounts SET data=${data}::jsonb WHERE id=${account.id}
+        AND (CASE WHEN jsonb_typeof(data) = 'string' THEN (data #>> '{}')::jsonb ELSE data END) = ${db.json(previous ?? account)}::jsonb
+        RETURNING id`;
+      if (!rows.length) throw Error("Account changed. Sign in again or retry.");
     }
     return;
   }
@@ -91,6 +93,10 @@ export function validateCredentials(email: unknown, password: unknown) {
 
 function encodeEmail(email: string) { return Buffer.from(email).toString("base64url"); }
 
+function accountSubject(account: StoredAccount) {
+  return `account:${encodeEmail(account.email)}:${account.id}${account.sessionVersion ? ":" + account.sessionVersion : ""}`;
+}
+
 async function passwordMatches(account: StoredAccount | undefined, password: string) {
   const [salt, hash] = account?.password.split(":") ?? ["0".repeat(32), "0".repeat(128)];
   const supplied = await derive(password, salt, 64) as Buffer;
@@ -111,7 +117,7 @@ export async function authenticate(email: string, password: string, create: bool
     if (!await passwordMatches(account, password)) throw Error("Email or password is incorrect.");
   }
   if (!account) throw Error("Email or password is incorrect.");
-  return `account:${encodeEmail(email)}:${account.id}`;
+  return accountSubject(account);
 }
 
 export function issueSession(subject: string, now = Date.now()) {
@@ -136,18 +142,18 @@ export async function currentAccount(token?: string): Promise<Account | null> {
   if (!subject) return null;
   if (subject.startsWith("demo:")) return { id: subject, email: "demo@scopecheck.app", plan: "pro", demo: true };
   if (!subject.startsWith("account:")) return null;
-  const [encodedEmail, accountId, extra] = subject.slice(8).split(":");
+  const [encodedEmail, accountId, version, extra] = subject.slice(8).split(":");
   if (extra !== undefined || !encodedEmail) return null;
   const email = Buffer.from(encodedEmail, "base64url").toString();
   const account = await find(email);
-  if (!account || (accountId ? accountId !== account.id : account.sessionBound === true)) return null;
+  if (!account || (accountId ? accountId !== account.id : account.sessionBound === true) || version !== account.sessionVersion) return null;
   // Legacy plan values came from simulated upgrades and cannot establish payment.
   const { id, provider, encryptedKey } = account;
   let profile: AccountProfile | undefined;
   if (account.profile) {
     try { profile = validateProfile(account.profile); } catch { /* Legacy accounts can complete their profile. */ }
   }
-  return { id, email, plan: "free", demo: false, provider, encryptedKey, profile };
+  return { id, email, plan: "free", demo: false, provider, encryptedKey, profile, sessionVersion: account.sessionVersion };
 }
 
 const accountWrites = new Map<string, Promise<void>>();
@@ -167,7 +173,7 @@ async function withAccountWrite<T>(email: string, work: () => Promise<T>): Promi
 async function ownedAccount(account: Account): Promise<StoredAccount> {
   if (account.demo) throw Error("Demo accounts cannot change personal settings.");
   const stored = await find(account.email);
-  if (!stored || stored.id !== account.id) throw Error("Sign in again to update your account.");
+  if (!stored || stored.id !== account.id || stored.sessionVersion !== account.sessionVersion) throw Error("Sign in again to update your account.");
   return stored;
 }
 
@@ -175,8 +181,24 @@ export async function updateAccountProfile(account: Account, profile: AccountPro
   const validated = validateProfile(profile);
   return withAccountWrite(account.email, async () => {
     const stored = await ownedAccount(account);
-    await save({ ...stored, profile: validated });
+    await save({ ...stored, profile: validated }, false, stored);
     return validated;
+  });
+}
+
+export async function changeAccountPassword(account: Account, currentPassword: string, newPassword: string, confirmation: string) {
+  validateCredentials(account.email, currentPassword);
+  validateCredentials(account.email, newPassword);
+  if (newPassword !== confirmation) throw Error("New passwords do not match.");
+  if (newPassword === currentPassword) throw Error("Choose a different new password.");
+  return withAccountWrite(account.email, async () => {
+    const stored = await ownedAccount(account);
+    if (!await passwordMatches(stored, currentPassword)) throw Error("Current password is incorrect.");
+    const salt = randomBytes(16).toString("hex");
+    const hash = (await derive(newPassword, salt, 64) as Buffer).toString("hex");
+    const updated: StoredAccount = { ...stored, password: `${salt}:${hash}`, sessionBound: true, sessionVersion: randomUUID() };
+    await save(updated, false, stored);
+    return accountSubject(updated);
   });
 }
 
@@ -187,16 +209,18 @@ export async function deleteAccount(account: Account, password: string) {
     const db = await database();
     if (db) {
       await db.begin(async (transaction) => {
-        const rows = await transaction`DELETE FROM scopecheck_accounts WHERE id=${stored.id} AND email=${stored.email} RETURNING id`;
+        const rows = await transaction`DELETE FROM scopecheck_accounts WHERE id=${stored.id} AND email=${stored.email}
+          AND (CASE WHEN jsonb_typeof(data) = 'string' THEN (data #>> '{}')::jsonb ELSE data END)->>'password' = ${stored.password} RETURNING id`;
         if (!rows.length) throw Error("Sign in again to update your account.");
         await transaction`DELETE FROM scopecheck_ai_trials WHERE account_id=${stored.id}`;
-        await transaction`DELETE FROM scopecheck_rate_limits WHERE bucket IN (${`profile:${stored.id}`}, ${`delete-account:${stored.id}`})`;
+        await transaction`DELETE FROM scopecheck_rate_limits WHERE bucket IN (${`profile:${stored.id}`}, ${`delete-account:${stored.id}`}, ${`change-password:${stored.id}`})`;
       });
     } else {
       await unlink(devPath(stored.email));
       localTrials.delete(stored.id);
       localRate.delete(`profile:${stored.id}`);
       localRate.delete(`delete-account:${stored.id}`);
+      localRate.delete(`change-password:${stored.id}`);
     }
   });
 }
@@ -221,13 +245,14 @@ export async function changeAccount(account: Account, change: { provider?: "gemi
   if (account.demo) throw Error("Demo account settings are managed by ScopeCheck.");
   await withAccountWrite(account.email, async () => {
     const stored = await ownedAccount(account);
+    const previous = { ...stored };
     stored.plan = "free";
     if (change.key !== undefined) {
       if (change.key.length > 512 || /\s/.test(change.key)) throw Error("Enter a valid API key.");
       stored.provider = change.key ? change.provider : undefined;
       stored.encryptedKey = change.key ? encryptKey(change.key) : undefined;
     }
-    await save(stored);
+    await save(stored, false, previous);
   });
 }
 

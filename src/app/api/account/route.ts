@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
-import { authenticate, canSignSession, clientBucket, consumeLimit, currentAccount, deleteAccount, issueSession, sessionCookie, updateAccountProfile, validateCredentials } from "../../../lib/server/accounts";
+import { authenticate, canSignSession, changeAccountPassword, clientBucket, consumeLimit, currentAccount, deleteAccount, issueSession, sessionCookie, updateAccountProfile, validateCredentials } from "../../../lib/server/accounts";
 import { readBoundedJson } from "../../../lib/server/bounded-json";
 import { apiJson, sameOrigin } from "../../../lib/server/session";
 import { validateProfile } from "../../../lib/account-profile";
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
       jar.delete(sessionCookie);
       return apiJson({ ok: true });
     }
-    if (input?.action === "profile" || input?.action === "delete-account") {
+    if (input?.action === "profile" || input?.action === "delete-account" || input?.action === "change-password") {
       const account = await currentAccount(jar.get(sessionCookie)?.value);
       if (!account) return apiJson({ error: "Sign in to manage your account." }, 401);
       if (account.demo) return apiJson({ error: "Demo account settings are read-only." }, 403);
@@ -31,6 +31,22 @@ export async function POST(request: Request) {
         catch (error) { return apiJson({ error: error instanceof Error ? error.message : "Enter valid profile details." }, 400); }
         if (!await consumeLimit(`profile:${account.id}`, 20)) return apiJson({ error: "Too many updates. Try again in a few minutes." }, 429);
         return apiJson({ ok: true, profile: await updateAccountProfile(account, profile) });
+      }
+      if (input.action === "change-password") {
+        if (Object.keys(input).some((key) => !["action", "currentPassword", "newPassword", "confirmation"].includes(key))
+          || typeof input.currentPassword !== "string" || typeof input.newPassword !== "string" || typeof input.confirmation !== "string") {
+          return apiJson({ error: "Enter your current and new passwords." }, 400);
+        }
+        if (!await consumeLimit(`change-password:${account.id}`, 5)) return apiJson({ error: "Too many attempts. Try again in a few minutes." }, 429);
+        try {
+          const subject = await changeAccountPassword(account, input.currentPassword, input.newPassword, input.confirmation);
+          jar.set(sessionCookie, issueSession(subject), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 604800 });
+          return apiJson({ ok: true });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "";
+          if (/^(Use a password|Current password is incorrect|New passwords do not match|Choose a different new password)/.test(message)) return apiJson({ error: message }, 400);
+          throw error;
+        }
       }
       if (input.confirmation !== "DELETE" || Object.keys(input).some((key) => !["action", "confirmation", "password"].includes(key))) {
         return apiJson({ error: "Confirm permanent account deletion." }, 400);

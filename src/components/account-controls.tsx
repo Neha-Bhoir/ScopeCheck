@@ -3,7 +3,7 @@
 import { proPrice } from "../lib/access";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, LogOut } from "lucide-react";
 import type { AccountProfile } from "../lib/account-profile";
 
 class ExistingAccountError extends Error {}
@@ -78,7 +78,7 @@ export function SignOut() {
     setError("");
     try { await accountRequest({ action: "logout" }); router.push("/"); router.refresh(); }
     catch { setError("Could not sign out. Try again."); }
-  }}>Sign out</button>{error && <p className="pro-error" role="alert">{error}</p>}</>;
+  }}><LogOut size={16} aria-hidden="true" /> Sign out</button>{error && <p className="pro-error" role="alert">{error}</p>}</>;
 }
 
 export function UpgradeButton({ initiallyOpen = false, feature, card = false, exhausted = false, onDismiss }: { initiallyOpen?: boolean; feature?: string; card?: boolean; exhausted?: boolean; onDismiss?: () => void }) {

@@ -21,10 +21,13 @@ it("shows an account navigation menu and protects demo profile settings", () => 
   const account = { email: "fixture@example.test", profile, demo: false };
   const menu = renderToStaticMarkup(createElement(WorkspaceAccountMenu, { ...account, localDemo: false }));
   expect(menu).toContain("Test User");
-  expect(menu).toContain('href="/profile"');
+  expect(menu).toContain('href="/settings"');
+  expect(menu).not.toContain('href="/profile"');
   const real = renderToStaticMarkup(createElement(AccountProfileForm, { ...account, accountId: "fixture" }));
   expect(real).toContain("Save changes");
   expect(real).toContain("Delete account permanently");
+  expect(real).toContain("Change password");
+  expect(real).toContain("Forgot password?");
   const demo = renderToStaticMarkup(createElement(AccountProfileForm, { ...account, demo: true, accountId: "demo:fixture" }));
   expect(demo).not.toContain("Delete account permanently");
   expect(demo).not.toContain("Save changes");

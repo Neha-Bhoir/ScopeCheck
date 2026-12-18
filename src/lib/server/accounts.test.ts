@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { mkdtemp, readdir, readFile, writeFile, unlink, rmdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { authenticate, changeAccount, consumeLimit, readAiTrial, reserveAiTrial, releaseAiTrial, currentAccount, decryptKey, encryptKey, issueSession, readSessionToken, validateCredentials, updateAccountProfile, deleteAccount } from "./accounts";
+import { authenticate, changeAccount, changeAccountPassword, consumeLimit, readAiTrial, reserveAiTrial, releaseAiTrial, currentAccount, decryptKey, encryptKey, issueSession, readSessionToken, validateCredentials, updateAccountProfile, deleteAccount } from "./accounts";
 import { validateProfile } from "../account-profile";
 
 it("validates email and password and rejects altered or expired sessions", () => {
@@ -111,6 +111,36 @@ it("stores safe profile fields, supports legacy sessions, and invalidates old se
     expect(await currentAccount(legacyToken)).toBeNull();
     await expect(updateAccountProfile(account, profile)).rejects.toThrow(/Sign in again/);
     await expect(deleteAccount(account, "fixture-password")).rejects.toThrow(/Sign in again/);
+  } finally {
+    vi.unstubAllEnvs();
+    for (const file of await readdir(directory)) await unlink(join(directory, file));
+    await rmdir(directory);
+  }
+});
+
+it("requires current credentials and rotates sessions when changing a password", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "scopecheck-password-test-"));
+  vi.stubEnv("SCOPECHECK_DEV_STORE", directory);
+  vi.stubEnv("DATABASE_URL", "");
+  const email = "password-fixture@example.test";
+  try {
+    const subject = await authenticate(email, "old-password", true, validateProfile({ firstName: "Test", lastName: "User" }));
+    const oldToken = issueSession(subject);
+    const account = (await currentAccount(oldToken))!;
+    await expect(changeAccountPassword(account, "wrong-password", "new-password", "new-password")).rejects.toThrow(/incorrect/);
+    await expect(changeAccountPassword(account, "old-password", "new-password", "different-password")).rejects.toThrow(/match/);
+    await expect(changeAccountPassword(account, "old-password", "old-password", "old-password")).rejects.toThrow(/different/);
+    await expect(changeAccountPassword(account, "old-password", "tiny", "tiny")).rejects.toThrow(/between/);
+    const renewed = await changeAccountPassword(account, "old-password", "new-password", "new-password");
+    expect(renewed).not.toBe(subject);
+    expect(await currentAccount(oldToken)).toBeNull();
+    expect(await currentAccount(issueSession(renewed))).toMatchObject({ id: account.id, profile: account.profile });
+    await expect(authenticate(email, "old-password", false)).rejects.toThrow(/incorrect/);
+    expect(await authenticate(email, "new-password", false)).toBe(renewed);
+    await expect(updateAccountProfile(account, validateProfile({ firstName: "Stale", lastName: "User" }))).rejects.toThrow(/Sign in again/);
+    await expect(deleteAccount(account, "new-password")).rejects.toThrow(/Sign in again/);
+    const [file] = await readdir(directory);
+    expect(await readFile(join(directory, file), "utf8")).not.toContain("new-password");
   } finally {
     vi.unstubAllEnvs();
     for (const file of await readdir(directory)) await unlink(join(directory, file));

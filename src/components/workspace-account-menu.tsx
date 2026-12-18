@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronUp, Settings, UserRound } from "lucide-react";
+import { ChevronRight, Settings, UserRound } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { accountDisplayName, accountInitials, type AccountProfile } from "../lib/account-profile";
+import { accountDisplayName, type AccountProfile } from "../lib/account-profile";
 import { SignOut } from "./account-controls";
 
 export function WorkspaceAccountMenu({ email, profile, demo, localDemo, onNavigate }: {
@@ -33,12 +33,11 @@ export function WorkspaceAccountMenu({ email, profile, demo, localDemo, onNaviga
   }, []);
   return <details ref={menu} className="workspace-account-menu">
     <summary className="account-menu-trigger">
-      <span className="account-avatar" aria-hidden="true">{demo ? "D" : accountInitials(profile, email)}</span>
+      <span className="account-avatar" aria-hidden="true"><UserRound size={18} strokeWidth={1.8} /></span>
       <span className="account-menu-identity"><strong>{accountDisplayName(profile, demo)}</strong><small title={email}>{email}</small></span>
-      <ChevronUp size={16} className="account-menu-chevron" aria-hidden="true" />
+      <ChevronRight size={16} className="account-menu-chevron" aria-hidden="true" />
     </summary>
     <div className="account-menu-panel" aria-label="Account options">
-      {!localDemo && <Link href="/profile" onClick={close}><UserRound size={16} aria-hidden="true" /> My profile</Link>}
       <Link href={localDemo ? "/demo?view=settings" : "/settings"} onClick={close}><Settings size={16} aria-hidden="true" /> Settings</Link>
       {localDemo ? <Link href="/" onClick={close}>Exit demo</Link> : <SignOut />}
     </div>

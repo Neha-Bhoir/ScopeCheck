@@ -1,0 +1,25 @@
+# Email password recovery plan
+
+## Provider and flow
+
+Use a transactional email provider such as Resend (a server-side REST API with a verified sending domain). A Netlify subdomain alone does not give ScopeCheck control of the email sender's DNS records; configure a domain the project owner controls and a restricted sending key before enabling recovery.
+
+1. User selects Forgot password from Sign in or Change password, then enters their registered email.
+2. Server responds with the same generic acknowledgement for existing and non-existing addresses.
+3. Generate a cryptographically random six-digit code, send it by email and store only a keyed digest of it with an expiry, account ID and attempt counter in PostgreSQL.
+4. User enters the code. Verify it atomically and issue a short-lived, one-time reset authorization limited to password recovery.
+5. Let the user enter and confirm a new password. Consume the authorization atomically, replace the salted password hash and rotate the account session version. Return the user to Sign in and send a password-changed notification.
+
+## Limits and security
+
+- Code expires after 10 minutes. Allow at most five verification attempts. Resends invalidate the previous code and have a 60-second cooldown.
+- Apply per-IP, per-email and shared server-side rate limits. Never disclose whether an email exists.
+- Keep the email sending key and OTP digest secret in server-only environment variables. Keep codes, passwords and tokens out of logs and browser storage.
+- Check origin, input size, account eligibility and reset authorization. Use a database transaction for one-time consumption and credential update.
+- Test expired, invalid, replayed and concurrent codes, nonexistent accounts, provider errors and session revocation using mocked mail delivery.
+
+## Deployment dependency
+
+Verify the sender domain, configure a restricted email API key and provider quota, and enable in a protected deployment first. The current app does not yet send password-reset email. Until that integration is ready, the recovery page honestly reports that email recovery is unavailable.
+
+References: [OWASP Forgot Password guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html), [Resend email API](https://resend.com/features/email-api), [Resend API key permissions](https://resend.com/changelog/new-api-key-permissions).

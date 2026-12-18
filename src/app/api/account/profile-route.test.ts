@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { POST } from "./route";
-import { authenticate, consumeLimit, currentAccount, deleteAccount, updateAccountProfile } from "../../../lib/server/accounts";
+import { authenticate, changeAccountPassword, consumeLimit, currentAccount, deleteAccount, updateAccountProfile } from "../../../lib/server/accounts";
 import { validateProfile } from "../../../lib/account-profile";
 
 const jar = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }));
@@ -9,6 +9,7 @@ vi.mock("../../../lib/server/accounts", async (original) => ({
   ...await original<typeof import("../../../lib/server/accounts")>(),
   currentAccount: vi.fn(), consumeLimit: vi.fn(), authenticate: vi.fn(),
   updateAccountProfile: vi.fn(), deleteAccount: vi.fn(),
+  changeAccountPassword: vi.fn(),
 }));
 
 const account = { id: "fixture-id", email: "fixture@example.test", plan: "free", demo: false } as const;
@@ -24,6 +25,23 @@ beforeEach(() => {
   vi.mocked(updateAccountProfile).mockResolvedValue(profile);
   vi.mocked(deleteAccount).mockResolvedValue(undefined);
   vi.mocked(authenticate).mockResolvedValue("account:fixture");
+  vi.mocked(changeAccountPassword).mockResolvedValue("account:fixture:renewed");
+});
+
+it("blocks unauthenticated and demo password changes and renews the cookie only after validation succeeds", async () => {
+  const data = { action: "change-password", currentPassword: "old-password", newPassword: "new-password", confirmation: "new-password" };
+  vi.mocked(currentAccount).mockResolvedValueOnce(null);
+  expect((await POST(request(data))).status).toBe(401);
+  vi.mocked(currentAccount).mockResolvedValueOnce({ ...account, demo: true });
+  expect((await POST(request(data))).status).toBe(403);
+  vi.mocked(consumeLimit).mockResolvedValueOnce(false);
+  expect((await POST(request(data))).status).toBe(429);
+  vi.mocked(changeAccountPassword).mockRejectedValueOnce(Error("Current password is incorrect."));
+  expect((await POST(request(data))).status).toBe(400);
+  expect(jar.set).not.toHaveBeenCalled();
+  expect((await POST(request(data))).status).toBe(200);
+  expect(changeAccountPassword).toHaveBeenCalledWith(account, "old-password", "new-password", "new-password");
+  expect(jar.set).toHaveBeenCalledWith("scopecheck_session", expect.any(String), expect.objectContaining({ httpOnly: true, sameSite: "lax" }));
 });
 
 it("requires authentication and rejects cross-origin, demo and invalid profile updates", async () => {

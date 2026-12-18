@@ -27,6 +27,7 @@ export function AuthPage({ mode: initialMode, proIntent = false, accountDeleted 
           <h1>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
           <p className="pro-muted">{mode === "login" ? "Sign in to continue to your project workspace." : proIntent ? "Create a Free account and explore Pro in Settings." : "Start with up to three projects and five AI checklist generations."}</p>
           <AccountForm mode={mode} proIntent={proIntent} onExistingAccount={() => setMode("login")} />
+          {mode === "login" && <Link className="auth-forgot-link" href="/forgot-password">Forgot password?</Link>}
           {mode === "login" && <div className="auth-demo">
             <div className="auth-divider"><span>or explore the workspace</span></div>
             <DemoButton label="Sign in with demo account" fullWidth secondary />

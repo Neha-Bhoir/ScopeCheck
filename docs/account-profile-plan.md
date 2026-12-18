@@ -9,4 +9,4 @@
 
 ## Implementation status
 
-The notification position, signup fields, profile page, account menu and password-confirmed deletion are implemented. Account deletion also signals other open browser tabs. The release checks cover local and mocked PostgreSQL account operations. Live deployment and mobile browser verification remain pending.
+The notification position, signup fields, account menu and password-confirmed deletion are implemented. Account deletion also signals other open browser tabs. The profile and settings have since been consolidated into one Account settings page. The account menu has Settings and Sign out actions. Password changes require the current password and rotate sessions. Email recovery is covered in [the password reset plan](password-reset-plan.md). The release checks cover local and mocked PostgreSQL account operations. Live deployment and mobile browser verification remain pending.

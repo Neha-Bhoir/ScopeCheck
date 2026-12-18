@@ -32,7 +32,13 @@ export async function sendPasswordResetMail(config: MailConfig, email: string, m
     body: JSON.stringify(brevo
       ? { sender: { name: "ScopeCheck", email: config.from }, to: [{ email }], subject, textContent: text }
       : { from: config.from, to: [email], subject, text }),
+  }).catch(() => {
+    console.warn("Password recovery email transport failed", { provider: config.provider });
+    throw Error("Password recovery email delivery failed.");
   });
   void response.body?.cancel().catch(() => undefined);
-  if (!response.ok) throw Error("Password recovery email delivery failed.");
+  if (!response.ok) {
+    console.warn("Password recovery email rejected by provider", { provider: config.provider, status: response.status });
+    throw Error("Password recovery email delivery failed.");
+  }
 }

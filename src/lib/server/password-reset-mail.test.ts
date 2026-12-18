@@ -49,3 +49,12 @@ it("uses Brevo only when explicitly configured and sends a plain transactional m
   vi.stubEnv("BREVO_API_KEY", "");
   expect(passwordResetConfig()).toBeNull();
 });
+
+it("reports provider failures using status only, without any credentials, email addresses or codes", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("private response", { status: 403 })));
+  try {
+    await expect(sendPasswordResetMail({ provider: "brevo", apiKey: "fixture-key", from: "sender@example.test" }, "test@example.test", { type: "code", code: "123456" })).rejects.toThrow("Password recovery email delivery failed.");
+    expect(warn).toHaveBeenCalledWith("Password recovery email rejected by provider", { provider: "brevo", status: 403 });
+  } finally { warn.mockRestore(); }
+});

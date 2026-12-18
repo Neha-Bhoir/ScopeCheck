@@ -15,7 +15,7 @@ import { redactDraftText } from "../lib/sensitive-draft";
 import { SensitiveReviewDialog } from "./sensitive-review-dialog";
 import { BriefUpload } from "./brief-upload";
 import { ProjectTimeline, ProjectVitals, SignOffReport } from "./project-insights";
-import { exportScopeCsv, projectTracking } from "../lib/pro";
+import { exportScopeCsv, projectTracking, projectVitals } from "../lib/pro";
 import { BeforeAfterDiff, ClarifyButton, ImpactSummary, ScopeSettings } from "./scope-details";
 
 const statuses = ["done", "open", "dropped"] as const;
@@ -383,7 +383,7 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
       <header className="mb-6 flex flex-wrap items-end justify-between gap-3 sm:mb-7">
         <div className="min-w-0 flex-[1_1_20rem]">
           <p className="mb-2.5 inline-flex items-center gap-2 rounded-full bg-soft px-3 py-1 text-xs font-semibold text-accent">
-            <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" /> {wrapped ? "Wrapped up" : locked ? "Baseline locked" : "Draft checklist"}
+            <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" /> {locked ? projectVitals(project).stage : "Draft checklist"}
           </p>
           <h2 id="project-title" className="max-w-4xl text-[1.8rem] leading-tight font-semibold tracking-[-0.035em] [overflow-wrap:anywhere] sm:text-[2.65rem]">{project.title}</h2>
         </div>

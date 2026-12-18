@@ -17,12 +17,12 @@ export async function accountRequest(input: Record<string, unknown>) {
   return await response.json() as { ok?: boolean; localDemo?: boolean };
 }
 
-export function DemoButton({ label = "Try demo account", inline = false, fullWidth = false }: { label?: string; inline?: boolean; fullWidth?: boolean }) {
+export function DemoButton({ label = "Try demo account", inline = false, fullWidth = false, secondary = false }: { label?: string; inline?: boolean; fullWidth?: boolean; secondary?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
   return <div>
-    <button className={`${inline ? "landing-text-link" : "pro-button"}${fullWidth ? " w-full" : ""}`} type="button" disabled={busy} onClick={async () => {
+    <button className={`${inline ? "landing-text-link" : secondary ? "pro-button secondary" : "pro-button"}${fullWidth ? " w-full" : ""}`} type="button" disabled={busy} onClick={async () => {
       setBusy(true); setError("");
       try { const result = await accountRequest({ action: "demo" }); router.push(result.localDemo ? "/demo" : "/dashboard"); router.refresh(); }
       catch (error) { setError(error instanceof Error ? error.message : "Demo is unavailable."); setBusy(false); }
@@ -58,7 +58,8 @@ export function AccountForm({ mode, proIntent = false, onExistingAccount }: {
   }
   return <form className="pro-form" onSubmit={submit}>
     <label>Email<input name="email" type="email" autoComplete="email" required placeholder="you@example.com" maxLength={254} /></label>
-    <label>Password<span className="pro-password"><input key={mode} name="password" type={visible ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={8} maxLength={128} required /><button type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button></span></label>
+    <label>Password<span className="pro-password"><input key={mode} name="password" type={visible ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={8} maxLength={128} required placeholder={mode === "login" ? "Enter your password" : "Create a password"} aria-describedby={mode === "signup" ? "password-hint" : undefined} /><button type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button></span>
+      {mode === "signup" && <span id="password-hint" className="pro-muted">Use at least 8 characters.</span>}</label>
     {error && <p className="pro-error" role="alert">{error}</p>}
     <button className="pro-button" disabled={busy}>{busy ? "Please wait…" : mode === "signup" ? "Create free account" : "Sign in"}</button>
   </form>;

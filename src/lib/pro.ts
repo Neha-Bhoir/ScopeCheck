@@ -1,6 +1,6 @@
 import { createProject, type Project, type ProjectAction, type ProjectData } from "./projects";
 import { addWork, dropItem, getReadiness, lockBaseline, priorityLabels, setItemStatus, type ScopeItemInput } from "./scope";
-import { changeDecision } from "./advanced-scope";
+import { scopeImpact } from "./advanced-scope";
 
 export const projectStages = ["Draft", "Baseline locked", "In delivery", "Wrapped up"] as const;
 export type AuditEvent = { at: string; title: string; detail?: string };
@@ -63,7 +63,7 @@ export function projectVitals(project: Project) {
     ? project.scope.items.filter((item) => item.flags?.length).length
     : [...project.scope.baseline, ...added].filter((item) => item.status !== "dropped" && (item.flags?.length || (project.wrappedAt && item.status === "open"))).length;
   const lockedHours = totalHours(original);
-  const extraHours = totalHours(added.filter((item) => changeDecision(project, item.id) !== "deferred"));
+  const extraHours = scopeImpact(project).addedHours;
   const stage: typeof projectStages[number] = project.wrappedAt ? "Wrapped up" : project.scope.phase === "draft" ? "Draft"
     : added.length || project.scope.baseline.some((item) => item.status !== "open") ? "In delivery" : "Baseline locked";
   const health = readiness.percentage === null ? null : Math.max(0, Math.round(60 + readiness.percentage * 0.4 - risks * 8 - Math.min(30, extraHours / Math.max(lockedHours, 1) * 30)));

@@ -34,6 +34,7 @@ it("shows locked Pro controls alongside Free actions and read-only history", () 
   expect(draftHtml).not.toContain("Gemini");
   expect(draftHtml).not.toContain('type="file"');
   const history = renderOverview(delivery);
+  expect(history).toMatch(/aria-hidden="true"[^>]*><\/span> In delivery/);
   expect(history).toContain("Audit timeline");
   expect(history).toContain("Scope added");
   expect(history).not.toContain("Mark done Add biometric sign-in");

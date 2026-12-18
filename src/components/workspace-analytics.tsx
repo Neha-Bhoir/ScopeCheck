@@ -32,7 +32,7 @@ export function WorkspaceAnalytics({ projects, projectUrl }: { projects: readonl
     <header className="pro-suite-header"><div><h1>Analytics</h1><p className="pro-muted">Track project delivery, scope changes, and the checklist work ahead.</p></div></header>
     <div className="pro-analytics-metrics">
       <div className="pro-card"><span>Completed projects</span><strong>{completed}</strong></div>
-      <div className="pro-card"><span>In-progress projects</span><strong>{inProgress}</strong></div>
+      <div className="pro-card"><span>Open projects</span><strong>{inProgress}</strong></div>
       <div className="pro-card"><span>Total changes</span><strong>{totalChanges}</strong></div>
     </div>
     <div className="pro-analytics-grid">

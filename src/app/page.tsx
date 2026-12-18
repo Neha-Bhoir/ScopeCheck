@@ -7,7 +7,7 @@ import { LandingMotion } from "../components/landing-motion";
 import { LandingShowcase } from "../components/landing-showcase";
 
 const features = [
-  [FileUp, "Document upload and AI extraction", "Turn a brief into editable requirements, with a local parser available."],
+  [FileUp, "AI extraction and document upload", "Turn pasted messages into editable requirements. Pro also supports brief uploads."],
   [LockKeyhole, "Baseline lock", "Keep a fixed record of the work you agreed to deliver."],
   [Activity, "Hours impact", "See estimated hours for the original scope and additions separately."],
   [LayoutGrid, "Pipeline board", "Follow projects from draft through delivery to wrap-up."],
@@ -21,15 +21,17 @@ const comparison = [
   ["Markdown and JSON export", "Included", "Included"],
   ["AI checklist generation", "5 per account", "Included"],
   ["Document upload", "—", "Included"],
-  ["Custom template creation and hour estimates", "—", "Included"],
+  ["Built-in templates", "Preview only", "Create projects"],
+  ["Custom templates and hour estimates", "—", "Included"],
   ["Change requests", "Read-only", "Create and review"],
   ["Audit history", "Read-only", "Included"],
+  ["Scope health, impact and analytics", "—", "Included"],
   ["CSV export and printable client sign-off", "—", "Included"],
 ];
 
 const questions = [
-  ["Can I start from a WhatsApp message or an email?", "Yes. Paste the text into Original notes and use the local checklist generator. You can change every item before locking the baseline."],
-  ["What happens when requirements change after kickoff?", "Add the new work separately or drop an original item with a reason. The baseline remains a record of what was agreed, and the project shows what changed afterward."],
+  ["Can I start from a WhatsApp message or an email?", "Yes. Paste the text into Original notes and generate a checklist with AI or the local parser. You can edit every item before locking the baseline."],
+  ["What happens when requirements change after kickoff?", "Free accounts can track and drop original scope with a reason. Pro also lets you add, approve or defer new work while preserving the starting agreement."],
   ["Do I need an API key to use ScopeCheck?", "ScopeCheck manages AI access. Free includes five AI generations per account. Remove confidential details before generating with AI."],
   ["Can I test Pro before signing up?", "Yes. The demo includes sample projects at different stages. If hosted services are unavailable, the browser demo still lets you try the core workflow with the local parser."],
 ];
@@ -51,7 +53,7 @@ export default function Home() {
       <section className="landing-section" id="pricing"><h2>Free and Pro</h2><p className="landing-section-intro">Start with the essentials. Upgrade when you need to estimate changes and prepare client handoffs.</p>
         <div className="landing-pricing" data-reveal>
           <article className="pro-card plan-card"><p className="plan-eyebrow">For your first projects</p><h3>Free</h3><p>Turn a rough brief into a checklist and track the original agreement.</p><ul>{["Up to 3 projects", "Local and manual checklists", "5 AI checklist generations", "Baseline lock and readiness tracking", "Markdown and JSON exports"].map(feature => <li key={feature}><Check size={16} />{feature}</li>)}</ul><Link className="pro-button secondary" href="/signup">Create free account</Link><Link className="landing-text-link" href="/signup">Try a free account here</Link></article>
-          <article className="pro-card plan-card plan-pro"><p className="plan-eyebrow">For ongoing client work</p><h3>Pro · {proPrice}</h3><p>See how changes affect delivery and prepare a clear record for sign-off.</p><ul>{["Unlimited projects", "AI extraction and document uploads", "Custom templates and change approvals", "Hours impact and audit timeline", "CSV and printable client sign-off"].map(feature => <li key={feature}><Check size={16} />{feature}</li>)}</ul><UpgradeButton /><DemoButton inline label="Try the Pro demo account" /></article>
+          <article className="pro-card plan-card plan-pro"><p className="plan-eyebrow">For ongoing client work</p><h3>Pro · {proPrice}</h3><p>See how changes affect delivery and prepare a clear record for sign-off.</p><ul>{["Unlimited projects", "AI extraction and document uploads", "Custom templates and change approvals", "Scope health, hours impact and analytics", "CSV and printable client sign-off"].map(feature => <li key={feature}><Check size={16} />{feature}</li>)}</ul><UpgradeButton /><DemoButton inline label="Try the Pro demo account" /></article>
         </div>
         <details className="landing-comparison"><summary>Compare all plan features</summary><div><table><thead><tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead><tbody>{comparison.map(([label, free, pro]) => <tr key={label}><th scope="row">{label}</th><td>{free}</td><td>{pro}</td></tr>)}</tbody></table></div></details>
       </section>

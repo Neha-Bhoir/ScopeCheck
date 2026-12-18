@@ -8,7 +8,7 @@ export function ProjectVitals({ project }: { project: Project }) {
   const metrics = [
     [Activity, "Scope health score", vitals.health === null ? "No items to track" : `${vitals.health} / 100`],
     [Gauge, "Delivery readiness", vitals.readiness.label],
-    [Clock3, "Hours impact", `${vitals.lockedHours} hrs · +${vitals.extraHours} hrs`],
+    [Clock3, project.scope.phase === "draft" ? "Estimated draft hours" : "Hours impact", project.scope.phase === "draft" ? `${vitals.lockedHours} hrs` : `${vitals.lockedHours} hrs · +${vitals.extraHours} hrs`],
     [AlertTriangle, "Active risks", String(vitals.risks)],
   ] as const;
   return <section className="pro-vitals" aria-label="Project vitals">{metrics.map(([Icon, label, value]) => <div key={label} className="pro-card"><span className="pro-muted"><Icon size={16} strokeWidth={1.5} /> {label}</span><strong>{value}</strong></div>)}</section>;

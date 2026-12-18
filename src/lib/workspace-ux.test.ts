@@ -56,6 +56,8 @@ describe("inbox changes and analytics", () => {
     expect(result.upcoming.map((entry) => entry.item.text)).toEqual(["Publish homepage", "Add reporting"]);
     const deferred = applyProjectAction(active, { type: "review-change", id: "request-1", decision: "deferred" });
     expect(workspaceAnalytics([deferred], date)).toMatchObject({ extraHours: 0, totalChanges: 1 });
+    const dropped = applyProjectAction(active, { type: "drop-item", id: "request-1", reason: "Removed" });
+    expect(workspaceAnalytics([dropped], date)).toMatchObject({ extraHours: 0, totalChanges: 1 });
     expect(workspaceAnalytics([], date)).toMatchObject({ completed: 0, originalHours: 0, upcoming: [] });
     expect(workspaceAnalytics([locked], date).stages).toEqual([0, 1, 0, 0]);
   });

@@ -21,7 +21,8 @@ it("records estimates and timestamped changes across lock, drop and wrap-up", ()
   apply({ type: "drop-item", id: "extra", reason: "Deferred" });
   apply({ type: "wrap-up", at });
   expect(projectTracking(project).events.map((event) => event.title)).toEqual(["Baseline locked", "Scope added", "Item dropped", "Project wrapped up"]);
-  expect(projectVitals(project)).toMatchObject({ stage: "Wrapped up", extraHours: 2.5 });
+  expect(projectVitals(project)).toMatchObject({ stage: "Wrapped up", extraHours: 0 });
+  expect(projectTracking(project).hours.extra).toBe(2.5);
   expect(() => estimate("0")).toThrow(/greater than 0/);
 });
 

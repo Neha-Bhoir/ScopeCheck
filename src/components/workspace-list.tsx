@@ -20,7 +20,7 @@ export function WorkspaceList({ pro, projects, initialView, projectUrl }: { pro:
       open: summary.open + original.open + added.open,
       health: summary.health + (card.health ?? 0),
       scored: summary.scored + (card.health === null ? 0 : 1),
-      hours: summary.hours + card.lockedHours,
+      hours: summary.hours + (card.project.scope.phase === "locked" ? card.lockedHours : 0),
       extra: summary.extra + card.extraHours,
       risks: summary.risks + card.risks,
     };

@@ -146,9 +146,11 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       </div>
     </aside>
     <main className="workspace-main">
-      {!section && <div className="workspace-top">
+      {!section && !reports && <div className="workspace-top">
         {projectId && <Link href={workspace}>← All projects</Link>}
-        <button type="button" className="pro-button" disabled={!data} onClick={() => { setFormError(""); dialog.current?.showModal(); }}><Plus size={16} strokeWidth={1.5} /> New project</button>
+        {!projectId && <button type="button" className="pro-button" disabled={!data || !canAddProject(pro, projects.length)}
+          title={!canAddProject(pro, projects.length) ? "Free plan allows up to three projects. Upgrade or delete a project to make room." : undefined}
+          onClick={() => { setFormError(""); dialog.current?.showModal(); }}><Plus size={16} strokeWidth={1.5} /> {!canAddProject(pro, projects.length) ? "Project limit reached" : "New project"}</button>}
       </div>}
       {storageNotice && <p role="status" className="pro-error">{storageNotice}</p>}
       {!data && <p role="status" className="pro-muted">Loading projects…</p>}

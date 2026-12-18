@@ -5,7 +5,7 @@ export function workspaceView(pathname: string, projectId: string | undefined, v
   section: "templates" | "changes" | undefined;
   reports: boolean;
 } {
-  const settings = pathname === "/settings";
+  const settings = pathname === "/settings" || pathname === "/profile";
   const selectedId = pathname.startsWith("/projects/") ? projectId : undefined;
   const dashboardView = pathname === "/dashboard" ? view : null;
   return {

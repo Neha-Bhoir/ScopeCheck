@@ -12,6 +12,7 @@ Use Next.js with TypeScript, Tailwind CSS for styling, and Vitest for `*.test.ts
 - `storage.ts` saves and loads project data and the sample setup flag in `localStorage`.
 - `notifications.ts` derives actionable workspace alerts and keeps read state account-specific.
 - `delivery-date.ts` validates optional delivery dates and calculates calendar-day reminders.
+- `account-profile.ts` validates personal profile fields and `account-storage.ts` handles account-scoped browser cleanup.
 - `pro.ts` calculates scope health, records hours and audit events, and exports CSV.
 - `src/lib/server/` handles authenticated accounts, encrypted provider keys, session signing, provider calls, and shared rate limits.
 

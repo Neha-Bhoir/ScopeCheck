@@ -11,4 +11,5 @@ it("selects dashboard sections from the URL without changing the workspace accou
 it("keeps project and settings routes independent of unrelated dashboard query parameters", () => {
   expect(workspaceView("/projects/abc", "abc", "reports")).toMatchObject({ projectId: "abc", reports: false, section: undefined });
   expect(workspaceView("/settings", undefined, "templates")).toMatchObject({ settings: true, section: undefined });
+  expect(workspaceView("/profile", undefined, "reports")).toMatchObject({ settings: true, reports: false });
 });

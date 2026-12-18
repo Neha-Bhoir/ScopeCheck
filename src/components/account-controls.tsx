@@ -4,6 +4,7 @@ import { proPrice } from "../lib/access";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
+import type { AccountProfile } from "../lib/account-profile";
 
 class ExistingAccountError extends Error {}
 
@@ -14,7 +15,7 @@ export async function accountRequest(input: Record<string, unknown>) {
     if (response.status === 409 && body?.code === "ACCOUNT_EXISTS") throw new ExistingAccountError(body.error);
     throw Error(body?.error ?? "Could not complete the request. Try again.");
   }
-  return await response.json() as { ok?: boolean; localDemo?: boolean };
+  return await response.json() as { ok?: boolean; localDemo?: boolean; profile?: AccountProfile };
 }
 
 export function DemoButton({ label = "Try demo account", inline = false, fullWidth = false, secondary = false }: { label?: string; inline?: boolean; fullWidth?: boolean; secondary?: boolean }) {
@@ -45,7 +46,8 @@ export function AccountForm({ mode, proIntent = false, onExistingAccount }: {
     setBusy(true); setError("");
     const form = new FormData(event.currentTarget);
     try {
-      await accountRequest({ action: mode, email: form.get("email"), password: form.get("password") });
+      await accountRequest({ action: mode, email: form.get("email"), password: form.get("password"),
+        ...(mode === "signup" ? { firstName: form.get("firstName"), lastName: form.get("lastName") } : {}) });
       router.push(proIntent ? "/settings?upgrade=1" : "/dashboard"); router.refresh();
     } catch (error) {
       if (error instanceof ExistingAccountError && mode === "signup") {
@@ -57,6 +59,10 @@ export function AccountForm({ mode, proIntent = false, onExistingAccount }: {
     }
   }
   return <form className="pro-form" onSubmit={submit}>
+    {mode === "signup" && <div className="account-name-fields">
+      <label>First name<input name="firstName" autoComplete="given-name" required maxLength={60} placeholder="First name" /></label>
+      <label>Last name<input name="lastName" autoComplete="family-name" required maxLength={60} placeholder="Last name" /></label>
+    </div>}
     <label>Email<input name="email" type="email" autoComplete="email" required placeholder="you@example.com" maxLength={254} /></label>
     <label>Password<span className="pro-password"><input key={mode} name="password" type={visible ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={8} maxLength={128} required placeholder={mode === "login" ? "Enter your password" : "Create a password"} aria-describedby={mode === "signup" ? "password-hint" : undefined} /><button type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button></span>
       {mode === "signup" && <span id="password-hint" className="pro-muted">Use at least 8 characters.</span>}</label>

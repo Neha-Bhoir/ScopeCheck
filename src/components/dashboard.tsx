@@ -11,7 +11,7 @@ import { STORAGE_KEY, deleteStoredProject, loadProjects, saveProjects, updateSto
 import { startTemplate, canAddProject, canChangeProject, saveTemplate } from "../lib/access";
 import { ProLock } from "./pro-lock";
 import { instantiateTemplate } from "../lib/workspace-ux";
-import { SignOut, UpgradeButton } from "./account-controls";
+import { UpgradeButton } from "./account-controls";
 import { BriefUpload } from "./brief-upload";
 import { EmptyState } from "./empty-state";
 import { ProjectOverview } from "./project-overview";
@@ -21,8 +21,11 @@ import { WorkspaceAnalytics } from "./workspace-analytics";
 import { workspaceView } from "../lib/workspace-navigation";
 import { NotificationCenter } from "./notification-center";
 import { type WorkspaceNotification } from "../lib/notifications";
+import type { AccountProfile } from "../lib/account-profile";
+import { WorkspaceAccountMenu } from "./workspace-account-menu";
+import { accountDeletionSignalKey, clearLocalAccountData } from "../lib/account-storage";
 
-type WorkspaceAccount = { id: string; email: string; plan: "free" | "pro"; demo: boolean };
+type WorkspaceAccount = { id: string; email: string; plan: "free" | "pro"; demo: boolean; profile?: Pick<AccountProfile, "firstName" | "lastName"> };
 const links = [[LayoutDashboard, "Overview", "/dashboard?view=list"], [Columns3, "Projects", "/dashboard"], [LayoutTemplate, "Templates", "/dashboard?view=templates"], [Inbox, "Change Requests", "/dashboard?view=changes"], [FileChartColumn, "Analytics", "/dashboard?view=reports"], [Settings, "Settings", "/settings"]] as const;
 
 export function WorkspaceRouter({ account, children }: { account: WorkspaceAccount; children: ReactNode }) {
@@ -30,7 +33,7 @@ export function WorkspaceRouter({ account, children }: { account: WorkspaceAccou
   const params = useParams<{ id?: string }>();
   const search = useSearchParams();
   const view = workspaceView(pathname, params.id, search.get("view"));
-  return <Dashboard account={account} {...view} extract={search.get("extract") === "1"} settingsContent={children} />;
+  return <Dashboard account={account} {...view} extract={search.get("extract") === "1"} settingsContent={children} profilePage={pathname === "/profile"} />;
 }
 
 export function PlanCard({ account, count }: { account: WorkspaceAccount; count: number | null }) {
@@ -46,8 +49,8 @@ export function PlanCard({ account, count }: { account: WorkspaceAccount; count:
   </section>;
 }
 
-export function Dashboard({ account, projectId, initialView = "pipeline", reports = false, extract = false, localDemo = false, section, settings = false, settingsContent }: {
-  account: WorkspaceAccount; projectId?: string; initialView?: "list" | "pipeline"; reports?: boolean; extract?: boolean; localDemo?: boolean; section?: "templates" | "changes"; settings?: boolean; settingsContent?: ReactNode;
+export function Dashboard({ account, projectId, initialView = "pipeline", reports = false, extract = false, localDemo = false, section, settings = false, settingsContent, profilePage = false }: {
+  account: WorkspaceAccount; projectId?: string; initialView?: "list" | "pipeline"; reports?: boolean; extract?: boolean; localDemo?: boolean; section?: "templates" | "changes"; settings?: boolean; settingsContent?: ReactNode; profilePage?: boolean;
 }) {
   const [data, setData] = useState<ProjectData | null>(null);
   const [storageNotice, setStorageNotice] = useState("");
@@ -57,14 +60,32 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   const [projectViewReset, setProjectViewReset] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const mobileMenu = useRef<HTMLDetailsElement>(null);
+  const accountDeleted = useRef(false);
   const router = useRouter();
   const pro = account.plan === "pro";
   const workspace = localDemo ? "/demo" : "/dashboard";
   const projectUrl = (id: string) => localDemo ? `/demo?project=${encodeURIComponent(id)}` : `/projects/${encodeURIComponent(id)}`;
   const storage = useMemo(() => ({
     getItem: (key: string) => window.localStorage.getItem(account.id + ":" + key),
-    setItem: (key: string, value: string) => window.localStorage.setItem(account.id + ":" + key, value),
+    setItem: (key: string, value: string) => {
+      if (accountDeleted.current) throw Error("This account was deleted.");
+      window.localStorage.setItem(account.id + ":" + key, value);
+    },
   }), [account.id]);
+
+  useEffect(() => {
+    function onStorage(event: StorageEvent) {
+      if (event.key !== accountDeletionSignalKey(account.id) || event.newValue !== "1") return;
+      accountDeleted.current = true;
+      let cleaned = false;
+      try { cleaned = clearLocalAccountData(window.localStorage, account.id); } catch {}
+      setData(null);
+      router.replace(cleaned ? "/login?deleted=1" : "/login?deleted=1&storage=unavailable");
+      router.refresh();
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [account.id, router]);
 
   useEffect(() => {
     const seed = () => account.demo ? createDemoProjects() : { projects: [], samplesLoaded: true };
@@ -83,6 +104,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   }, [account.demo, storage]);
 
   function persist(update: (current: ProjectData) => ProjectData) {
+    if (accountDeleted.current) throw Error("This account was deleted.");
     if (!data) return;
     const saved = storageNotice ? null : updateStoredProjects(update, storage);
     setData(saved ?? update(data));
@@ -159,7 +181,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   const projects = data?.projects ?? [];
   const selected = projects.find((project) => project.id === projectId);
   const currentTarget = settings ? "/settings" : projectId ? "/dashboard" : section ? `/dashboard?view=${section}` : reports ? "/dashboard?view=reports" : initialView === "list" ? "/dashboard?view=list" : "/dashboard";
-  const screenKey = projectId ? `project:${projectId}` : currentTarget;
+  const screenKey = projectId ? `project:${projectId}` : profilePage ? "/profile" : currentTarget;
   useEffect(() => { setSectionError(""); }, [screenKey]);
   const navigation = links.map(([Icon, label, target]) => (
     <Link key={target} href={localDemo ? (target === "/settings" ? "/demo?view=settings" : target.replace("/dashboard", "/demo")) : target}
@@ -178,25 +200,26 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   }
   return <div className="pro pro-workspace">
     <aside className="workspace-sidebar">
-      <div className="workspace-brand-row"><Link href="/" className="pro-brand"><SquareCheck size={20} strokeWidth={1.5} />ScopeCheck</Link>
-        <NotificationCenter accountId={account.id} projects={projects} pro={pro} ready={data !== null} onOpen={openNotification} />
-      </div>
+      <Link href="/" className="pro-brand"><SquareCheck size={20} strokeWidth={1.5} />ScopeCheck</Link>
       <nav aria-label="Workspace" className="workspace-desktop-nav">{navigation}</nav>
-      <details ref={mobileMenu} className="workspace-mobile-nav"><summary>Workspace menu</summary><div className="workspace-drawer"><nav aria-label="Mobile workspace">{navigation}</nav><div className="workspace-drawer-profile"><PlanCard account={account} count={data ? projects.length : null} /><p className="pro-muted break-all">{account.email}</p>{localDemo ? <Link href="/" className="pro-button secondary">Exit demo</Link> : <SignOut />}</div></div></details>
+      <details ref={mobileMenu} className="workspace-mobile-nav"><summary>Workspace menu</summary><div className="workspace-drawer"><nav aria-label="Mobile workspace">{navigation}</nav><div className="workspace-drawer-profile"><PlanCard account={account} count={data ? projects.length : null} /><WorkspaceAccountMenu email={account.email} profile={account.profile} demo={account.demo} localDemo={localDemo} onNavigate={() => { if (mobileMenu.current) mobileMenu.current.open = false; }} /></div></div></details>
       <div className="workspace-profile">
         <PlanCard account={account} count={data ? projects.length : null} />
-        <p className="pro-muted break-all">{account.email}</p>{localDemo ? <Link href="/" className="pro-button secondary">Exit demo</Link> : <SignOut />}
+        <WorkspaceAccountMenu email={account.email} profile={account.profile} demo={account.demo} localDemo={localDemo} />
       </div>
     </aside>
     <main className="workspace-main">
-      <div key={screenKey} className="workspace-screen">
-      {settings ? settingsContent : <>
-      {!section && !reports && <div className="workspace-top">
+      <header className="workspace-header">
+      {!settings && !section && !reports && <div className="workspace-top">
         {projectId && <Link href={workspace}>← All projects</Link>}
         {!projectId && <button type="button" className="pro-button" disabled={!data || !canAddProject(pro, projects.length)}
           title={!canAddProject(pro, projects.length) ? "Free plan allows up to three projects. Upgrade or delete a project to make room." : undefined}
           onClick={() => { setFormError(""); dialog.current?.showModal(); }}><Plus size={16} strokeWidth={1.5} /> {!canAddProject(pro, projects.length) ? "Project limit reached" : "New project"}</button>}
       </div>}
+      <NotificationCenter accountId={account.id} projects={projects} pro={pro} ready={data !== null} onOpen={openNotification} />
+      </header>
+      <div key={screenKey} className="workspace-screen">
+      {settings ? settingsContent : <>
       {storageNotice && <p role="status" className="pro-error">{storageNotice}</p>}
       {!data && <p role="status" className="pro-muted">Loading projects…</p>}
       {data && !projectId && section === "templates" && <Templates pro={pro} error={sectionError} custom={data.templates ?? []}

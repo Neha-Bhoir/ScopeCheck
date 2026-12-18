@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
-import { authenticate, canSignSession, clientBucket, consumeLimit, issueSession, sessionCookie, validateCredentials } from "../../../lib/server/accounts";
+import { authenticate, canSignSession, clientBucket, consumeLimit, currentAccount, deleteAccount, issueSession, sessionCookie, updateAccountProfile, validateCredentials } from "../../../lib/server/accounts";
 import { readBoundedJson } from "../../../lib/server/bounded-json";
 import { apiJson, sameOrigin } from "../../../lib/server/session";
+import { validateProfile } from "../../../lib/account-profile";
 
 export async function POST(request: Request) {
   if (!sameOrigin(request) || request.headers.get("content-type")?.split(";")[0] !== "application/json") return apiJson({ error: "Invalid request." }, 403);
@@ -19,19 +20,47 @@ export async function POST(request: Request) {
       jar.delete(sessionCookie);
       return apiJson({ ok: true });
     }
+    if (input?.action === "profile" || input?.action === "delete-account") {
+      const account = await currentAccount(jar.get(sessionCookie)?.value);
+      if (!account) return apiJson({ error: "Sign in to manage your account." }, 401);
+      if (account.demo) return apiJson({ error: "Demo account settings are read-only." }, 403);
+      if (input.action === "profile") {
+        if (Object.keys(input).some((key) => !["action", "profile"].includes(key))) return apiJson({ error: "Invalid profile request." }, 400);
+        let profile;
+        try { profile = validateProfile(input.profile); }
+        catch (error) { return apiJson({ error: error instanceof Error ? error.message : "Enter valid profile details." }, 400); }
+        if (!await consumeLimit(`profile:${account.id}`, 20)) return apiJson({ error: "Too many updates. Try again in a few minutes." }, 429);
+        return apiJson({ ok: true, profile: await updateAccountProfile(account, profile) });
+      }
+      if (input.confirmation !== "DELETE" || Object.keys(input).some((key) => !["action", "confirmation", "password"].includes(key))) {
+        return apiJson({ error: "Confirm permanent account deletion." }, 400);
+      }
+      let password;
+      try { password = validateCredentials(account.email, input.password).password; }
+      catch { return apiJson({ error: "Enter your current password." }, 400); }
+      if (!await consumeLimit(`delete-account:${account.id}`, 5)) return apiJson({ error: "Too many attempts. Try again in a few minutes." }, 429);
+      try { await deleteAccount(account, password); }
+      catch (error) {
+        if (error instanceof Error && error.message === "Current password is incorrect.") return apiJson({ error: error.message }, 400);
+        throw error;
+      }
+      jar.delete(sessionCookie);
+      return apiJson({ ok: true });
+    }
     let subject: string;
     if (input?.action === "demo") subject = `demo:${randomUUID()}`;
     else if (input?.action === "login" || input?.action === "signup") {
       if (!await consumeLimit(`account:${clientBucket(request)}`, 20)) return apiJson({ error: "Too many attempts. Try again in a few minutes." }, 429);
       try {
         const { email, password } = validateCredentials(input.email, input.password);
-        subject = await authenticate(email, password, input.action === "signup");
+        const profile = input.action === "signup" ? validateProfile({ firstName: input.firstName, lastName: input.lastName }) : undefined;
+        subject = await authenticate(email, password, input.action === "signup", profile);
       } catch (error) {
         const message = error instanceof Error ? error.message : "";
         if (message.startsWith("This email cannot be registered")) {
           return apiJson({ error: "This email is already registered. Sign in with your existing password.", code: "ACCOUNT_EXISTS" }, 409);
         }
-        if (/^(Enter a valid email|Use a password|Email or password is incorrect)/.test(message)) return apiJson({ error: message }, 400);
+        if (/^(Enter a valid (?:email|first name|last name)|Use a password|Email or password is incorrect)/.test(message)) return apiJson({ error: message }, 400);
         throw error;
       }
     } else return apiJson({ error: "Unknown account action." }, 400);

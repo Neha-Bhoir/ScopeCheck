@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Check, SquareCheck } from "lucide-react";
 import { AccountForm, DemoButton } from "./account-controls";
 
-export function AuthPage({ mode: initialMode, proIntent = false }: { mode: "login" | "signup"; proIntent?: boolean }) {
+export function AuthPage({ mode: initialMode, proIntent = false, accountDeleted = false, storageUnavailable = false }: { mode: "login" | "signup"; proIntent?: boolean; accountDeleted?: boolean; storageUnavailable?: boolean }) {
   const [mode, setMode] = useState(initialMode);
   return <main className="pro auth-shell">
     <div className="auth-layout">
@@ -23,6 +23,7 @@ export function AuthPage({ mode: initialMode, proIntent = false }: { mode: "logi
           <Link href="/" className="auth-back"><ArrowLeft size={15} aria-hidden="true" /> Home</Link>
         </header>
         <div className="auth-card">
+          {accountDeleted && <p role="status" className="profile-success">Your account was deleted.{storageUnavailable && " Browser storage could not be fully cleared. Clear this site's local data to remove remaining browser copies."}</p>}
           <h1>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
           <p className="pro-muted">{mode === "login" ? "Sign in to continue to your project workspace." : proIntent ? "Create a Free account and explore Pro in Settings." : "Start with up to three projects and five AI checklist generations."}</p>
           <AccountForm mode={mode} proIntent={proIntent} onExistingAccount={() => setMode("login")} />

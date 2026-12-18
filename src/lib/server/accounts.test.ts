@@ -2,7 +2,8 @@ import { expect, it, vi } from "vitest";
 import { mkdtemp, readdir, readFile, writeFile, unlink, rmdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { authenticate, changeAccount, consumeLimit, readAiTrial, reserveAiTrial, releaseAiTrial, currentAccount, decryptKey, encryptKey, issueSession, readSessionToken, validateCredentials } from "./accounts";
+import { authenticate, changeAccount, consumeLimit, readAiTrial, reserveAiTrial, releaseAiTrial, currentAccount, decryptKey, encryptKey, issueSession, readSessionToken, validateCredentials, updateAccountProfile, deleteAccount } from "./accounts";
+import { validateProfile } from "../account-profile";
 
 it("validates email and password and rejects altered or expired sessions", () => {
   vi.stubEnv("SCOPECHECK_SESSION_SECRET", "test-secret-with-thirty-two-or-more-characters");
@@ -73,4 +74,46 @@ it("reserves at most five lifetime credits per account even when requests start 
     expect(await reserveAiTrial("trial-fixture")).toBe(true);
     expect(await reserveAiTrial("trial-fixture")).toBe(false);
   } finally { vi.unstubAllEnvs(); }
+});
+
+it("stores safe profile fields, supports legacy sessions, and invalidates old sessions after deletion and re-registration", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "scopecheck-profile-test-"));
+  vi.stubEnv("SCOPECHECK_DEV_STORE", directory);
+  vi.stubEnv("DATABASE_URL", "");
+  const email = "profile-fixture@example.test";
+  const profile = validateProfile({ firstName: "Neha", lastName: "Bhoir", about: "Project lead" });
+  try {
+    const token = issueSession(await authenticate(email, "fixture-password", true, profile));
+    const account = (await currentAccount(token))!;
+    expect(account.profile).toEqual(profile);
+    const oldSubject = "account:" + Buffer.from(email).toString("base64url");
+    expect(await currentAccount(issueSession(oldSubject))).toBeNull();
+    const updated = await updateAccountProfile(account, { ...profile, firstName: "New name" });
+    expect(updated.firstName).toBe("New name");
+    expect((await currentAccount(token))!.profile).toEqual(updated);
+    const [file] = await readdir(directory);
+    const stored = JSON.parse(await readFile(join(directory, file), "utf8"));
+    expect(stored.password).not.toContain("fixture-password");
+    delete stored.sessionBound;
+    await writeFile(join(directory, file), JSON.stringify(stored));
+    const legacyToken = issueSession(oldSubject);
+    expect(await currentAccount(legacyToken)).toMatchObject({ id: account.id });
+    await reserveAiTrial(account.id);
+    await expect(deleteAccount(account, "wrong-password")).rejects.toThrow(/incorrect/);
+    expect(await currentAccount(token)).not.toBeNull();
+    await deleteAccount(account, "fixture-password");
+    expect(await currentAccount(token)).toBeNull();
+    expect(await currentAccount(legacyToken)).toBeNull();
+    expect(await readAiTrial(account.id)).toBe(5);
+    const newToken = issueSession(await authenticate(email, "fixture-password", true, profile));
+    expect((await currentAccount(newToken))!.id).not.toBe(account.id);
+    expect(await currentAccount(token)).toBeNull();
+    expect(await currentAccount(legacyToken)).toBeNull();
+    await expect(updateAccountProfile(account, profile)).rejects.toThrow(/Sign in again/);
+    await expect(deleteAccount(account, "fixture-password")).rejects.toThrow(/Sign in again/);
+  } finally {
+    vi.unstubAllEnvs();
+    for (const file of await readdir(directory)) await unlink(join(directory, file));
+    await rmdir(directory);
+  }
 });

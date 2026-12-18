@@ -1,16 +1,17 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { join } from "node:path";
 import postgres from "postgres";
 import { freeAiLimit } from "../access";
+import { validateProfile, type AccountProfile } from "../account-profile";
 
 const derive = promisify(scrypt);
 const ttl = 7 * 86400_000;
 const devGlobal = globalThis as typeof globalThis & { scopecheckDevSecret?: string };
 export const sessionCookie = "scopecheck_session";
-export type Account = { id: string; email: string; plan: "free" | "pro"; demo: boolean; provider?: "gemini" | "openai"; encryptedKey?: string };
-type StoredAccount = Account & { password: string };
+export type Account = { id: string; email: string; plan: "free" | "pro"; demo: boolean; profile?: AccountProfile; provider?: "gemini" | "openai"; encryptedKey?: string };
+type StoredAccount = Account & { password: string; sessionBound?: true };
 let sql: ReturnType<typeof postgres> | undefined;
 let ready: Promise<unknown> | undefined;
 
@@ -66,7 +67,10 @@ async function save(account: StoredAccount, create = false) {
   if (db) {
     const data = db.json(account);
     if (create) await db`INSERT INTO scopecheck_accounts (id,email,data) VALUES (${account.id},${account.email},${data}::jsonb)`;
-    else await db`UPDATE scopecheck_accounts SET data=${data}::jsonb WHERE id=${account.id}`;
+    else {
+      const rows = await db`UPDATE scopecheck_accounts SET data=${data}::jsonb WHERE id=${account.id} RETURNING id`;
+      if (!rows.length) throw Error("Sign in again to update your account.");
+    }
     return;
   }
   await mkdir(devDirectory(), { recursive: true });
@@ -87,20 +91,27 @@ export function validateCredentials(email: unknown, password: unknown) {
 
 function encodeEmail(email: string) { return Buffer.from(email).toString("base64url"); }
 
-export async function authenticate(email: string, password: string, create: boolean) {
-  const account = await find(email);
+async function passwordMatches(account: StoredAccount | undefined, password: string) {
+  const [salt, hash] = account?.password.split(":") ?? ["0".repeat(32), "0".repeat(128)];
+  const supplied = await derive(password, salt, 64) as Buffer;
+  const expected = Buffer.from(hash ?? "", "hex");
+  return Boolean(account && expected.length === supplied.length && timingSafeEqual(supplied, expected));
+}
+
+export async function authenticate(email: string, password: string, create: boolean, profile?: AccountProfile) {
+  let account = await find(email);
   if (create) {
     if (account || email === "demo@scopecheck.app") throw Error("This email cannot be registered. Try signing in.");
     const salt = randomBytes(16).toString("hex");
     const hash = (await derive(password, salt, 64) as Buffer).toString("hex");
-    try { await save({ id: randomUUID(), email, plan: "free", demo: false, password: `${salt}:${hash}` }, true); }
+    account = { id: randomUUID(), email, plan: "free", demo: false, password: `${salt}:${hash}`, sessionBound: true, ...(profile ? { profile: validateProfile(profile) } : {}) };
+    try { await save(account, true); }
     catch (error) { if (["23505", "EEXIST"].includes((error as NodeJS.ErrnoException).code ?? "")) throw Error("This email cannot be registered. Try signing in."); throw error; }
   } else {
-    const [salt, hash] = account?.password.split(":") ?? ["0".repeat(32), "0".repeat(128)];
-    const supplied = await derive(password, salt, 64) as Buffer;
-    if (!timingSafeEqual(supplied, Buffer.from(hash, "hex")) || !account) throw Error("Email or password is incorrect.");
+    if (!await passwordMatches(account, password)) throw Error("Email or password is incorrect.");
   }
-  return `account:${encodeEmail(email)}`;
+  if (!account) throw Error("Email or password is incorrect.");
+  return `account:${encodeEmail(email)}:${account.id}`;
 }
 
 export function issueSession(subject: string, now = Date.now()) {
@@ -125,12 +136,69 @@ export async function currentAccount(token?: string): Promise<Account | null> {
   if (!subject) return null;
   if (subject.startsWith("demo:")) return { id: subject, email: "demo@scopecheck.app", plan: "pro", demo: true };
   if (!subject.startsWith("account:")) return null;
-  const email = Buffer.from(subject.slice(8), "base64url").toString();
+  const [encodedEmail, accountId, extra] = subject.slice(8).split(":");
+  if (extra !== undefined || !encodedEmail) return null;
+  const email = Buffer.from(encodedEmail, "base64url").toString();
   const account = await find(email);
-  if (!account) return null;
+  if (!account || (accountId ? accountId !== account.id : account.sessionBound === true)) return null;
   // Legacy plan values came from simulated upgrades and cannot establish payment.
   const { id, provider, encryptedKey } = account;
-  return { id, email, plan: "free", demo: false, provider, encryptedKey };
+  let profile: AccountProfile | undefined;
+  if (account.profile) {
+    try { profile = validateProfile(account.profile); } catch { /* Legacy accounts can complete their profile. */ }
+  }
+  return { id, email, plan: "free", demo: false, provider, encryptedKey, profile };
+}
+
+const accountWrites = new Map<string, Promise<void>>();
+
+async function withAccountWrite<T>(email: string, work: () => Promise<T>): Promise<T> {
+  const previous = accountWrites.get(email);
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  accountWrites.set(email, pending);
+  try { await previous; return await work(); }
+  finally {
+    release();
+    if (accountWrites.get(email) === pending) accountWrites.delete(email);
+  }
+}
+
+async function ownedAccount(account: Account): Promise<StoredAccount> {
+  if (account.demo) throw Error("Demo accounts cannot change personal settings.");
+  const stored = await find(account.email);
+  if (!stored || stored.id !== account.id) throw Error("Sign in again to update your account.");
+  return stored;
+}
+
+export async function updateAccountProfile(account: Account, profile: AccountProfile) {
+  const validated = validateProfile(profile);
+  return withAccountWrite(account.email, async () => {
+    const stored = await ownedAccount(account);
+    await save({ ...stored, profile: validated });
+    return validated;
+  });
+}
+
+export async function deleteAccount(account: Account, password: string) {
+  return withAccountWrite(account.email, async () => {
+    const stored = await ownedAccount(account);
+    if (!await passwordMatches(stored, password)) throw Error("Current password is incorrect.");
+    const db = await database();
+    if (db) {
+      await db.begin(async (transaction) => {
+        const rows = await transaction`DELETE FROM scopecheck_accounts WHERE id=${stored.id} AND email=${stored.email} RETURNING id`;
+        if (!rows.length) throw Error("Sign in again to update your account.");
+        await transaction`DELETE FROM scopecheck_ai_trials WHERE account_id=${stored.id}`;
+        await transaction`DELETE FROM scopecheck_rate_limits WHERE bucket IN (${`profile:${stored.id}`}, ${`delete-account:${stored.id}`})`;
+      });
+    } else {
+      await unlink(devPath(stored.email));
+      localTrials.delete(stored.id);
+      localRate.delete(`profile:${stored.id}`);
+      localRate.delete(`delete-account:${stored.id}`);
+    }
+  });
 }
 
 function encryptionKey() { return createHmac("sha256", secret()).update("scopecheck-provider-key").digest(); }
@@ -151,15 +219,16 @@ export function decryptKey(value: string) {
 
 export async function changeAccount(account: Account, change: { provider?: "gemini" | "openai"; key?: string }) {
   if (account.demo) throw Error("Demo account settings are managed by ScopeCheck.");
-  const stored = await find(account.email);
-  if (!stored) throw Error("Sign in again to update settings.");
-  stored.plan = "free";
-  if (change.key !== undefined) {
-    if (change.key.length > 512 || /\s/.test(change.key)) throw Error("Enter a valid API key.");
-    stored.provider = change.key ? change.provider : undefined;
-    stored.encryptedKey = change.key ? encryptKey(change.key) : undefined;
-  }
-  await save(stored);
+  await withAccountWrite(account.email, async () => {
+    const stored = await ownedAccount(account);
+    stored.plan = "free";
+    if (change.key !== undefined) {
+      if (change.key.length > 512 || /\s/.test(change.key)) throw Error("Enter a valid API key.");
+      stored.provider = change.key ? change.provider : undefined;
+      stored.encryptedKey = change.key ? encryptKey(change.key) : undefined;
+    }
+    await save(stored);
+  });
 }
 
 const localTrials = new Map<string, number>();
@@ -175,7 +244,8 @@ export async function readAiTrial(id: string) {
 export async function reserveAiTrial(id: string) {
   const db = await database();
   if (db) {
-    const rows = await db`INSERT INTO scopecheck_ai_trials (account_id, used) VALUES (${id}, 1)
+    const rows = await db`INSERT INTO scopecheck_ai_trials (account_id, used)
+      SELECT id, 1 FROM scopecheck_accounts WHERE id = ${id} FOR KEY SHARE
       ON CONFLICT (account_id) DO UPDATE SET used = scopecheck_ai_trials.used + 1
       WHERE scopecheck_ai_trials.used < ${freeAiLimit} RETURNING used`;
     return rows.length > 0;

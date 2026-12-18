@@ -15,6 +15,7 @@ Use Next.js with TypeScript, Tailwind CSS for styling, and Vitest for `*.test.ts
 - `account-profile.ts` validates personal profile fields and `account-storage.ts` handles account-scoped browser cleanup.
 - `pro.ts` calculates scope health, records hours and audit events, and exports CSV.
 - `src/lib/server/` handles authenticated accounts, encrypted provider keys, session signing, provider calls, and shared rate limits.
+- `password-reset.ts`, `password-reset-store.ts` and `password-reset-mail.ts` handle password recovery, PostgreSQL transactions and transactional email.
 
 ## Rules
 

@@ -171,6 +171,13 @@
 .password-help a{color:#9cbbfe;text-decoration:underline;text-underline-offset:3px}
 .recovery-card{width:min(100%,430px);display:grid;gap:18px;padding:30px}
 .recovery-card h1{font-size:1.8rem;letter-spacing:-.04em}
+.recovery-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:5px 0;color:var(--color-muted);font-size:.72rem}
+.recovery-steps span{padding:7px 3px;border-bottom:2px solid #363941;text-align:center}
+.recovery-steps span[aria-current=step]{color:#b9ceff;border-color:#7d9dff;font-weight:600}
+.recovery-code{font-size:1.25rem;letter-spacing:.45em;text-align:center;font-variant-numeric:tabular-nums}
+.recovery-back{display:inline-flex;align-items:center;gap:7px;justify-self:start;color:#a1a1a6;font-size:.84rem}
+.recovery-back:hover{color:#9cbbfe}
+@media(max-width:480px){.recovery-card{padding:22px;gap:15px}.recovery-card h1{font-size:1.55rem}}
 @media(max-width:580px){.account-settings-row,.account-settings-page .account-plan-settings{align-items:flex-start;flex-direction:column;gap:12px}.account-settings-row>.pro-button{width:100%}.account-settings-page .pro-card{padding:16px}.account-settings-heading{margin-bottom:16px}}
 .profile-form input[readonly]{color:#a1a1a6;background:#202124}
 .profile-success{font-size:.82rem;color:#a6e2bf;background:#203329;border:1px solid #3d654c;border-radius:8px;padding:10px}

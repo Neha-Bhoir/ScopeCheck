@@ -40,6 +40,14 @@ async function database() {
   return sql;
 }
 
+export { database as accountDatabase };
+
+export async function hashPassword(password: string) {
+  const salt = randomBytes(16).toString("hex");
+  const hash = (await derive(password, salt, 64) as Buffer).toString("hex");
+  return `${salt}:${hash}`;
+}
+
 function devPath(email: string) {
   return join(devDirectory(), createHash("sha256").update(email).digest("hex") + ".json");
 }
@@ -85,10 +93,15 @@ async function save(account: StoredAccount, create = false, previous?: StoredAcc
   }
 }
 
-export function validateCredentials(email: unknown, password: unknown) {
+export function validateEmail(email: unknown) {
   if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.length > 254) throw Error("Enter a valid email address.");
+  return email.trim().toLowerCase();
+}
+
+export function validateCredentials(email: unknown, password: unknown) {
+  const normalizedEmail = validateEmail(email);
   if (typeof password !== "string" || password.length < 8 || password.length > 128) throw Error("Use a password between 8 and 128 characters.");
-  return { email: email.trim().toLowerCase(), password };
+  return { email: normalizedEmail, password };
 }
 
 function encodeEmail(email: string) { return Buffer.from(email).toString("base64url"); }
@@ -108,9 +121,7 @@ export async function authenticate(email: string, password: string, create: bool
   let account = await find(email);
   if (create) {
     if (account || email === "demo@scopecheck.app") throw Error("This email cannot be registered. Try signing in.");
-    const salt = randomBytes(16).toString("hex");
-    const hash = (await derive(password, salt, 64) as Buffer).toString("hex");
-    account = { id: randomUUID(), email, plan: "free", demo: false, password: `${salt}:${hash}`, sessionBound: true, ...(profile ? { profile: validateProfile(profile) } : {}) };
+    account = { id: randomUUID(), email, plan: "free", demo: false, password: await hashPassword(password), sessionBound: true, ...(profile ? { profile: validateProfile(profile) } : {}) };
     try { await save(account, true); }
     catch (error) { if (["23505", "EEXIST"].includes((error as NodeJS.ErrnoException).code ?? "")) throw Error("This email cannot be registered. Try signing in."); throw error; }
   } else {
@@ -194,9 +205,7 @@ export async function changeAccountPassword(account: Account, currentPassword: s
   return withAccountWrite(account.email, async () => {
     const stored = await ownedAccount(account);
     if (!await passwordMatches(stored, currentPassword)) throw Error("Current password is incorrect.");
-    const salt = randomBytes(16).toString("hex");
-    const hash = (await derive(newPassword, salt, 64) as Buffer).toString("hex");
-    const updated: StoredAccount = { ...stored, password: `${salt}:${hash}`, sessionBound: true, sessionVersion: randomUUID() };
+    const updated: StoredAccount = { ...stored, password: await hashPassword(newPassword), sessionBound: true, sessionVersion: randomUUID() };
     await save(updated, false, stored);
     return accountSubject(updated);
   });
@@ -287,11 +296,11 @@ export async function releaseAiTrial(id: string) {
   else localTrials.set(id, Math.max(0, (localTrials.get(id) ?? 0) - 1));
 }
 
-const localRate = new Map<string, number[]>();
+const localRate = new Map<string, { hits: number[]; windowMs: number }>();
 
-export async function consumeLimit(bucket: string, limit: number, now = Date.now()) {
+export async function consumeLimit(bucket: string, limit: number, now = Date.now(), windowMs = 600_000) {
   const db = await database();
-  const cutoff = now - 600_000;
+  const cutoff = now - windowMs;
   if (db) {
     const rows = await db`INSERT INTO scopecheck_rate_limits (bucket,hits) VALUES (${bucket},ARRAY[${now}::bigint])
       ON CONFLICT (bucket) DO UPDATE SET hits = array_append(ARRAY(SELECT hit FROM unnest(scopecheck_rate_limits.hits) AS hit WHERE hit > ${cutoff}::bigint), ${now}::bigint)
@@ -299,10 +308,10 @@ export async function consumeLimit(bucket: string, limit: number, now = Date.now
       RETURNING bucket`;
     return rows.length > 0;
   }
-  for (const [key, hits] of localRate) if (hits.at(-1)! <= cutoff) localRate.delete(key);
-  const hits = (localRate.get(bucket) ?? []).filter((hit) => hit > cutoff);
+  for (const [key, entry] of localRate) if (entry.hits.at(-1)! <= now - entry.windowMs) localRate.delete(key);
+  const hits = (localRate.get(bucket)?.hits ?? []).filter((hit) => hit > cutoff);
   if (hits.length >= limit) return false;
-  localRate.set(bucket, [...hits, now]);
+  localRate.set(bucket, { hits: [...hits, now], windowMs });
   return true;
 }
 

@@ -20,6 +20,19 @@ Use a transactional email provider such as Resend (a server-side REST API with a
 
 ## Deployment dependency
 
-Verify the sender domain, configure a restricted email API key and provider quota, and enable in a protected deployment first. The current app does not yet send password-reset email. Until that integration is ready, the recovery page honestly reports that email recovery is unavailable.
+Verify the sender domain, configure a restricted email API key and provider quota, and enable in a protected deployment first. The code is implemented. The following server-only environment variables are required in the intended Netlify Functions deploy context:
+
+```dotenv
+PASSWORD_RESET_ENABLED=true
+PASSWORD_RESET_SECRET=replace-with-a-private-random-secret-at-least-32-characters
+RESEND_API_KEY=replace-with-a-restricted-sending-key
+PASSWORD_RESET_FROM=ScopeCheck <no-reply@your-verified-domain.example>
+```
+
+The existing `DATABASE_URL` and `SCOPECHECK_SESSION_SECRET` are required. The password reset table is created lazily when recovery is first used, so disabled recovery does not change normal account initialization. The database user must have permission to create that table with a reference to the accounts table. Keep recovery disabled until the sender, database migration and rate limits are tested in a protected environment.
+
+Requests are capped at three per email, 12 per IP and 30 shared per ten minutes, plus 40 shared requests per rolling day. Successful recovery also sends a password-change notice. The reset authorization expires after five minutes and is held in a scoped HTTP-only cookie. The code expires after ten minutes, and only the digest is stored. Unknown addresses, cooldown and email-provider failures return the same generic acknowledgement. The public reset page displays an unavailable state until configuration is present.
+
+After enabling, use a synthetic account and controlled mailbox to verify receipt, resend, code expiry and successful sign-in with the new password. Confirm the old session is rejected. To disable recovery, set `PASSWORD_RESET_ENABLED=false` and redeploy.
 
 References: [OWASP Forgot Password guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html), [Resend email API](https://resend.com/features/email-api), [Resend API key permissions](https://resend.com/changelog/new-api-key-permissions).

@@ -8,7 +8,7 @@ Notify users when something needs attention in a project. Keep everyday checklis
 
 | Trigger | Notification | Action |
 | --- | --- | --- |
-| AI identifies private or unclear requirements | Review checklist items | Open the draft and review the flagged items |
+| A draft contains vague or conflicting requirements | Review checklist items | Open the draft and review the flagged items. Private requirements use the existing dedicated approval dialog. |
 | A baseline is locked and a new change request is submitted | Change awaiting review | Open the Change Requests inbox |
 | A project is approaching its optional delivery date with unfinished work | Delivery due soon | Open the project and see open items |
 | A delivery date passes while work remains open | Delivery overdue | Open the project |
@@ -31,3 +31,7 @@ Successful edits, exports, and saves may use a short confirmation toast. Routine
 3. **Background reminders**, only if needed. Browser-only storage can support reminders while the app is open. Reliable email or push reminders when it is closed would require server-side project data, a scheduler, explicit opt-in and notification preferences.
 
 Keep the notification center available on both Free and Pro. Action links must enforce the existing plan restrictions. Do not generate upgrade reminders or alerts for features a user cannot access.
+
+## Implementation status
+
+The in-app bell, unread count, project-grouped notifications, read/dismiss actions, five-second actionable toast and optional delivery dates have been implemented. Delivery dates can be set during project creation or from the project header. Reminders are checked while the account workspace is open. Background email or push delivery remains a future phase.

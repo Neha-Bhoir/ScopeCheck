@@ -1,5 +1,6 @@
 import { draftChecklist, flagChecklistItems, trimChecklistText, type DraftChecklistFlag } from "./draftChecklist";
 import { readDraftSuggestions } from "./ai-draft";
+import { isDeliveryDate } from "./delivery-date";
 import type { ProjectTracking } from "./pro";
 import { reviewScopeChange, setScopeRate, type ChangeDecision, type Currency, type ScopeDetails } from "./advanced-scope";
 import type { CustomTemplate } from "./workspace-ux";
@@ -19,6 +20,7 @@ export type Project = {
   readonly createdAt: string;
   readonly scope: ProjectDraft | LockedScope;
   readonly wrappedAt?: string;
+  readonly deliveryDate?: string;
   readonly tracking?: ProjectTracking;
   readonly scopeDetails?: ScopeDetails;
 };
@@ -84,6 +86,7 @@ export function isPreset(project: Project) {
 
 export type ProjectAction =
   | { type: "save-notes"; notes: string }
+  | { type: "set-delivery-date"; date: string | null }
   | { type: "generate-draft" | "lock" }
   | { type: "apply-ai-draft"; notes: string; expectedItems: readonly ProjectDraftItem[]; items: readonly Omit<ProjectDraftItem, "id">[] }
   | ({ type: "add-draft-item" | "edit-draft-item"; hours?: number } & ScopeItemInput)
@@ -120,6 +123,9 @@ export function applyProjectAction(project: Project, action: ProjectAction): Pro
   }
 
   switch (action.type) {
+    case "set-delivery-date":
+      if (action.date !== null && !isDeliveryDate(action.date)) throw Error("Enter a valid delivery date.");
+      return { ...project, deliveryDate: action.date ?? undefined };
     case "review-change":
       return reviewScopeChange(project, action.id, action.decision);
     case "set-scope-rate":

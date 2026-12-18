@@ -32,6 +32,7 @@ export function SignOffReport({ project }: { project: Project }) {
   return <section className="signoff-print" aria-label="Client sign-off report">
     <p>ScopeCheck · Client sign-off</p><h1>{project.title}</h1>
     <p>Wrapped up {new Date(project.wrappedAt).toLocaleDateString()} · Delivery readiness {vitals.readiness.label}</p>
+    {project.deliveryDate && <p>Agreed delivery date {project.deliveryDate}</p>}
     <p>{vitals.lockedHours} baseline hours · {vitals.extraHours} additional hours</p>
     {[{ title: "Original scope", items: project.scope.baseline }, { title: "Added work", items: project.scope.addedWork }].map(({ title, items }) => <section key={title}>
       <h2>{title}</h2><table><thead><tr><th>Requirement</th><th>Status</th><th>Hours</th><th>Reason</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td>{item.text}</td><td>{item.status === "open" ? "Missed" : item.status === "done" ? "Done" : "Dropped"}</td><td>{tracking.hours[item.id] ?? 0}</td><td>{item.dropReason ?? ("additionReason" in item ? String(item.additionReason ?? "") : "")}</td></tr>)}</tbody></table>

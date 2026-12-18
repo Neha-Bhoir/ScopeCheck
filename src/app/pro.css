@@ -125,7 +125,7 @@
 .pro-key{display:flex;gap:12px;align-items:center;border:1px solid var(--color-line);padding:16px;border-radius:8px}.pro-key p{font-size:.875rem;color:#a1a1a6}
 .pro-dialog{margin:auto;width:min(540px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid #353539;border-radius:12px;background:#19191b;color:#ededed;padding:24px}.pro-dialog::backdrop{background:#0009}.pro-dialog>p,.pro-dialog>.pro-actions{margin-top:12px}
 .pro-workspace{display:grid;grid-template-columns:240px minmax(0,1fr)}
-.workspace-sidebar{position:sticky;top:0;height:100dvh;background:#141415;border-right:1px solid var(--color-line);padding:24px 16px;display:flex;flex-direction:column;gap:24px}
+.workspace-sidebar{position:sticky;top:0;height:100dvh;background:#141415;border-right:1px solid var(--color-line);padding:24px 16px;display:flex;flex-direction:column;gap:24px;z-index:20}
 .workspace-sidebar nav{display:grid;gap:4px}.workspace-sidebar nav a{display:flex;align-items:center;gap:12px;padding:12px;border-radius:8px;color:#a1a1a6;font-size:.875rem}.workspace-sidebar nav a:is(:hover,:focus-visible){background:var(--pro-control-hover);color:var(--color-ink)}.workspace-sidebar nav a:is(:active,[aria-current=page]){background:var(--pro-control-active);color:var(--pro-control-accent)}.workspace-sidebar nav a[aria-current=page] svg{color:#5083ff}
 .workspace-mobile-nav{display:none}.workspace-profile{display:grid;gap:12px;margin-top:auto}.workspace-profile .pro-card{padding:16px}.workspace-profile .pro-card p{margin:4px 0}.workspace-profile .pro-card button{margin-top:8px}
 .workspace-drawer{position:absolute;z-index:20;right:0;top:calc(100% + 8px);width:min(230px,calc(100vw - 32px));padding:8px;background:#19191b;border:1px solid var(--color-line);border-radius:8px}.workspace-drawer-profile{padding:8px;border-top:1px solid var(--color-line);display:grid;gap:8px;font-size:.875rem}
@@ -147,6 +147,36 @@
 .workspace-plan-caption{font-size:.75rem;color:var(--color-muted);min-height:1.2em}
 .workspace-plan-card .pro-button{width:100%}
 .workspace-main .settings-shell{padding:0;max-width:760px;margin-inline:auto}
+.workspace-brand-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.notification-center{position:relative;flex:none;z-index:30}
+.notification-bell{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:#232325;color:#d6d7df;border:1px solid #37383e}
+.notification-bell:hover,.notification-bell[aria-expanded=true]{background:#2a2f3d;color:#9cbbfe}
+.notification-count{position:absolute;right:-5px;top:-5px;display:grid;place-items:center;min-width:17px;height:17px;padding-inline:4px;font-size:.65rem;line-height:1;font-weight:600;border-radius:999px;background:#7d9dff;color:#111722;box-shadow:0 0 0 2px #141415}
+.notification-popover{position:absolute;top:calc(100% + 10px);left:0;width:min(350px,calc(100vw - 32px));background:#191b20;border:1px solid #383d49;border-radius:14px;box-shadow:0 16px 40px #0008;overflow:hidden;z-index:45;animation:workspace-enter 180ms ease-out both}
+.notification-popover header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px;border-bottom:1px solid var(--color-line)}
+.notification-popover header h2{font-size:1rem;letter-spacing:0}
+.notification-popover header p{font-size:.75rem}
+.notification-link{font-size:.72rem;padding:5px;border-radius:5px;white-space:nowrap}
+.notification-list{max-height:min(430px,65dvh);overflow:auto;padding:6px}
+.notification-list section+section{border-top:1px solid var(--color-line);margin-top:4px}
+.notification-list h3{font-size:.73rem;color:#a1a1a6;padding:9px 8px 3px;overflow-wrap:anywhere}
+.notification-row{display:flex;align-items:center;gap:2px;border-radius:8px}
+.notification-row:hover{background:#23262e}
+.notification-item{display:flex;align-items:flex-start;gap:10px;flex:1;min-width:0;text-align:left;padding:9px;border-radius:8px}
+.notification-item:hover,.notification-item:focus-visible{background:#2a2f3d}
+.notification-item>span:last-child{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.notification-item strong{font-size:.82rem;color:#ededed}
+.notification-item small{font-size:.75rem;color:#a1a1a6}
+.notification-icon{display:grid;place-items:center;flex:none;width:31px;height:31px;border-radius:8px;background:#27334c;color:#9cbbfe}
+.notification-icon[data-kind=overdue],.notification-icon[data-kind=missed]{background:#3a2c25;color:#f4be8a}
+.notification-dismiss{display:grid;place-items:center;flex:none;width:31px;height:31px;color:#a1a1a6;border-radius:7px;margin-right:2px}
+.notification-dismiss:hover{background:#363840;color:#ededed}
+.notification-empty{display:grid;justify-items:center;gap:10px;color:#a1a1a6;padding:30px 10px;font-size:.85rem}
+.notification-empty svg{color:#85c4a9}
+.notification-toast{position:fixed;right:24px;bottom:24px;display:flex;align-items:center;gap:4px;width:min(350px,calc(100vw - 32px));padding:6px;background:#20242c;border:1px solid #424c61;border-radius:13px;box-shadow:0 12px 32px #0009;animation:workspace-enter 180ms ease-out both;z-index:60}
+@media(max-width:820px){.notification-popover{position:fixed;top:60px;left:auto;right:12px;width:min(350px,calc(100vw - 24px))}.workspace-brand-row{gap:8px}.workspace-sidebar{gap:10px}.notification-toast{right:16px;bottom:16px}}
+@media(max-width:350px){.workspace-sidebar .pro-brand{font-size:.88rem}.workspace-mobile-nav summary{font-size:.78rem}}
+@media(prefers-reduced-motion:reduce){.notification-popover,.notification-toast{animation:none}}
 @media print{body:has(.signoff-print) .workspace-main>.workspace-screen{display:block!important;animation:none}body:has(.signoff-print) .workspace-screen>:not(article){display:none!important}}
 .pro-button.pro-delete-button{margin-left:auto;width:40px;padding:0;color:#aaaab3;background:transparent}
 .pro-button.pro-delete-button:is(:hover,:focus-visible){background:#392325;color:#ffabab}

@@ -3,6 +3,7 @@ import { isScopePriority, type AddedScopeItem, type ScopeItem, type ScopeItemInp
 import { validTracking } from "./pro";
 import { validScopeDetails } from "./advanced-scope";
 import { validTemplate } from "./workspace-ux";
+import { isDeliveryDate } from "./delivery-date";
 
 export const STORAGE_KEY = "scopecheck:projects";
 const STORAGE_VERSION = 1;
@@ -57,6 +58,7 @@ function isProject(value: unknown): value is Project {
   }
 
   if (value.preset !== undefined && value.preset !== true) return false;
+  if (value.deliveryDate !== undefined && !isDeliveryDate(value.deliveryDate)) return false;
   const scope = value.scope;
   if (value.tracking !== undefined && !validTracking(value.tracking)) return false;
   if (value.scopeDetails !== undefined && !validScopeDetails(value.scopeDetails)) return false;

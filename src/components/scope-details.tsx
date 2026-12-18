@@ -1,6 +1,40 @@
 import { useRef, useState, type FormEvent } from "react";
 import { clarifyWording, currencies, scopeDiff, scopeImpact, type Currency } from "../lib/advanced-scope";
 import type { Project, ProjectAction } from "../lib/projects";
+import { CalendarDays } from "lucide-react";
+
+export function DeliveryDateSetting({ project, onAction }: { project: Project; onAction: (action: ProjectAction) => string | undefined }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [error, setError] = useState("");
+  const [date, setDate] = useState("");
+  const formatted = project.deliveryDate
+    ? new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(project.deliveryDate + "T00:00:00Z"))
+    : null;
+  if (project.wrappedAt) return formatted ? <span className="pro-muted">Delivery date · {formatted}</span> : null;
+  return <>
+    <button type="button" className="pro-button secondary" onClick={() => {
+      setError(""); setDate(project.deliveryDate ?? ""); dialog.current?.showModal();
+    }}><CalendarDays size={16} aria-hidden="true" /> {formatted ?? "Set delivery date"}</button>
+    <dialog ref={dialog} className="pro-dialog" aria-labelledby="delivery-date-title">
+      <form className="pro-form" onSubmit={(event) => {
+        event.preventDefault();
+        const failure = onAction({ type: "set-delivery-date", date: date || null });
+        if (failure) setError(failure);
+        else dialog.current?.close();
+      }}>
+        <h2 id="delivery-date-title">Delivery date</h2>
+        <label>Delivery date (optional)<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
+        <p className="pro-muted">Get a reminder up to two days before delivery if work is still open. Leave the date empty to turn off reminders.</p>
+        {error && <p role="alert" className="pro-error">{error}</p>}
+        <div className="pro-actions justify-end">
+          <button type="button" className="pro-button secondary" onClick={() => dialog.current?.close()}>Cancel</button>
+          {date && <button type="button" className="pro-button secondary" onClick={() => setDate("")}>Clear date</button>}
+          <button type="submit" className="pro-button">Save date</button>
+        </div>
+      </form>
+    </dialog>
+  </>;
+}
 
 export function ScopeSettings({ project, onAction }: { project: Project; onAction: (action: ProjectAction) => string | undefined }) {
   const dialog = useRef<HTMLDialogElement>(null);

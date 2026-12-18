@@ -19,6 +19,8 @@ import { WorkspaceList } from "./workspace-list";
 import { ChangeInbox, Templates } from "./advanced-workspace";
 import { WorkspaceAnalytics } from "./workspace-analytics";
 import { workspaceView } from "../lib/workspace-navigation";
+import { NotificationCenter } from "./notification-center";
+import { type WorkspaceNotification } from "../lib/notifications";
 
 type WorkspaceAccount = { id: string; email: string; plan: "free" | "pro"; demo: boolean };
 const links = [[LayoutDashboard, "Overview", "/dashboard?view=list"], [Columns3, "Projects", "/dashboard"], [LayoutTemplate, "Templates", "/dashboard?view=templates"], [Inbox, "Change Requests", "/dashboard?view=changes"], [FileChartColumn, "Analytics", "/dashboard?view=reports"], [Settings, "Settings", "/settings"]] as const;
@@ -52,6 +54,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   const [formError, setFormError] = useState("");
   const [sectionError, setSectionError] = useState("");
   const [notes, setNotes] = useState("");
+  const [projectViewReset, setProjectViewReset] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const mobileMenu = useRef<HTMLDetailsElement>(null);
   const router = useRouter();
@@ -114,7 +117,9 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       if (useAi && !notes.trim()) throw Error("Paste or upload requirements first.");
       const title = String(fields.get("title") ?? "");
       const project = createProject(title, useAi ? "" : notes);
-      const next = useAi ? { ...project, notes } : project;
+      const deliveryDate = String(fields.get("deliveryDate") ?? "");
+      const dated = deliveryDate ? applyProjectAction(project, { type: "set-delivery-date", date: deliveryDate }) : project;
+      const next = useAi ? { ...dated, notes } : dated;
       addProject(next);
       dialog.current?.close();
       form.reset(); setNotes(""); setFormError("");
@@ -163,9 +168,19 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       <Icon size={18} strokeWidth={1.5} />{label}
     </Link>
   ));
+  function openNotification(item: WorkspaceNotification) {
+    if (item.kind === "change" && pro) {
+      router.push(workspace + "?view=changes");
+      return;
+    }
+    if (item.projectId === projectId) setProjectViewReset((value) => value + 1);
+    router.push(projectUrl(item.projectId));
+  }
   return <div className="pro pro-workspace">
     <aside className="workspace-sidebar">
-      <Link href="/" className="pro-brand"><SquareCheck size={20} strokeWidth={1.5} />ScopeCheck</Link>
+      <div className="workspace-brand-row"><Link href="/" className="pro-brand"><SquareCheck size={20} strokeWidth={1.5} />ScopeCheck</Link>
+        <NotificationCenter accountId={account.id} projects={projects} pro={pro} ready={data !== null} onOpen={openNotification} />
+      </div>
       <nav aria-label="Workspace" className="workspace-desktop-nav">{navigation}</nav>
       <details ref={mobileMenu} className="workspace-mobile-nav"><summary>Workspace menu</summary><div className="workspace-drawer"><nav aria-label="Mobile workspace">{navigation}</nav><div className="workspace-drawer-profile"><PlanCard account={account} count={data ? projects.length : null} /><p className="pro-muted break-all">{account.email}</p>{localDemo ? <Link href="/" className="pro-button secondary">Exit demo</Link> : <SignOut />}</div></div></details>
       <div className="workspace-profile">
@@ -204,7 +219,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
         <WorkspaceList pro={pro} key={initialView} projects={projects} initialView={initialView} projectUrl={projectUrl} />
       </>}
       {selected && sectionError && <p role="alert" className="pro-error">{sectionError}</p>}
-      {selected && <ProjectOverview key={selected.id} project={selected} pro={pro} aiEnabled={!localDemo} initialAi={extract} localDemo={localDemo} onAction={(action) => runAction(selected.id, action)} onEditPreset={() => useTemplate(() => editableCopy(selected))} onDelete={() => deleteProject(selected.id)} />}
+      {selected && <ProjectOverview key={`${selected.id}:${projectViewReset}`} project={selected} pro={pro} aiEnabled={!localDemo} initialAi={extract} localDemo={localDemo} onAction={(action) => runAction(selected.id, action)} onEditPreset={() => useTemplate(() => editableCopy(selected))} onDelete={() => deleteProject(selected.id)} />}
       {data && projectId && !selected && <EmptyState title="Project unavailable" description="This project is not in this browser workspace."><Link className="pro-button" href={workspace}>Back to projects</Link></EmptyState>}
       </>}
       </div>
@@ -213,6 +228,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       <form onSubmit={submitProject} className="pro-form">
         <h2 id="new-project-heading">New project</h2>
         <label>Project title<input name="title" required maxLength={160} /></label>
+        <label>Delivery date (optional)<input name="deliveryDate" type="date" /></label>
         <label>Client notes<textarea rows={5} value={notes} maxLength={32000} onChange={(event) => setNotes(event.target.value)} /></label>
         {!pro && <div className="pro-actions"><ProLock label="Upload brief" /></div>}
         {pro && <BriefUpload allowPdf={!localDemo} onText={(text) => setNotes((previous) => (previous ? previous + "\n\n" + text : text).slice(0, 32000))} />}

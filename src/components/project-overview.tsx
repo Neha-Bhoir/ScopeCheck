@@ -16,7 +16,7 @@ import { SensitiveReviewDialog } from "./sensitive-review-dialog";
 import { BriefUpload } from "./brief-upload";
 import { ProjectTimeline, ProjectVitals, SignOffReport } from "./project-insights";
 import { exportScopeCsv, projectTracking, projectVitals } from "../lib/pro";
-import { BeforeAfterDiff, ClarifyButton, ImpactSummary, ScopeSettings } from "./scope-details";
+import { BeforeAfterDiff, ClarifyButton, DeliveryDateSetting, ImpactSummary, ScopeSettings } from "./scope-details";
 
 const statuses = ["done", "open", "dropped"] as const;
 const statusLabels = { done: "Done", open: "Open", dropped: "Dropped" };
@@ -388,6 +388,7 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
           <h2 id="project-title" className="max-w-4xl text-[1.8rem] leading-tight font-semibold tracking-[-0.035em] [overflow-wrap:anywhere] sm:text-[2.65rem]">{project.title}</h2>
         </div>
         <div className="flex flex-wrap gap-2">
+          <DeliveryDateSetting project={project} onAction={run} />
           {isPreset(project) && <button type="button" className="pro-button secondary" onClick={onEditPreset} disabled={!pro} title="Open an editable draft copy">Edit this project</button>}
           {!wrapped && <>
             {pro ? <ScopeSettings project={project} onAction={run} /> : <ProLock label="Hourly rate" />}

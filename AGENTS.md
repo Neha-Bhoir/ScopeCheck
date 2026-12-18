@@ -10,6 +10,8 @@ Use Next.js with TypeScript, Tailwind CSS for styling, and Vitest for `*.test.ts
 - `scope.ts` locks the baseline, tracks status and priority, and calculates readiness and missed work.
 - `export.ts` formats Markdown and JSON exports at wrap-up.
 - `storage.ts` saves and loads project data and the sample setup flag in `localStorage`.
+- `notifications.ts` derives actionable workspace alerts and keeps read state account-specific.
+- `delivery-date.ts` validates optional delivery dates and calculates calendar-day reminders.
 - `pro.ts` calculates scope health, records hours and audit events, and exports CSV.
 - `src/lib/server/` handles authenticated accounts, encrypted provider keys, session signing, provider calls, and shared rate limits.
 

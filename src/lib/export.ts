@@ -37,6 +37,7 @@ export function exportMarkdown(project: Project): string {
   return [
     `# ${markdownText(project.title)}`,
     "",
+    ...(project.deliveryDate ? [`Delivery date ${project.deliveryDate}`, ""] : []),
     readiness.percentage === null ? readiness.label : `Readiness ${readiness.label}`,
     "",
     ...summarizeScope("Original scope", scope.baseline),

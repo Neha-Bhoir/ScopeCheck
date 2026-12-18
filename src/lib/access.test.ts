@@ -28,6 +28,7 @@ it("keeps existing changes read-only on Free and allows original delivery update
     expect(canChangeProject(true, project, action)).toBe(true);
   }
   expect(canChangeProject(false, project, { type: "apply-ai-draft", notes: "", expectedItems: [], items: [] })).toBe(true);
+  expect(canChangeProject(false, project, { type: "set-delivery-date", date: "2026-12-20" })).toBe(true);
   expect(canChangeProject(false, project, { type: "set-status", id: project.scope.baseline[0].id, status: "open" })).toBe(true);
   for (const type of ["generate-draft", "lock"] as const) expect(canChangeProject(false, project, { type })).toBe(true);
 });

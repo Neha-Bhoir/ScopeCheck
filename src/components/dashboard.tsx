@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Columns3, FileChartColumn, Inbox, LayoutDashboard, LayoutTemplate, Plus, Settings, SquareCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { editableCopy, applyProjectAction, createProject, createProjectFromTemplate, isSampleProject, type Project, type ProjectAction, type ProjectData } from "../lib/projects";
+import { editableCopy, applyProjectAction, createProject, createProjectFromTemplate, type Project, type ProjectAction, type ProjectData } from "../lib/projects";
 import { draftChecklist } from "../lib/draftChecklist";
 import { completeDemoStages, createDemoProjects, freeProjectLimit, recordProjectAction } from "../lib/pro";
 import { STORAGE_KEY, deleteStoredProject, loadProjects, saveProjects, updateStoredProjects } from "../lib/storage";
@@ -30,7 +30,6 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   const [formError, setFormError] = useState("");
   const [sectionError, setSectionError] = useState("");
   const [notes, setNotes] = useState("");
-  const [legacy, setLegacy] = useState<readonly Project[]>([]);
   const dialog = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   const pro = account.plan === "pro";
@@ -44,10 +43,6 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   useEffect(() => {
     const seed = () => account.demo ? createDemoProjects() : { projects: [], samplesLoaded: true };
     try {
-      if (!account.demo && window.localStorage.getItem(STORAGE_KEY) !== null) {
-        const previous = loadProjects();
-        if (previous.ok) setLegacy(previous.data.projects.filter((project) => !isSampleProject(project.id)));
-      }
       if (storage.getItem(STORAGE_KEY) === null && !saveProjects(seed(), storage)) throw Error("Storage unavailable");
       const result = loadProjects(storage);
       if (result.ok) {
@@ -134,7 +129,6 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   }
 
   const projects = data?.projects ?? [];
-  const imports = legacy.filter((project) => !projects.some((current) => current.id === project.id));
   const selected = projects.find((project) => project.id === projectId);
   const navigation = links.map(([Icon, label, target]) => (
     <Link key={target} href={localDemo ? (target === "/settings" ? "/demo?view=settings" : target.replace("/dashboard", "/demo")) : target} aria-current={!projectId && target === (section ? `/dashboard?view=${section}` : reports ? "/dashboard?view=reports" : initialView === "list" ? "/dashboard?view=list" : "/dashboard") ? "page" : undefined}>
@@ -175,11 +169,6 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       {data && !projectId && reports && (pro ? <WorkspaceAnalytics projects={projects} projectUrl={projectUrl} /> :
         <section className="pro-board pro-suite"><h1>Analytics</h1><p className="pro-muted">Explore project stages, hours, and workspace activity with Pro.</p><UpgradeButton feature="View analytics" /></section>)}
       {data && !projectId && !section && !reports && <>
-        {imports.length > 0 && <div className="pro-card mb-4 flex flex-wrap items-center justify-between gap-3"><p>Projects from the previous browser workspace are available to copy.</p><button className="pro-button secondary" disabled={!pro && projects.length >= freeProjectLimit} onClick={() => persist((current) => {
-          const allowed = pro ? imports.length : Math.max(0, freeProjectLimit - current.projects.length);
-          const fresh = imports.filter((project) => !current.projects.some((item) => item.id === project.id));
-          return { ...current, projects: [...current.projects, ...fresh.slice(0, allowed)] };
-        })}>Copy into this account</button></div>}
         <WorkspaceList pro={pro} key={initialView} projects={projects} initialView={initialView} projectUrl={projectUrl} />
       </>}
       {selected && sectionError && <p role="alert" className="pro-error">{sectionError}</p>}

@@ -20,3 +20,18 @@ export function notifyAccountDeleted(storage: Pick<Storage, "setItem" | "removeI
     storage.removeItem(key);
   } catch { /* The server session is invalid even when browser events are unavailable. */ }
 }
+
+const recoveryEmailKey = "scopecheck:recovered-email";
+
+export function rememberRecoveryEmail(storage: Pick<Storage, "setItem">, email: string) {
+  try { storage.setItem(recoveryEmailKey, email.trim().toLowerCase()); }
+  catch { /* Sign-in still works when storage is unavailable. */ }
+}
+
+export function takeRecoveryEmail(storage: Pick<Storage, "getItem" | "removeItem">): string | null {
+  try {
+    const email = storage.getItem(recoveryEmailKey);
+    storage.removeItem(recoveryEmailKey);
+    return email;
+  } catch { return null; }
+}

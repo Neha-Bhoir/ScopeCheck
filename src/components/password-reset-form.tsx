@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { rememberRecoveryEmail } from "../lib/account-storage";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Mail, KeyRound, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -53,6 +54,7 @@ export function PasswordResetForm({ enabled }: { enabled: boolean }) {
         setCode(""); setStep("reset");
       } else {
         setPassword(""); setConfirmation("");
+        try { rememberRecoveryEmail(window.sessionStorage, email); } catch { /* Storage access may be blocked. */ }
         router.replace("/login?reset=1"); router.refresh();
       }
     } catch (error) {

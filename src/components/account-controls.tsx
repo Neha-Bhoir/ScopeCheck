@@ -1,6 +1,7 @@
 "use client";
 
 import { proPrice } from "../lib/access";
+import { takeRecoveryEmail } from "../lib/account-storage";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, LogOut } from "lucide-react";
@@ -32,11 +33,20 @@ export function DemoButton({ label = "Try demo account", inline = false, fullWid
   </div>;
 }
 
-export function AccountForm({ mode, proIntent = false, onExistingAccount }: {
+export function AccountForm({ mode, proIntent = false, onExistingAccount, passwordReset = false }: {
   mode: "login" | "signup";
   proIntent?: boolean;
   onExistingAccount: () => void;
+  passwordReset?: boolean;
 }) {
+  const emailInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!passwordReset || mode !== "login") return;
+    try {
+      const email = takeRecoveryEmail(window.sessionStorage);
+      if (email && emailInput.current) emailInput.current.value = email;
+    } catch { /* The user can enter their email manually. */ }
+  }, [passwordReset, mode]);
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -63,7 +73,7 @@ export function AccountForm({ mode, proIntent = false, onExistingAccount }: {
       <label>First name<input name="firstName" autoComplete="given-name" required maxLength={60} placeholder="First name" /></label>
       <label>Last name<input name="lastName" autoComplete="family-name" required maxLength={60} placeholder="Last name" /></label>
     </div>}
-    <label>Email<input name="email" type="email" autoComplete="email" required placeholder="you@example.com" maxLength={254} /></label>
+    <label>Email<input ref={emailInput} name="email" type="email" autoComplete="email" required placeholder="you@example.com" maxLength={254} /></label>
     <label>Password<span className="pro-password"><input key={mode} name="password" type={visible ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={8} maxLength={128} required placeholder={mode === "login" ? "Enter your password" : "Create a password"} aria-describedby={mode === "signup" ? "password-hint" : undefined} /><button type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button></span>
       {mode === "signup" && <span id="password-hint" className="pro-muted">Use at least 8 characters.</span>}</label>
     {error && <p className="pro-error" role="alert">{error}</p>}

@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
-import { getAccount } from "../../lib/server/session";
+import { getAccount } from "../../../lib/server/session";
 import Settings from "./page";
 
-vi.mock("../../lib/server/session", () => ({ getAccount: vi.fn() }));
-vi.mock("../../components/account-controls", () => ({
+vi.mock("../../../lib/server/session", () => ({ getAccount: vi.fn() }));
+vi.mock("../../../components/account-controls", () => ({
   SignOut: () => null,
   UpgradeButton: () => null,
 }));

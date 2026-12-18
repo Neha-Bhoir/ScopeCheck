@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Columns3, FileChartColumn, Inbox, LayoutDashboard, LayoutTemplate, Plus, Settings, SquareCheck } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Columns3, FileChartColumn, Inbox, LayoutDashboard, LayoutTemplate, Layers3, Plus, Settings, SquareCheck } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { editableCopy, applyProjectAction, createProject, createProjectFromTemplate, type Project, type ProjectAction, type ProjectData } from "../lib/projects";
 import { draftChecklist } from "../lib/draftChecklist";
 import { completeDemoStages, createDemoProjects, freeProjectLimit, recordProjectAction } from "../lib/pro";
@@ -18,12 +18,34 @@ import { ProjectOverview } from "./project-overview";
 import { WorkspaceList } from "./workspace-list";
 import { ChangeInbox, Templates } from "./advanced-workspace";
 import { WorkspaceAnalytics } from "./workspace-analytics";
+import { workspaceView } from "../lib/workspace-navigation";
 
 type WorkspaceAccount = { id: string; email: string; plan: "free" | "pro"; demo: boolean };
 const links = [[LayoutDashboard, "Overview", "/dashboard?view=list"], [Columns3, "Projects", "/dashboard"], [LayoutTemplate, "Templates", "/dashboard?view=templates"], [Inbox, "Change Requests", "/dashboard?view=changes"], [FileChartColumn, "Analytics", "/dashboard?view=reports"], [Settings, "Settings", "/settings"]] as const;
 
-export function Dashboard({ account, projectId, initialView = "pipeline", reports = false, extract = false, localDemo = false, section }: {
-  account: WorkspaceAccount; projectId?: string; initialView?: "list" | "pipeline"; reports?: boolean; extract?: boolean; localDemo?: boolean; section?: "templates" | "changes";
+export function WorkspaceRouter({ account, children }: { account: WorkspaceAccount; children: ReactNode }) {
+  const pathname = usePathname();
+  const params = useParams<{ id?: string }>();
+  const search = useSearchParams();
+  const view = workspaceView(pathname, params.id, search.get("view"));
+  return <Dashboard account={account} {...view} extract={search.get("extract") === "1"} settingsContent={children} />;
+}
+
+export function PlanCard({ account, count }: { account: WorkspaceAccount; count: number | null }) {
+  const pro = account.plan === "pro";
+  return <section className="workspace-plan-card" aria-label="Account plan">
+    <div className="workspace-plan-title"><span className="workspace-plan-icon"><Layers3 size={17} aria-hidden="true" /></span><strong>{pro ? "Pro plan" : "Free plan"}</strong></div>
+    {pro ? <p className="pro-muted">{account.demo ? "Demo account" : "Unlimited projects"}</p> : <>
+      <div className="workspace-plan-usage"><span>Projects used</span><span className="workspace-plan-count">{count === null ? "–" : count}<span> / {freeProjectLimit}</span></span></div>
+      <div className="workspace-plan-meter" aria-hidden="true">{Array.from({ length: freeProjectLimit }, (_, i) => <span key={i} data-used={count !== null && i < count} />)}</div>
+      <p className="workspace-plan-caption">{count === null ? "Loading usage…" : count >= freeProjectLimit ? "Project limit reached" : `${freeProjectLimit - count} ${freeProjectLimit - count === 1 ? "slot" : "slots"} available`}</p>
+      <UpgradeButton />
+    </>}
+  </section>;
+}
+
+export function Dashboard({ account, projectId, initialView = "pipeline", reports = false, extract = false, localDemo = false, section, settings = false, settingsContent }: {
+  account: WorkspaceAccount; projectId?: string; initialView?: "list" | "pipeline"; reports?: boolean; extract?: boolean; localDemo?: boolean; section?: "templates" | "changes"; settings?: boolean; settingsContent?: ReactNode;
 }) {
   const [data, setData] = useState<ProjectData | null>(null);
   const [storageNotice, setStorageNotice] = useState("");
@@ -31,6 +53,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   const [sectionError, setSectionError] = useState("");
   const [notes, setNotes] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
+  const mobileMenu = useRef<HTMLDetailsElement>(null);
   const router = useRouter();
   const pro = account.plan === "pro";
   const workspace = localDemo ? "/demo" : "/dashboard";
@@ -130,8 +153,13 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
 
   const projects = data?.projects ?? [];
   const selected = projects.find((project) => project.id === projectId);
+  const currentTarget = settings ? "/settings" : projectId ? "/dashboard" : section ? `/dashboard?view=${section}` : reports ? "/dashboard?view=reports" : initialView === "list" ? "/dashboard?view=list" : "/dashboard";
+  const screenKey = projectId ? `project:${projectId}` : currentTarget;
+  useEffect(() => { setSectionError(""); }, [screenKey]);
   const navigation = links.map(([Icon, label, target]) => (
-    <Link key={target} href={localDemo ? (target === "/settings" ? "/demo?view=settings" : target.replace("/dashboard", "/demo")) : target} aria-current={!projectId && target === (section ? `/dashboard?view=${section}` : reports ? "/dashboard?view=reports" : initialView === "list" ? "/dashboard?view=list" : "/dashboard") ? "page" : undefined}>
+    <Link key={target} href={localDemo ? (target === "/settings" ? "/demo?view=settings" : target.replace("/dashboard", "/demo")) : target}
+      onClick={() => { if (mobileMenu.current) mobileMenu.current.open = false; }}
+      aria-current={target === currentTarget ? "page" : undefined}>
       <Icon size={18} strokeWidth={1.5} />{label}
     </Link>
   ));
@@ -139,13 +167,15 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     <aside className="workspace-sidebar">
       <Link href="/" className="pro-brand"><SquareCheck size={20} strokeWidth={1.5} />ScopeCheck</Link>
       <nav aria-label="Workspace" className="workspace-desktop-nav">{navigation}</nav>
-      <details className="workspace-mobile-nav"><summary>Workspace menu</summary><div className="workspace-drawer"><nav aria-label="Mobile workspace">{navigation}</nav><div className="workspace-drawer-profile">{!pro && <UpgradeButton />}<p>{pro ? "Pro plan" : `Free plan · ${projects.length} / ${freeProjectLimit} projects`}</p><p className="pro-muted break-all">{account.email}</p>{localDemo ? <Link href="/" className="pro-button secondary">Exit demo</Link> : <SignOut />}</div></div></details>
+      <details ref={mobileMenu} className="workspace-mobile-nav"><summary>Workspace menu</summary><div className="workspace-drawer"><nav aria-label="Mobile workspace">{navigation}</nav><div className="workspace-drawer-profile"><PlanCard account={account} count={data ? projects.length : null} /><p className="pro-muted break-all">{account.email}</p>{localDemo ? <Link href="/" className="pro-button secondary">Exit demo</Link> : <SignOut />}</div></div></details>
       <div className="workspace-profile">
-        <div className="pro-card"><strong>{pro ? "Pro plan" : "Free plan"}</strong><p className="pro-muted">{account.demo ? "Demo account" : pro ? "Unlimited projects" : `${projects.length} / ${freeProjectLimit} projects`}</p>{!pro && <UpgradeButton />}</div>
+        <PlanCard account={account} count={data ? projects.length : null} />
         <p className="pro-muted break-all">{account.email}</p>{localDemo ? <Link href="/" className="pro-button secondary">Exit demo</Link> : <SignOut />}
       </div>
     </aside>
     <main className="workspace-main">
+      <div key={screenKey} className="workspace-screen">
+      {settings ? settingsContent : <>
       {!section && !reports && <div className="workspace-top">
         {projectId && <Link href={workspace}>← All projects</Link>}
         {!projectId && <button type="button" className="pro-button" disabled={!data || !canAddProject(pro, projects.length)}
@@ -176,6 +206,8 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       {selected && sectionError && <p role="alert" className="pro-error">{sectionError}</p>}
       {selected && <ProjectOverview key={selected.id} project={selected} pro={pro} aiEnabled={!localDemo} initialAi={extract} localDemo={localDemo} onAction={(action) => runAction(selected.id, action)} onEditPreset={() => useTemplate(() => editableCopy(selected))} onDelete={() => deleteProject(selected.id)} />}
       {data && projectId && !selected && <EmptyState title="Project unavailable" description="This project is not in this browser workspace."><Link className="pro-button" href={workspace}>Back to projects</Link></EmptyState>}
+      </>}
+      </div>
     </main>
     <dialog ref={dialog} className="pro-dialog" aria-labelledby="new-project-heading">
       <form onSubmit={submitProject} className="pro-form">

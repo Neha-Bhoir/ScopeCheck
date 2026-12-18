@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
 import { getAccount } from "../lib/server/session";
-import { Dashboard } from "./dashboard";
+import { WorkspaceRouter } from "./dashboard";
 
-export async function WorkspacePage({ projectId, view, reports, extract, section }: { projectId?: string; view?: "list" | "pipeline"; reports?: boolean; extract?: boolean; section?: "templates" | "changes" }) {
+export async function WorkspacePage({ children }: { children: ReactNode }) {
   const account = await getAccount();
   if (!account) redirect("/login");
-  return <Dashboard key={account.id} account={{ id: account.id, email: account.email, plan: account.plan, demo: account.demo }} projectId={projectId} initialView={view} reports={reports} extract={extract} section={section} />;
+  return <WorkspaceRouter key={account.id} account={{ id: account.id, email: account.email, plan: account.plan, demo: account.demo }}>{children}</WorkspaceRouter>;
 }

@@ -3,6 +3,7 @@ import { draftChecklist, trimChecklistText } from "../../../../lib/draftChecklis
 import { clientBucket, consumeLimit, readAiTrial, reserveAiTrial, releaseAiTrial } from "../../../../lib/server/accounts";
 import { JsonTooLarge, readBoundedJson } from "../../../../lib/server/bounded-json";
 import { aiDraftEnabled, geminiConfig, generateGeminiDraft, GeminiDraftError } from "../../../../lib/server/gemini-draft";
+import { partitionSensitiveDraft, redactDraftText } from "../../../../lib/sensitive-draft";
 import { apiJson, getAccount, sameOrigin } from "../../../../lib/server/session";
 
 export const runtime = "nodejs";
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
       return apiJson({ error: "Paste the requirements first." }, 400);
     }
     if (body.text.length > 8000) throw new JsonTooLarge();
-    text = body.text;
+    text = redactDraftText(body.text);
   } catch (error) {
     return error instanceof JsonTooLarge ? apiJson({ error: "Use at most 8,000 characters for AI extraction." }, 413) : apiJson({ error: "Invalid brief." }, 400);
   }
@@ -57,9 +58,10 @@ export async function POST(request: Request) {
       trialReserved = await reserveAiTrial(account.id);
       if (!trialReserved) return trialExhausted();
     }
-    const items = await generateGeminiDraft(text, config, request.signal);
-    if (items.length > 0) trialReserved = false;
-    return apiJson({ source: "ai", items });
+    const generated = await generateGeminiDraft(text, config, request.signal);
+    const { ordinary, review } = partitionSensitiveDraft(generated);
+    if (generated.length > 0) trialReserved = false;
+    return apiJson({ source: "ai", items: ordinary, ...(review.length ? { reviewItems: review } : {}) });
   } catch (error) {
     if (error instanceof GeminiDraftError) {
       if (error.status === 429) return fallback("AI quota reached for now. Using the local parser.", 429, "AI_QUOTA");

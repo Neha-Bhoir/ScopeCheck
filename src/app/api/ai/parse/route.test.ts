@@ -134,3 +134,23 @@ it("returns a Free credit when the provider fails", async () => {
   expect(await (await POST(request("Add login"))).json()).toMatchObject({ source: "local" });
   expect(releaseAiTrial).toHaveBeenCalledWith(free.id);
 });
+
+it("masks actual sensitive values before provider extraction and returns private requirements separately", async () => {
+  const items = [
+    { text: "Add login", priority: "high", flags: [] },
+    { text: "Send reports to [private detail]", priority: "high", flags: [] },
+  ];
+  const fetcher = vi.fn(async (_url: string, _init: RequestInit) => Response.json({
+    candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ items }) }] } }],
+  }));
+  vi.stubGlobal("fetch", fetcher);
+  const response = await POST(request("Add login and send reports to client@example.test"));
+  expect(await response.json()).toEqual({
+    source: "ai",
+    items: [items[0]],
+    reviewItems: [{ ...items[1], text: "Send reports to specified private detail" }],
+  });
+  const prompt = JSON.parse(String(fetcher.mock.calls[0][1].body));
+  expect(prompt.contents[0].parts[0].text).toBe("Add login and send reports to [private detail]");
+  expect(JSON.stringify(prompt)).not.toContain("client@example.test");
+});

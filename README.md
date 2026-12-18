@@ -23,7 +23,7 @@ npm test
 
 ## Optional Gemini drafting
 
-**Generate with AI** sends Original notes directly to Google and replaces the editable draft on success. Review and redact notes before clicking. Use only non-sensitive, non-confidential text. If AI is unavailable, choose **Generate locally** or **Manual checklist**.
+**Generate with AI** masks recognizable email addresses, phone numbers and credential values before hosted processing. Ordinary requirements populate the editable draft on success. Requirements tied to masked details can be approved or removed in a review dialog. Automated masking is limited, so use hosted AI only with non-confidential notes. If AI is unavailable, choose **Generate locally** or **Manual checklist**.
 
 For local use, add these settings to `.env.local`, replace the placeholder privately, and restart the dev server. Bind it to localhost when testing with a key.
 

@@ -2,15 +2,17 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } fr
 import { freeAiLimit } from "../lib/access";
 import { UpgradeButton } from "./account-controls";
 import { ProLock } from "./pro-lock";
-import { isPreset } from "../lib/projects";
+import { applyProjectAction, isPreset } from "../lib/projects";
 import { Trash2 } from "lucide-react";
-import { trimChecklistText, type DraftChecklistFlag } from "../lib/draftChecklist";
+import { trimChecklistText, type DraftChecklistFlag, type DraftChecklistItem } from "../lib/draftChecklist";
 import { exportJson, exportMarkdown } from "../lib/export";
-import type { Project, ProjectAction } from "../lib/projects";
+import type { Project, ProjectAction, ProjectDraftItem } from "../lib/projects";
 import { filterScope, getReadiness, getScopeCounts, priorityLabels, type LockedScope, type ScopeCounts, type ScopeFilter, type ScopeItem } from "../lib/scope";
 import { EmptyState } from "./empty-state";
 import { WorkspaceDialog, type WorkspaceDialogState } from "./workspace-dialog";
-import { readDraftSuggestions } from "../lib/ai-draft";
+import { AI_ITEM_LIMIT, readDraftSuggestions } from "../lib/ai-draft";
+import { redactDraftText } from "../lib/sensitive-draft";
+import { SensitiveReviewDialog } from "./sensitive-review-dialog";
 import { BriefUpload } from "./brief-upload";
 import { ProjectTimeline, ProjectVitals, SignOffReport } from "./project-insights";
 import { exportScopeCsv, projectTracking } from "../lib/pro";
@@ -233,6 +235,12 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [aiError, setAiError] = useState("");
+  const [privateReview, setPrivateReview] = useState<{
+    notes: string;
+    expectedItems: readonly ProjectDraftItem[];
+    ordinary: DraftChecklistItem[];
+    review: DraftChecklistItem[];
+  }>();
   const request = useRef<AbortController | null>(null);
   const hours = pro ? projectTracking(project).hours : undefined;
   const [error, setError] = useState("");
@@ -284,7 +292,7 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
     try {
       const response = await fetch("/api/ai/parse", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: project.notes }), signal: controller.signal,
+        body: JSON.stringify({ text: redactDraftText(project.notes) }), signal: controller.signal,
       });
       const body = await response.json();
       if (controller.signal.aborted) return;
@@ -298,11 +306,27 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
         return;
       }
       const items = readDraftSuggestions({ items: body.items });
-      if (!items?.length) {
+      const review = body.reviewItems === undefined ? [] : readDraftSuggestions({ items: body.reviewItems });
+      if (!items || !review || items.length + review.length > AI_ITEM_LIMIT) {
+        setAiError("AI returned an invalid checklist. Try again.");
+        return;
+      }
+      if (!items.length && !review.length) {
         setAiError("No usable requirements found. Try adding more detail.");
         return;
       }
-      apply({ type: "apply-ai-draft", notes: project.notes, expectedItems: scope.items, items });
+      let expectedItems = scope.items;
+      if (items.length) {
+        const action = { type: "apply-ai-draft", notes: project.notes, expectedItems, items } as const;
+        const failure = run(action);
+        if (failure) {
+          setError(failure);
+          return;
+        }
+        const next = applyProjectAction(project, action);
+        if (next.scope.phase === "draft") expectedItems = next.scope.items;
+      }
+      if (review.length) setPrivateReview({ notes: project.notes, expectedItems, ordinary: items, review });
     } catch {
       if (!controller.signal.aborted) setAiError("AI is unavailable right now.");
     } finally {
@@ -431,7 +455,7 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
                 </button>
                 {!pro && <span role="status" className="pro-ai-usage">{remaining ?? "–"}/{freeAiLimit} AI uses left</span>}
               </div>
-              {remaining !== 0 && <p className="text-xs text-muted">AI sends these notes for processing. Remove sensitive details first.{scope.items.length > 0 && " Generating replaces this draft."}</p>}
+              {remaining !== 0 && scope.items.length > 0 && <p className="text-xs text-muted">Generating replaces this draft.</p>}
               {aiError && !generating && remaining !== 0 && <p role="alert" className="text-sm text-muted">{aiError} <button type="button" className="pro-control rounded underline" onClick={() => { setAiError(""); generateLocally(); }}>Generate locally</button></p>}
               {!pro && remaining === 0 && <div className="pro-ai-limit">
                 <p>You’ve used all {freeAiLimit} free AI generations. Upgrade to continue with AI or add checklist items manually.</p>
@@ -451,6 +475,9 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
       <ProjectTimeline project={project} pro={pro} />
       {pro && <SignOffReport project={project} />}
       {dialog && <WorkspaceDialog state={dialog} project={project} pro={pro} onAction={run} onDelete={onDelete} onClose={() => setDialog(undefined)} />}
+      {!locked && privateReview && <SensitiveReviewDialog items={privateReview.review}
+        onClose={() => setPrivateReview(undefined)}
+        onApply={(approved) => approved.length ? run({ type: "apply-ai-draft", notes: privateReview.notes, expectedItems: privateReview.expectedItems, items: [...privateReview.ordinary, ...approved] }) : undefined} />}
       {showUpgrade && <UpgradeButton initiallyOpen exhausted onDismiss={() => setShowUpgrade(false)} />}
     </article>
   );

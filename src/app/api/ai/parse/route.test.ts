@@ -54,11 +54,47 @@ it("keeps the Gemini credential server-side and accepts only validated structure
   const response = await POST(request("Add login"));
   expect(await response.json()).toEqual({ source: "ai", items });
   const [url, init] = fetcher.mock.calls[0];
-  expect(url).toContain("/models/gemini-2.5-flash:generateContent");
+  expect(url).toContain("/models/gemini-3.5-flash-lite:generateContent");
   expect(url).not.toContain("fixture-secret");
   expect(new Headers(init.headers).get("x-goog-api-key")).toBe("fixture-secret");
   expect(JSON.parse(String(init.body)).contents).toEqual([{ role: "user", parts: [{ text: "Add login" }] }]);
+  expect(JSON.parse(String(init.body)).generationConfig).not.toHaveProperty("candidateCount");
   expect(consumeLimit).toHaveBeenCalledWith("parse:test-ip", 15);
+});
+
+it("sends messy conversations intact with server-side extraction examples and returns structured requirements", async () => {
+  const notes = "[10:42] A: hi crm bnana hai lead name phone budget ke sath aur agent assign kro. Excel export urgent. assign agent mat bhulna. WhatsApp later";
+  const items = [
+    { text: "Create leads with name, phone and budget", priority: "high", flags: [] },
+    { text: "Assign leads to agents", priority: "high", flags: [] },
+    { text: "Export leads to Excel", priority: "urgent", flags: [] },
+    { text: "Integrate WhatsApp", priority: "medium", flags: [] },
+  ];
+  const fetcher = vi.fn(async (_url: string, _init: RequestInit) => Response.json({
+    candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ items }) }] } }],
+  }));
+  vi.stubGlobal("fetch", fetcher);
+  expect(await (await POST(request(notes))).json()).toEqual({ source: "ai", items });
+  const body = JSON.parse(String(fetcher.mock.calls[0][1].body));
+  expect(body.contents[0].parts[0].text).toBe(notes);
+  expect(body.systemInstruction.parts[0].text).toContain("few-shot examples");
+  expect(body.systemInstruction.parts[0].text).toContain("Hinglish");
+  expect(body.generationConfig.responseJsonSchema.properties.items.maxItems).toBe(24);
+});
+
+it("distinguishes a provider configuration rejection from a timeout without exposing provider details", async () => {
+  vi.mocked(getAccount).mockResolvedValue(free);
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(new Response("fixture-secret private payload", { status: 400 }))
+    .mockRejectedValueOnce(new DOMException("private timeout", "TimeoutError"));
+  vi.stubGlobal("fetch", fetcher);
+  const rejected = await POST(request("Add login"));
+  expect(await rejected.json()).toMatchObject({ source: "local", reason: "AI_CONFIGURATION" });
+  const timedOut = await POST(request("Add login"));
+  const body = await timedOut.json();
+  expect(body).toMatchObject({ source: "local", reason: "AI_TIMEOUT" });
+  expect(JSON.stringify(body)).not.toContain("private");
+  expect(releaseAiTrial).toHaveBeenCalledTimes(2);
 });
 
 it("returns local suggestions on quota failure, limiter denial, malformed output, and missing key", async () => {

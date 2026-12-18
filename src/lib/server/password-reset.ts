@@ -5,7 +5,9 @@ export const resetCookie = "scopecheck_password_reset";
 export const codeLifetime = 10 * 60_000;
 export const authorizationLifetime = 5 * 60_000;
 export const resendCooldown = 60_000;
-export const maxCodeAttempts = 5;
+export const resetLimitWindow = 24 * 60 * 60_000;
+export const maxCodeAttempts = 3;
+export const maxSendAttempts = 3;
 
 export type ResetAccount = { id: string; version: string | null };
 export type ResetChallenge = {
@@ -15,6 +17,8 @@ export type ResetChallenge = {
   issuedAt: number;
   expiresAt: number;
   attempts: number;
+  failureWindowStartedAt: number | null;
+  blockedUntil: number | null;
   authorizationDigest: string | null;
   authorizationExpiresAt: number | null;
 };
@@ -22,6 +26,7 @@ export type ResetChallenge = {
 export interface ResetTransaction {
   account: ResetAccount | null;
   challenge: ResetChallenge | null;
+  reserveSend(now: number): Promise<boolean>;
   put(challenge: ResetChallenge): Promise<void>;
   clear(): Promise<void>;
   replacePassword(passwordHash: string, version: string): Promise<void>;
@@ -48,6 +53,17 @@ function matchesAccount(challenge: ResetChallenge | null, account: ResetAccount 
   return Boolean(challenge && account && challenge.accountId === account.id && challenge.accountVersion === account.version);
 }
 
+function failureState(challenge: ResetChallenge | null, time: number) {
+  if (challenge?.blockedUntil && challenge.blockedUntil > time) {
+    return { attempts: challenge.attempts, failureWindowStartedAt: challenge.failureWindowStartedAt, blockedUntil: challenge.blockedUntil };
+  }
+  if (!challenge || challenge.blockedUntil !== null || challenge.failureWindowStartedAt === null
+    || time - challenge.failureWindowStartedAt >= resetLimitWindow) {
+    return { attempts: 0, failureWindowStartedAt: null, blockedUntil: null };
+  }
+  return { attempts: challenge.attempts, failureWindowStartedAt: challenge.failureWindowStartedAt, blockedUntil: null };
+}
+
 type ResetMail = (email: string, message: { type: "code"; code: string } | { type: "changed" }) => Promise<void>;
 
 export function createPasswordResetService(store: ResetStore, secret: string, sendMail: ResetMail, now = Date.now) {
@@ -61,13 +77,16 @@ export function createPasswordResetService(store: ResetStore, secret: string, se
       if (!tx.account) return null;
       const time = now();
       const prior = tx.challenge;
-      if (matchesAccount(prior, tx.account) && time - prior.issuedAt < resendCooldown) return null;
+      const matched = matchesAccount(prior, tx.account) ? prior : null;
+      const failures = failureState(matched, time);
+      if (failures.blockedUntil || (matched && time - matched.issuedAt < resendCooldown)) return null;
+      if (!await tx.reserveSend(time)) return null;
       let generated: string;
       do { generated = String(randomInt(0, 1_000_000)).padStart(6, "0"); }
       while (prior && equalDigest(prior.codeDigest, codeDigest(key, generated)));
       await tx.put({
         accountId: tx.account.id, accountVersion: tx.account.version, codeDigest: codeDigest(key, generated),
-        issuedAt: time, expiresAt: time + codeLifetime, attempts: 0,
+        issuedAt: time, expiresAt: time + codeLifetime, ...failures,
         authorizationDigest: null, authorizationExpiresAt: null,
       });
       return generated;
@@ -84,9 +103,13 @@ export function createPasswordResetService(store: ResetStore, secret: string, se
     return store.transaction(key, email, async (tx) => {
       const challenge = tx.challenge;
       const time = now();
-      if (!matchesAccount(challenge, tx.account) || challenge.expiresAt <= time || challenge.attempts >= maxCodeAttempts || challenge.authorizationDigest) return null;
+      if (!matchesAccount(challenge, tx.account) || challenge.expiresAt <= time || challenge.authorizationDigest) return null;
+      const failures = failureState(challenge, time);
+      if (failures.blockedUntil || failures.attempts >= maxCodeAttempts) return null;
       if (!equalDigest(challenge.codeDigest, codeDigest(key, code))) {
-        await tx.put({ ...challenge, attempts: challenge.attempts + 1 });
+        const attempts = failures.attempts + 1;
+        await tx.put({ ...challenge, attempts, failureWindowStartedAt: failures.failureWindowStartedAt ?? time,
+          blockedUntil: attempts >= maxCodeAttempts ? time + resetLimitWindow : null });
         return null;
       }
       const authorization = randomBytes(32).toString("base64url");

@@ -90,6 +90,7 @@ export function PasswordResetForm({ enabled }: { enabled: boolean }) {
         <label>New password<input type="password" autoComplete="new-password" minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} required /><small className="pro-muted">At least 8 characters.</small></label>
         <label>Confirm new password<input type="password" autoComplete="new-password" minLength={8} maxLength={128} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required /></label>
       </>}
+      {step !== "reset" && <small className="pro-muted">Up to three code sends, followed by a 24-hour wait. Three incorrect codes also pause recovery for 24 hours.</small>}
       {message && <p className="pro-muted" role="status">{message}</p>}
       {error && <p role="alert" className="pro-error">{error}</p>}
       <button type="submit" className="pro-button" disabled={busy || (step === "verify" && code.length !== 6)}>

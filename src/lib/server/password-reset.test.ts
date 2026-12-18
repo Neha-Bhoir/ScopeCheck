@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { createPasswordResetService, codeLifetime, authorizationLifetime, resendCooldown, type ResetAccount, type ResetChallenge, type ResetTransaction, type ResetStore } from "./password-reset";
+import { createPasswordResetService, codeLifetime, authorizationLifetime, resendCooldown, resetLimitWindow, type ResetAccount, type ResetChallenge, type ResetTransaction, type ResetStore } from "./password-reset";
 
 const email = "registered@example.test";
 const secret = "synthetic-reset-secret-at-least-32-characters";
@@ -9,6 +9,7 @@ function fixture() {
   let account: ResetAccount | null = { id: "account-fixture", version: null };
   let challenge: ResetChallenge | null = null;
   let serial = Promise.resolve();
+  let sends: number[] = [];
   const writes: string[] = [];
   const codes: string[] = [];
   const send = vi.fn(async (_email: string, message: { type: "code"; code: string } | { type: "changed" }) => {
@@ -19,6 +20,7 @@ function fixture() {
       const task = serial.then(() => work({
         account: recipient === email ? account : null,
         challenge: recipient === email ? challenge : null,
+        async reserveSend(now) { if (sends.length >= 3 && sends.at(-1)! > now - resetLimitWindow) return false; sends = sends.filter(hit => hit > now - resetLimitWindow); sends.push(now); return true; },
         async put(value) { challenge = value; },
         async clear() { challenge = null; },
         async replacePassword(hash, version) { writes.push(hash); account = { id: "account-fixture", version }; },
@@ -55,9 +57,9 @@ it("rejects wrong, expired, exhausted and replayed codes and expired reset autho
   const f = fixture();
   await f.service.requestCode(email);
   const wrong = f.codes[0] === "000000" ? "000001" : "000000";
-  for (let i = 0; i < 5; i++) expect(await f.service.verifyCode(email, wrong)).toBeNull();
+  for (let i = 0; i < 3; i++) expect(await f.service.verifyCode(email, wrong)).toBeNull();
   expect(await f.service.verifyCode(email, f.codes[0])).toBeNull();
-  f.advance(resendCooldown);
+  f.advance(resetLimitWindow);
   await f.service.requestCode(email);
   f.advance(codeLifetime);
   expect(await f.service.verifyCode(email, f.codes[1])).toBeNull();
@@ -84,7 +86,7 @@ it("enforces resend cooldown even concurrently and invalidates old codes and cha
   expect(await f.service.verifyCode(email, f.codes[1])).toBeNull();
   await f.service.requestCode(email);
   const token = (await f.service.verifyCode(email, f.codes[2]))!;
-  f.advance(resendCooldown);
+  f.advance(resetLimitWindow);
   await f.service.requestCode(email);
   expect(await f.service.resetPassword(email, token, "new-password", "new-password")).toBe(false);
 });
@@ -102,4 +104,32 @@ it("does not send to unknown accounts, exposes no provider failure, and does not
   f.send.mockRejectedValueOnce(Error("private delivery failure"));
   expect(await f.service.resetPassword(email, token, "new-password", "new-password")).toBe(true);
   expect(f.writes).toHaveLength(1);
+});
+
+it("blocks after three sends for 24 hours and preserves failed attempts across resends", async () => {
+  const f = fixture();
+  await f.service.requestCode(email);
+  const wrong = (code: string) => code === "000000" ? "000001" : "000000";
+  await f.service.verifyCode(email, wrong(f.codes[0]));
+  await f.service.verifyCode(email, wrong(f.codes[0]));
+  f.advance(resendCooldown);
+  await f.service.requestCode(email);
+  await f.service.verifyCode(email, wrong(f.codes[1]));
+  expect(await f.service.verifyCode(email, f.codes[1])).toBeNull();
+  f.advance(resetLimitWindow - 1);
+  await f.service.requestCode(email);
+  expect(f.codes).toHaveLength(2);
+  f.advance(1);
+  await f.service.requestCode(email);
+  for (let i = 0; i < 2; i++) {
+    f.advance(resendCooldown);
+    await f.service.requestCode(email);
+  }
+  expect(f.codes).toHaveLength(5);
+  f.advance(resetLimitWindow - 1);
+  await f.service.requestCode(email);
+  expect(f.codes).toHaveLength(5);
+  f.advance(1);
+  await f.service.requestCode(email);
+  expect(f.codes).toHaveLength(6);
 });

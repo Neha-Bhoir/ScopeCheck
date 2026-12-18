@@ -9,7 +9,7 @@ import { postgresResetStore } from "../../../../lib/server/password-reset-store"
 export const runtime = "nodejs";
 const cookiePath = "/api/account/password-reset";
 const acknowledgement = { ok: true, message: "If this email is eligible, a reset code will arrive shortly." };
-const invalidCode = { error: "Invalid or expired code. Request a new code if needed." };
+const invalidCode = { error: "Invalid or expired code. Recovery pauses for 24 hours after three incorrect codes." };
 
 function resetCookieOptions(maxAge: number) {
   return { path: cookiePath, httpOnly: true, sameSite: "strict" as const, secure: process.env.NODE_ENV === "production", maxAge };
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
   try {
     if (input.action === "request") {
       const allowed = await consumeLimit(`password-reset:request:ip:${clientBucket(request)}`, 12)
-        && await consumeLimit(`password-reset:request:email:${emailKey}`, 3)
+        && await consumeLimit(`password-reset:request:email:${emailKey}`, 6)
         && await consumeLimit("password-reset:request:shared", 30)
         && await consumeLimit("password-reset:request:daily", 40, started, 86_400_000);
       if (allowed) await service.requestCode(email);

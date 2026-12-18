@@ -23,7 +23,7 @@ const request = (body: Record<string, unknown>, origin = "https://scopecheck.exa
 });
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(passwordResetConfig).mockReturnValue({ secret: "fixture-secret".repeat(4), apiKey: "fixture-key", from: "no-reply@example.test" });
+  vi.mocked(passwordResetConfig).mockReturnValue({ secret: "fixture-secret".repeat(4), provider: "resend", apiKey: "fixture-key", from: "no-reply@example.test" });
   vi.mocked(consumeLimit).mockResolvedValue(true);
   state.verifyCode.mockResolvedValue(token);
   state.resetPassword.mockResolvedValue(true);

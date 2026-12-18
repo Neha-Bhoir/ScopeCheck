@@ -17,11 +17,14 @@ vi.mock("./accounts", async (original) => {
     if (statement.startsWith("CREATE TABLE")) return { simple: async () => [] };
     if (statement.startsWith("SELECT id,")) return [{ id: "account-id", version: fixture.version }];
     if (statement.startsWith("SELECT account_id")) return fixture.row ? [fixture.row] : [];
+    if (statement.startsWith("INSERT INTO scopecheck_rate_limits")) return [{ bucket: "fixture" }];
     if (statement.startsWith("INSERT INTO scopecheck_password_resets")) {
       fixture.row = {
         accountId: values[1], accountVersion: values[2], codeDigest: values[3], issuedAt: String(values[4]),
         expiresAt: String(values[5]), attempts: values[6], authorizationDigest: values[7],
         authorizationExpiresAt: values[8] === null ? null : String(values[8]),
+        failureWindowStartedAt: values[9] === null ? null : String(values[9]),
+        blockedUntil: values[10] === null ? null : String(values[10]),
       };
       return [];
     }

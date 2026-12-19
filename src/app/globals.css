@@ -12,6 +12,11 @@
 }
 
 @layer base {
+  html { scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #424751 #141415; }
+  * { scrollbar-width: thin; scrollbar-color: #424751 #19191b; }
+  *::-webkit-scrollbar { width: 6px; height: 6px; }
+  *::-webkit-scrollbar-thumb { background: #424751; border-radius: 8px; }
+  *::-webkit-scrollbar-track { background: #19191b; }
   body {
     @apply bg-canvas font-sans text-ink antialiased;
   }

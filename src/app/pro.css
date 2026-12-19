@@ -180,6 +180,14 @@
 @media(max-width:480px){.recovery-card{padding:22px;gap:15px}.recovery-card h1{font-size:1.55rem}}
 @media(max-width:580px){.account-settings-row,.account-settings-page .account-plan-settings{align-items:flex-start;flex-direction:column;gap:12px}.account-settings-row>.pro-button{width:100%}.account-settings-page .pro-card{padding:16px}.account-settings-heading{margin-bottom:16px}}
 .profile-form input[readonly]{color:#a1a1a6;background:#202124}
+.profile-form[data-demo-locked=true] :is(input,textarea){color:#c4c5cb;background:#202124;cursor:pointer}
+.demo-security-actions{display:grid;gap:7px;justify-items:end;flex:none}
+.demo-forgot{font-size:.78rem;padding:4px 6px;border-radius:5px}
+.pro-dialog.demo-readonly-dialog{width:min(340px,calc(100vw - 32px));padding:18px}
+.demo-readonly-message{display:flex;gap:10px;align-items:center;margin-bottom:14px;font-size:.88rem}
+.demo-readonly-message svg{flex:none;color:#9cbbfe}
+.demo-readonly-dialog>.pro-button{width:100%}
+@media(max-width:580px){.demo-security-actions{width:100%;justify-items:start}.demo-security-actions>.pro-button{width:100%}}
 .profile-success{font-size:.82rem;color:#a6e2bf;background:#203329;border:1px solid #3d654c;border-radius:8px;padding:10px}
 .account-danger-card{border-color:#713b3d!important}
 .account-danger-card h2{color:#ffb2b2}
@@ -211,10 +219,10 @@
 .delivery-date-trigger span[data-empty=true],.delivery-date-trigger svg{color:#a1a1a6}
 .delivery-date-field .delivery-date-trigger:is(:hover,[aria-expanded=true]){background:#232325;border-color:#526894}
 .delivery-date-trigger[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
-.delivery-calendar{width:min(100%,320px);padding:12px;border:1px solid #414753;border-radius:12px;background:#202125;box-shadow:0 10px 28px #0004;display:grid;gap:9px;color:#ededed}
+.delivery-calendar{position:fixed;inset:auto;margin:0;z-index:100;width:min(270px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:9px;border:1px solid #414753;border-radius:11px;background:#202125;box-shadow:0 12px 32px #0009;display:grid;gap:6px;color:#ededed}
 .delivery-calendar-header{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;align-items:center;gap:6px;text-align:center;font-size:.9rem}
-.delivery-calendar-header button,.delivery-calendar-grid button{display:grid;place-items:center;min-width:0;min-height:34px;border-radius:7px;font-size:.82rem;color:#ededed}
-.delivery-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+.delivery-calendar-header button,.delivery-calendar-grid button{display:grid;place-items:center;min-width:0;min-height:30px;border-radius:6px;font-size:.78rem;color:#ededed}
+.delivery-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:24px repeat(6,30px);gap:2px;text-align:center}
 .delivery-calendar-weekday{padding:6px 0;color:#a1a1a6;font-size:.68rem;font-weight:600}
 .delivery-calendar-grid button[aria-current=date]{box-shadow:inset 0 0 0 1px #7089bb;color:#b9ceff}
 .delivery-calendar-grid button[aria-pressed=true]{background:#345ba4;color:#fff;font-weight:600;box-shadow:none}

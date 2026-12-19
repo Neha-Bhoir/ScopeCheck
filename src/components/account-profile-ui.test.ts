@@ -30,5 +30,13 @@ it("shows an account navigation menu and protects demo profile settings", () => 
   expect(real).toContain("Forgot password?");
   const demo = renderToStaticMarkup(createElement(AccountProfileForm, { ...account, demo: true, accountId: "demo:fixture" }));
   expect(demo).not.toContain("Delete account permanently");
-  expect(demo).not.toContain("Save changes");
+  expect(demo).toContain("Save changes");
+  expect(demo).toContain("Change password");
+  expect(demo).toContain("Forgot password?");
+  expect(demo).toContain("Delete account");
+  expect(demo).toContain('value="Demo"');
+  expect(demo).toContain('value="User"');
+  expect(demo).toContain("Contact number (optional)");
+  expect(demo).toContain('readOnly=""');
+  expect(demo).toContain("Demo account. These details can’t be changed.");
 });

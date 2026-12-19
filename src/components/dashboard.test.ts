@@ -28,5 +28,6 @@ it("gives the Pro demo an unlimited usage card and distinct icon", () => {
   expect(html).toContain("Unlimited projects");
   expect(html).toContain("All Pro features");
   expect(html).not.toContain("Upgrade to Pro");
+  expect(renderToStaticMarkup(createElement(PlanCard, { account: { ...account, plan: "pro" }, count: 4 }))).toContain("Active");
   expect(renderToStaticMarkup(createElement(PlanCard, { account, count: 1 }))).toContain("lucide-layers");
 });

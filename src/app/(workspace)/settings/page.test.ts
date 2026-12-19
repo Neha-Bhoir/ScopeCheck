@@ -27,7 +27,8 @@ it("shows the managed demo status without exposing the configured key", async ()
   expect(html).toContain("Managed demo key");
   expect(html).toContain("Active &amp; Protected on Server");
   expect(html).not.toContain("fixture-secret");
-  expect(html).not.toContain("<input");
+  expect(html.match(/<input[^>]*>/g)?.every((input) => input.includes('readOnly=""'))).toBe(true);
+  expect(html.slice(html.indexOf('aria-labelledby="managed-demo-key"'))).not.toContain("<input");
 });
 
 it("reports unavailable AI for demo accounts without a key and hides the card for other accounts", async () => {

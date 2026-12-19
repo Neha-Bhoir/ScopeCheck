@@ -9,7 +9,7 @@ import { postgresResetStore } from "../../../../lib/server/password-reset-store"
 export const runtime = "nodejs";
 const cookiePath = "/api/account/password-reset";
 const acknowledgement = { ok: true, message: "If this email is eligible, a reset code will arrive shortly." };
-const invalidCode = { error: "Invalid or expired code. Recovery pauses for 24 hours after three incorrect codes." };
+const invalidCode = { error: "Invalid or expired code." };
 
 function resetCookieOptions(maxAge: number) {
   return { path: cookiePath, httpOnly: true, sameSite: "strict" as const, secure: process.env.NODE_ENV === "production", maxAge };

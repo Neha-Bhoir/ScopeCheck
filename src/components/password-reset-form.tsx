@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { rememberRecoveryEmail } from "../lib/account-storage";
+import { recordRecoveryAttempt, recoveryLimitMessage } from "../lib/recovery-feedback";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Mail, KeyRound, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -20,6 +21,14 @@ export function PasswordResetForm({ enabled }: { enabled: boolean }) {
   const [message, setMessage] = useState("");
   const [seconds, setSeconds] = useState(0);
   const [resendAt, setResendAt] = useState(0);
+  const [attempts, setAttempts] = useState<Record<string, ReturnType<typeof recordRecoveryAttempt>>>({});
+  const emailKey = email.trim().toLowerCase();
+  const limitMessage = recoveryLimitMessage(attempts[emailKey], Date.now());
+  const verificationBlocked = limitMessage === "Too many attempts. Try again in 24 hours.";
+
+  function recordAttempt(kind: "send" | "verify") {
+    setAttempts((previous) => ({ ...previous, [emailKey]: recordRecoveryAttempt(previous[emailKey], kind, Date.now()) }));
+  }
 
   useEffect(() => {
     if (!resendAt) return;
@@ -31,6 +40,7 @@ export function PasswordResetForm({ enabled }: { enabled: boolean }) {
 
   async function send(action: Step) {
     if (busy || !enabled) return;
+    if ((action === "request" && limitMessage) || (action === "verify" && verificationBlocked)) return;
     if (action === "reset" && password !== confirmation) {
       setError("New passwords do not match.");
       return;
@@ -44,10 +54,14 @@ export function PasswordResetForm({ enabled }: { enabled: boolean }) {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
       });
       const result = await response.json().catch(() => null);
-      if (!response.ok || !result?.ok) throw Error(typeof result?.error === "string" ? result.error : "Password recovery is temporarily unavailable.");
+      if (!response.ok || !result?.ok) {
+        if (action === "verify" && response.status === 400 && result?.error === "Invalid or expired code.") recordAttempt("verify");
+        throw Error(typeof result?.error === "string" ? result.error : "Password recovery is temporarily unavailable.");
+      }
       if (action === "request") {
+        recordAttempt("send");
         setStep("verify"); setCode("");
-        setMessage("If this email is eligible, a reset code will arrive shortly. Check your inbox and spam folder.");
+        setMessage("Check your inbox or spam folder.");
         setResendAt(Date.now() + 60_000);
         setSeconds(60);
       } else if (action === "verify") {
@@ -92,15 +106,16 @@ export function PasswordResetForm({ enabled }: { enabled: boolean }) {
         <label>New password<input type="password" autoComplete="new-password" minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} required /><small className="pro-muted">At least 8 characters.</small></label>
         <label>Confirm new password<input type="password" autoComplete="new-password" minLength={8} maxLength={128} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required /></label>
       </>}
-      {step !== "reset" && <small className="pro-muted">Up to three code sends, followed by a 24-hour wait. Three incorrect codes also pause recovery for 24 hours.</small>}
+      {step !== "reset" && !limitMessage && <small className="pro-muted">3 attempts allowed.</small>}
+      {step !== "reset" && limitMessage && <p role="alert" className="pro-error">{limitMessage}</p>}
       {message && <p className="pro-muted" role="status">{message}</p>}
-      {error && <p role="alert" className="pro-error">{error}</p>}
-      <button type="submit" className="pro-button" disabled={busy || (step === "verify" && code.length !== 6)}>
+      {error && !verificationBlocked && <p role="alert" className="pro-error">{error}</p>}
+      <button type="submit" className="pro-button" disabled={busy || (step === "request" && Boolean(limitMessage)) || (step === "verify" && (code.length !== 6 || verificationBlocked))}>
         {step === "request" ? <Mail size={16} /> : step === "verify" ? <ShieldCheck size={16} /> : <KeyRound size={16} />}
         {busy ? "Please wait…" : step === "request" ? "Send code" : step === "verify" ? "Verify code" : "Reset password"}
       </button>
     </form>
-    {step === "verify" && <button type="button" disabled={busy || seconds > 0} className="pro-button secondary" onClick={() => void send("request")}>
+    {step === "verify" && <button type="button" disabled={busy || seconds > 0 || Boolean(limitMessage)} className="pro-button secondary" onClick={() => void send("request")}>
       {seconds > 0 ? `Resend code in ${seconds}s` : "Resend code"}
     </button>}
     {step !== "request" && <button type="button" className="recovery-back" disabled={busy} onClick={startOver}><ArrowLeft size={15} /> Start over</button>}

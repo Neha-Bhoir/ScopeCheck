@@ -54,7 +54,9 @@ it("acknowledges requests generically even if limited and does not expose email 
 
 it("keeps reset authorization in a scoped HttpOnly cookie and clears it only after a successful reset", async () => {
   state.verifyCode.mockResolvedValueOnce(null);
-  expect((await POST(request({ action: "verify", email, code: "000000" }))).status).toBe(400);
+  const invalid = await POST(request({ action: "verify", email, code: "000000" }));
+  expect(invalid.status).toBe(400);
+  expect(await invalid.json()).toEqual({ error: "Invalid or expired code." });
   expect(state.jar.set).not.toHaveBeenCalled();
   const verified = await POST(request({ action: "verify", email, code: "123456" }));
   expect(await verified.json()).toEqual({ ok: true });

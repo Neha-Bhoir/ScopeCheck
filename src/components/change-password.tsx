@@ -34,7 +34,7 @@ export function ChangePassword() {
       await accountRequest({ action: "change-password", currentPassword, newPassword, confirmation });
       form.current?.reset();
       dialog.current?.close();
-      setStatus("Password changed. Other sessions will need to sign in again.");
+      setStatus("Password changed successfully.");
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not change your password.");
       if (form.current) {

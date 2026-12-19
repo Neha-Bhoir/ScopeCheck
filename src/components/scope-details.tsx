@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { clarifyWording, currencies, scopeDiff, scopeImpact, type Currency } from "../lib/advanced-scope";
 import type { Project, ProjectAction } from "../lib/projects";
 import { CalendarDays } from "lucide-react";
+import { DeliveryDatePicker } from "./delivery-date-picker";
 
 export function DeliveryDateSetting({ project, onAction }: { project: Project; onAction: (action: ProjectAction) => string | undefined }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -23,12 +24,11 @@ export function DeliveryDateSetting({ project, onAction }: { project: Project; o
         else dialog.current?.close();
       }}>
         <h2 id="delivery-date-title">Delivery date</h2>
-        <label>Delivery date (optional)<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
+        <DeliveryDatePicker value={date} onChange={setDate} />
         <p className="pro-muted">Get a reminder up to two days before delivery if work is still open. Leave the date empty to turn off reminders.</p>
         {error && <p role="alert" className="pro-error">{error}</p>}
         <div className="pro-actions justify-end">
           <button type="button" className="pro-button secondary" onClick={() => dialog.current?.close()}>Cancel</button>
-          {date && <button type="button" className="pro-button secondary" onClick={() => setDate("")}>Clear date</button>}
           <button type="submit" className="pro-button">Save date</button>
         </div>
       </form>

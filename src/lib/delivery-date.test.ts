@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { daysUntilDelivery, isDeliveryDate, localDateKey } from "./delivery-date";
+import { calendarDays, shiftCalendarMonth, daysUntilDelivery, isDeliveryDate, localDateKey } from "./delivery-date";
 import { applyProjectAction, createProject } from "./projects";
 import { loadProjects, saveProjects, type ProjectStorage } from "./storage";
 import { exportMarkdown } from "./export";
@@ -26,4 +26,16 @@ it("uses local calendar days independent of hour and DST boundaries", () => {
   expect(localDateKey(new Date(2026, 11, 18, 23, 59))).toBe("2026-12-18");
   expect(daysUntilDelivery("2026-12-20", "2026-12-18")).toBe(2);
   expect(daysUntilDelivery("2026-12-17", "2026-12-18")).toBe(-1);
+});
+
+it("lays out leap years and handles month navigation across year boundaries", () => {
+  const days = calendarDays("2028-02");
+  expect(days).toHaveLength(42);
+  expect(days.slice(0, 4)).toEqual([null, null, "2028-02-01", "2028-02-02"]);
+  expect(days.filter(Boolean)).toHaveLength(29);
+  expect(calendarDays("2027-02").filter(Boolean)).toHaveLength(28);
+  expect(shiftCalendarMonth("2026-12", 1)).toBe("2027-01");
+  expect(shiftCalendarMonth("2026-01", -1)).toBe("2025-12");
+  expect(shiftCalendarMonth("0001-01", -1)).toBe("0001-01");
+  expect(shiftCalendarMonth("9999-12", 1)).toBe("9999-12");
 });

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Columns3, FileChartColumn, Inbox, LayoutDashboard, LayoutTemplate, Layers3, Plus, Settings, SquareCheck } from "lucide-react";
+import { Columns3, FileChartColumn, Gem, Infinity as InfinityIcon, Inbox, LayoutDashboard, LayoutTemplate, Layers3, Plus, Settings, Sparkles, SquareCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { editableCopy, applyProjectAction, createProject, createProjectFromTemplate, type Project, type ProjectAction, type ProjectData } from "../lib/projects";
 import { draftChecklist } from "../lib/draftChecklist";
@@ -24,6 +24,7 @@ import { type WorkspaceNotification } from "../lib/notifications";
 import type { AccountProfile } from "../lib/account-profile";
 import { WorkspaceAccountMenu } from "./workspace-account-menu";
 import { accountDeletionSignalKey, clearLocalAccountData } from "../lib/account-storage";
+import { DeliveryDatePicker } from "./delivery-date-picker";
 
 type WorkspaceAccount = { id: string; email: string; plan: "free" | "pro"; demo: boolean; profile?: Pick<AccountProfile, "firstName" | "lastName"> };
 const links = [[LayoutDashboard, "Overview", "/dashboard?view=list"], [Columns3, "Projects", "/dashboard"], [LayoutTemplate, "Templates", "/dashboard?view=templates"], [Inbox, "Change Requests", "/dashboard?view=changes"], [FileChartColumn, "Analytics", "/dashboard?view=reports"], [Settings, "Settings", "/settings"]] as const;
@@ -38,9 +39,12 @@ export function WorkspaceRouter({ account, children }: { account: WorkspaceAccou
 
 export function PlanCard({ account, count }: { account: WorkspaceAccount; count: number | null }) {
   const pro = account.plan === "pro";
-  return <section className="workspace-plan-card" aria-label="Account plan">
-    <div className="workspace-plan-title"><span className="workspace-plan-icon"><Layers3 size={17} aria-hidden="true" /></span><strong>{pro ? "Pro plan" : "Free plan"}</strong></div>
-    {pro ? <p className="pro-muted">{account.demo ? "Demo account" : "Unlimited projects"}</p> : <>
+  return <section className="workspace-plan-card" data-plan={account.plan} aria-label="Account plan">
+    <div className="workspace-plan-title"><span className="workspace-plan-icon">{pro ? <Gem size={17} aria-hidden="true" /> : <Layers3 size={17} aria-hidden="true" />}</span><strong>{pro ? "Pro plan" : "Free plan"}</strong>{pro && <span className="workspace-plan-badge">{account.demo ? "Demo" : "Active"}</span>}</div>
+    {pro ? <>
+      <div className="workspace-plan-usage"><span>Projects used</span><span className="workspace-plan-count">{count === null ? "–" : count}</span></div>
+      <div className="workspace-plan-benefits"><span><InfinityIcon size={15} aria-hidden="true" /> Unlimited projects</span><span><Sparkles size={15} aria-hidden="true" /> All Pro features</span></div>
+    </> : <>
       <div className="workspace-plan-usage"><span>Projects used</span><span className="workspace-plan-count">{count === null ? "–" : count}<span> / {freeProjectLimit}</span></span></div>
       <div className="workspace-plan-meter" aria-hidden="true">{Array.from({ length: freeProjectLimit }, (_, i) => <span key={i} data-used={count !== null && i < count} />)}</div>
       <p className="workspace-plan-caption">{count === null ? "Loading usage…" : count >= freeProjectLimit ? "Project limit reached" : `${freeProjectLimit - count} ${freeProjectLimit - count === 1 ? "slot" : "slots"} available`}</p>
@@ -57,6 +61,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   const [formError, setFormError] = useState("");
   const [sectionError, setSectionError] = useState("");
   const [notes, setNotes] = useState("");
+  const [deliveryDate, setDeliveryDate] = useState("");
   const [projectViewReset, setProjectViewReset] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const mobileMenu = useRef<HTMLDetailsElement>(null);
@@ -144,7 +149,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       const next = useAi ? { ...dated, notes } : dated;
       addProject(next);
       dialog.current?.close();
-      form.reset(); setNotes(""); setFormError("");
+      form.reset(); setNotes(""); setDeliveryDate(""); setFormError("");
       if (useAi && !localDemo) {
         try { sessionStorage.setItem("scopecheck:extract", project.id); }
         catch { /* Generate remains available in the project. */ }
@@ -251,7 +256,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       <form onSubmit={submitProject} className="pro-form">
         <h2 id="new-project-heading">New project</h2>
         <label>Project title<input name="title" required maxLength={160} /></label>
-        <label>Delivery date (optional)<input name="deliveryDate" type="date" /></label>
+        <DeliveryDatePicker name="deliveryDate" value={deliveryDate} onChange={setDeliveryDate} />
         <label>Client notes<textarea rows={5} value={notes} maxLength={32000} onChange={(event) => setNotes(event.target.value)} /></label>
         {!pro && <div className="pro-actions"><ProLock label="Upload brief" /></div>}
         {pro && <BriefUpload allowPdf={!localDemo} onText={(text) => setNotes((previous) => (previous ? previous + "\n\n" + text : text).slice(0, 32000))} />}

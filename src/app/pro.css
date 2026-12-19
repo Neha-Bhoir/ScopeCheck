@@ -199,6 +199,29 @@
 .workspace-plan-meter span[data-used=true]{background:#7d9dff}
 .workspace-plan-caption{font-size:.75rem;color:var(--color-muted);min-height:1.2em}
 .workspace-plan-card .pro-button{width:100%}
+.workspace-plan-card[data-plan=pro]{gap:12px;border-color:#485978;background:linear-gradient(145deg,#232b3b 0%,#1a1d26 55%,#19191b 100%)}
+.workspace-plan-card[data-plan=pro] .workspace-plan-icon{background:#344567;border-color:#526b98;color:#c4d6ff}
+.workspace-plan-badge{margin-left:auto;white-space:nowrap;font-size:.65rem;font-weight:600;color:#aec5fb;border:1px solid #455679;background:#28364e;border-radius:6px;padding:4px 6px}
+.workspace-plan-benefits{display:grid;gap:8px;border-top:1px solid #353d4d;padding-top:11px;color:#c9cfdd;font-size:.74rem}
+.workspace-plan-benefits span{display:flex;gap:8px;align-items:center}
+.workspace-plan-benefits svg{color:#9cbbfe;flex:none;stroke-width:1.6}
+.delivery-date-field{display:grid;gap:8px;min-width:0}
+.delivery-date-field .delivery-date-trigger{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:10px 12px;background:#0f0f10;border:1px solid #343539;color:#ededed;border-radius:8px;text-align:left;font-size:.875rem}
+.delivery-date-trigger span{flex:1;min-width:0}
+.delivery-date-trigger span[data-empty=true],.delivery-date-trigger svg{color:#a1a1a6}
+.delivery-date-field .delivery-date-trigger:is(:hover,[aria-expanded=true]){background:#232325;border-color:#526894}
+.delivery-date-trigger[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.delivery-calendar{width:min(100%,320px);padding:12px;border:1px solid #414753;border-radius:12px;background:#202125;box-shadow:0 10px 28px #0004;display:grid;gap:9px;color:#ededed}
+.delivery-calendar-header{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;align-items:center;gap:6px;text-align:center;font-size:.9rem}
+.delivery-calendar-header button,.delivery-calendar-grid button{display:grid;place-items:center;min-width:0;min-height:34px;border-radius:7px;font-size:.82rem;color:#ededed}
+.delivery-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+.delivery-calendar-weekday{padding:6px 0;color:#a1a1a6;font-size:.68rem;font-weight:600}
+.delivery-calendar-grid button[aria-current=date]{box-shadow:inset 0 0 0 1px #7089bb;color:#b9ceff}
+.delivery-calendar-grid button[aria-pressed=true]{background:#345ba4;color:#fff;font-weight:600;box-shadow:none}
+.delivery-calendar :is(.delivery-calendar-header,.delivery-calendar-grid,.delivery-calendar-footer) button:not(:disabled):hover{background:#2a2f3d;color:#c4d6ff}
+.delivery-calendar-grid button[aria-pressed=true]:not(:disabled):hover{background:#426cad;color:#fff}
+.delivery-calendar-footer{display:flex;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid #37383e}
+.delivery-calendar-footer button{color:#9cbbfe;font-size:.78rem;font-weight:500;padding:7px 10px;border-radius:6px}
 .workspace-main .settings-shell{padding:0;max-width:760px;margin-inline:auto}
 .workspace-brand-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 .notification-center{position:relative;flex:none;z-index:30}

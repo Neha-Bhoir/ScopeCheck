@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Moved the hero higher and removed the flat reload placeholder. The four 3D layers now settle in sequence, with a static stack for reduced motion.
+- Moved the hero higher and removed the flat reload placeholder. Each of the four 3D layers settles over 1.1 seconds with a 0.2-second pause before the next. Reduced motion shows the finished stack immediately.
 
 - Restored the original fixed hero ellipses. Highlights now follow their outlines, and a soft reflection crosses the headline with a pause between passes.
 

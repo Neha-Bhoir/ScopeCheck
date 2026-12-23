@@ -60,6 +60,9 @@ export function mountScene(root: HTMLElement, reduced: boolean) {
   const reflection = new T.PointLight(0x72baff,36,12);
   scene.add(reflection);
   const pose = {x:0,y:0,scroll:0};
+  const landingSeconds = 1.1;
+  const pauseSeconds = .2;
+  const interval = landingSeconds + pauseSeconds;
   const arrivals = layers.map(() => ({ progress: reduced ? 1 : 0 }));
   const materials = surfaces.map((surface, i) => [surface, i === 3 ? silver : edges[i]]);
   materials.flat().forEach(material => { material.transparent = true; });
@@ -71,9 +74,9 @@ export function mountScene(root: HTMLElement, reduced: boolean) {
     layers.forEach((layer,i)=>{
       const progress = arrivals[i].progress;
       layer.visible = progress > 0;
-      layer.position.y = (i-1.5)*(.57+pose.scroll*.21) + .36*(1-progress);
+      layer.position.y = (i-1.5)*(.57+pose.scroll*.21) + .72*(1-progress);
       layer.scale.setScalar(.965 + .035*progress);
-      for (const material of materials[i]) material.opacity = Math.min(1, progress * 1.4);
+      for (const material of materials[i]) material.opacity = T.MathUtils.smoothstep(progress, 0, .78);
       layer.rotation.y=(i-1.5)*(.055+pose.scroll*.14);
     });
     key.position.x = -3 + pose.x*24;
@@ -93,9 +96,11 @@ export function mountScene(root: HTMLElement, reduced: boolean) {
   resize.observe(root);
   root.append(canvas);
   const intro = reduced ? null : gsap.to(arrivals,{
-    progress:1, duration:.72, stagger:.21, ease:"power2.out", onUpdate:draw,
+    progress:1, duration:landingSeconds, stagger:interval, ease:"sine.inOut", onUpdate:draw,
   });
-  const shine = reduced ? null : gsap.to(sweep,{value:1,delay:.66,duration:2.8,ease:"sine.inOut",onUpdate:draw});
+  const shine = reduced ? null : gsap.to(sweep,{
+    value:1, delay:interval * (layers.length - 1), duration:2.8, ease:"sine.inOut", onUpdate:draw,
+  });
   const scroll = reduced ? null : ScrollTrigger.create({trigger:root,start:"top 20%",end:"bottom top",onUpdate:self=>{
     pose.scroll=self.progress;
     draw();

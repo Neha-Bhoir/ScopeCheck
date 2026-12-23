@@ -4,7 +4,7 @@ import { proPrice } from "../lib/access";
 import { takeRecoveryEmail } from "../lib/account-storage";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, Eye, EyeOff, LockKeyhole, LogOut } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, FileCheck2, Gem, Layers3, LockKeyhole, LogOut, ScanText, TrendingUp, X } from "lucide-react";
 import type { AccountProfile } from "../lib/account-profile";
 
 class ExistingAccountError extends Error {}
@@ -102,20 +102,22 @@ export function UpgradeButton({ initiallyOpen = false, feature, card = false, ex
       {feature ? <><LockKeyhole size={15} /> {feature} <span>Pro</span></> : "Upgrade to Pro"}
     </button>}
     <dialog ref={dialog} className="pro-dialog upgrade-dialog" aria-labelledby={title} onClose={onDismiss}>
-      <header><h2 id={title}>Upgrade to Pro</h2><strong>{proPrice}</strong></header>
-      {exhausted && <p>You’ve used all five included AI generations. Upgrade for continued AI access or add checklist items manually.</p>}
-      {feature && <p>This feature requires Pro. Your workspace is on the Free plan.</p>}
-      <ul className="my-4 grid list-disc gap-2 pl-5 text-sm">
-        <li>Unlimited projects and custom templates</li>
-        <li>AI brief extraction and document uploads</li>
-        <li>Change approvals, hour estimates, and cost impact</li>
-        <li>CSV exports and printable client sign-off</li>
+      <header className="upgrade-hero">
+        <div className="upgrade-hero-top"><span className="upgrade-emblem"><Gem size={26} strokeWidth={1.6} aria-hidden="true" /></span><button type="button" className="upgrade-close" aria-label="Close upgrade dialog" autoFocus onClick={() => dialog.current?.close()}><X size={20} strokeWidth={1.7} /></button></div>
+        <div className="upgrade-heading"><div><h2 id={title}>Upgrade to Pro</h2><p>Everything in Free, plus</p></div><strong>{proPrice}</strong></div>
+      </header>
+      {exhausted && <p className="upgrade-context">You’ve used all five included AI generations. Upgrade for continued AI access or add checklist items manually.</p>}
+      {feature && <p className="upgrade-context">This feature requires Pro.</p>}
+      <ul className="upgrade-features" aria-label="Pro features">
+        <li><span className="upgrade-feature-icon"><Layers3 size={18} strokeWidth={1.7} aria-hidden="true" /></span><div><strong>Unlimited projects</strong><span>Custom templates for repeatable work</span></div></li>
+        <li><span className="upgrade-feature-icon"><ScanText size={18} strokeWidth={1.7} aria-hidden="true" /></span><div><strong>AI-powered checklists</strong><span>Brief extraction and document uploads</span></div></li>
+        <li><span className="upgrade-feature-icon"><TrendingUp size={18} strokeWidth={1.7} aria-hidden="true" /></span><div><strong>Scope change management</strong><span>Approvals, estimates, and cost impact</span></div></li>
+        <li><span className="upgrade-feature-icon"><FileCheck2 size={18} strokeWidth={1.7} aria-hidden="true" /></span><div><strong>Client-ready reporting</strong><span>CSV exports and printable client sign-off</span></div></li>
       </ul>
-      <p className="pro-muted">Checkout is currently unavailable. Try Pro in a separate Demo Account with sample projects.</p>
-      <div className="pro-actions">
-        <button type="button" className="pro-button secondary" onClick={() => dialog.current?.close()}>Close</button>
-        <DemoButton label="Try Demo Account" />
-      </div>
+      <footer className="upgrade-footer">
+        <p>Checkout is currently unavailable.</p>
+        <div className="upgrade-demo-note"><span>Explore all Pro features with sample projects.</span><DemoButton label="Try the Pro demo for free" inline /></div>
+      </footer>
     </dialog>
   </>;
 }

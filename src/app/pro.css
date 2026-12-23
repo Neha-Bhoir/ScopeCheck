@@ -294,11 +294,30 @@
 .pro-template-card>.pro-button{width:100%;align-self:end}
 .template-trigger::after{content:"";position:absolute;inset:0;border-radius:12px}
 .locked-action span{font-size:.73rem;color:#b9ceff;border-left:1px solid #424651;padding-left:9px}
-.upgrade-dialog header{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.upgrade-dialog header strong{font-size:1.4rem;color:#b9ceff}
-.upgrade-dialog .pro-actions{display:flex;justify-content:flex-end;align-items:center;margin-top:22px}
-.upgrade-dialog .pro-actions button{margin:0}
-.upgrade-dialog .pro-actions>div{display:flex;flex-direction:column}
+.pro-dialog.upgrade-dialog{width:min(460px,calc(100vw - 28px));padding:0;border:1px solid #3b4356;border-radius:18px;background:#19191b;box-shadow:0 24px 80px #0009}
+.upgrade-hero{padding:24px 24px 20px;background:radial-gradient(ellipse at top left,#344464 0%,#222a39 31%,#1b1c22 72%);border-bottom:1px solid #343844}
+.upgrade-hero-top,.upgrade-heading{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.upgrade-hero-top{margin-bottom:16px}
+.upgrade-emblem{display:grid;place-items:center;width:50px;height:50px;border-radius:13px;background:linear-gradient(145deg,#455b83,#29374f);border:1px solid #617ba7;color:#cfddff;box-shadow:0 5px 18px #0003}
+.upgrade-close{display:grid;place-items:center;width:34px;height:34px;border-radius:8px;color:#a8afbd;align-self:flex-start}
+.upgrade-close:hover{background:#303645;color:#ededed}
+.upgrade-heading h2{font-size:1.45rem;letter-spacing:-.035em;line-height:1.2}
+.upgrade-heading p{font-size:.78rem;color:#a9afbc;margin-top:6px}
+.upgrade-heading>strong{font-size:1.65rem;letter-spacing:-.045em;color:#cbd9ff;white-space:nowrap}
+.upgrade-dialog>.upgrade-context{font-size:.82rem;color:#c5cddf;background:#232a37;border:1px solid #3a4964;border-radius:8px;padding:10px 12px;margin:16px 24px 0}
+.upgrade-features{list-style:none;display:grid;gap:0;margin:0;padding:8px 24px}
+.upgrade-features li{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #ffffff0c}
+.upgrade-features li:last-child{border:0}
+.upgrade-feature-icon{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:9px;background:#282e3a;border:1px solid #373f50;color:#a6bff6}
+.upgrade-features li>div{display:grid;gap:3px;min-width:0}
+.upgrade-features li strong{font-size:.87rem;line-height:1.35;color:#e9eaf0}
+.upgrade-features li div>span{font-size:.77rem;line-height:1.4;color:#a1a1a6}
+.upgrade-footer{padding:16px 24px 23px;border-top:1px solid #33343a;background:#1c1c1f;display:grid;gap:9px;font-size:.78rem;color:#a1a1a6}
+.upgrade-demo-note{display:grid;gap:5px;justify-items:start}
+.upgrade-demo-note .landing-text-link{font-size:.81rem;color:#9cbbfe;gap:5px;padding:3px 0;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.upgrade-demo-note .landing-text-link:hover{color:#cbd9ff}
+.upgrade-demo-note .landing-text-link svg{width:13px;height:13px}
+@media(max-width:480px){.upgrade-hero{padding:20px 18px 16px}.upgrade-features{padding-inline:18px}.upgrade-footer{padding:14px 18px 19px}.upgrade-dialog>.upgrade-context{margin-inline:18px}.upgrade-heading h2{font-size:1.25rem}.upgrade-heading>strong{font-size:1.45rem}}
 .pro-template-card .pro-template-preview{align-self:start}
 .pro-template-preview>p{font-weight:500;color:#d4d4db}
 .pro-template-card-meta{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px}

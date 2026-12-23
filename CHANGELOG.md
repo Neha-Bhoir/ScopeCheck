@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Smoothed the hero transition and made each vertical swipe advance or reverse one step in the workflow, project pipeline and sign-off. Fast flicks stop at the next walkthrough boundary.
+
 - FAQ answers now expand and collapse smoothly, including when switching questions. Reduced motion keeps the transition instant.
 
 - Moved the hero higher and removed the flat reload placeholder. All four plates appear immediately with equal spacing and settle together over 1.6 seconds. Reduced motion shows the finished stack immediately.

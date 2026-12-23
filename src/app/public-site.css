@@ -142,9 +142,9 @@ html:has(.sc-site),body:has(.sc-site){background:#090a0e}
 .sc-current,.sc-handoff-state{display:none}
 .sc-static{display:grid;gap:52px}
 .sc-scrub{position:relative}
-.sc-stop{display:none}
+
 @media(prefers-reduced-motion:no-preference) and (min-height:620px) and (min-width:741px),
-       (prefers-reduced-motion:no-preference) and (min-height:690px) and (max-width:740px){
+       (prefers-reduced-motion:no-preference) and (min-height:600px) and (max-width:740px){
   .sc-scrub{height:400svh}
   .sc-scrub[data-story="2"]{height:200svh}
   .sc-scrub>.sc-block{position:sticky;top:0;height:100svh;padding-block:16px}
@@ -159,11 +159,6 @@ html:has(.sc-site),body:has(.sc-site){background:#090a0e}
   .sc-handoff .sc-static{display:none}
   .sc-handoff .sc-paper{min-height:330px}
   .sc-handoff .sc-paper div{padding:12px 0}
-  .sc-stop{display:block;position:absolute;top:0;width:1px;height:1px;pointer-events:none}
-  @media(pointer:coarse){
-    html:has(.sc-scrub){scroll-snap-type:y proximity}
-    .sc-stop{scroll-snap-align:start;scroll-snap-stop:always}
-  }
   @media(max-width:740px){
     .sc-gallery .sc-dial{width:105px}
     .sc-gallery .sc-board button{padding:14px}
@@ -172,6 +167,9 @@ html:has(.sc-site),body:has(.sc-site){background:#090a0e}
     .sc-handoff h2{font-size:clamp(30px,7vw,38px);margin:14px 0}
     .sc-handoff .sc-paper{min-height:290px}
     .sc-scrub .sc-story{align-content:center;gap:10px}
+    .sc-scrub .sc-story p:not(.sc-label){min-height:3lh}
+    .sc-scrub .sc-story h2{animation-name:sc-copy}
+    @keyframes sc-copy{from{opacity:.1;transform:translateX(-6px)}}
     .sc-scrub .sc-story h2{font-size:clamp(25px,7vw,36px);margin:8px 0}
     .sc-scrub .sc-story p:not(.sc-label){font-size:14px;line-height:1.4}
     .sc-scrub .sc-steps{margin:8px 0 0;display:grid;grid-template-columns:repeat(4,1fr)}
@@ -299,4 +297,13 @@ html.lenis:has(.sc-site){scroll-behavior:auto}
   .sc-board button[aria-pressed=true]{transform:translateY(-5px)}
   .sc-handoff .sc-current .sc-paper{animation:sc-sign .65s cubic-bezier(.22,.85,.2,1)}
   @keyframes sc-sign{from{opacity:.35;transform:perspective(950px) translateY(16px) rotateY(-14deg)}}
+}
+@media(max-width:740px) and (min-height:600px) and (max-height:710px) and (prefers-reduced-motion:no-preference){
+  .sc-scrub .sc-preview{min-height:320px}
+  .sc-scrub .sc-story{gap:6px}
+  .sc-scrub .sc-story h2{margin:4px 0}
+  .sc-scrub .sc-next{display:none}
+  .sc-scrub .sc-preview small{display:none}
+  .sc-scrub .sc-gallery .sc-board button{padding:10px}
+  .sc-scrub .sc-project-detail{padding-top:10px;min-height:125px}
 }

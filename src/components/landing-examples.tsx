@@ -1,5 +1,5 @@
 "use client";
-import { StoryStops, useStory } from "./landing-scroll";
+import { useStory } from "./landing-scroll";
 import { useState } from "react";
 import { Check, Clock3, FileCheck2, GitPullRequest, Layers3, LockKeyhole, Moon, Sparkles } from "lucide-react";
 
@@ -18,7 +18,6 @@ export function LandingExamples() {
   const current = projects[project];
   return <>
     <section className="sc-scrub" id="pipeline" data-story={projects.length} ref={pipeline}>
-      <StoryStops count={projects.length}/>
       <div className="sc-block sc-gallery">
       <p className="sc-label"><Layers3 size={17}/> Project pipeline</p>
       <h2>Four projects. One view.</h2>
@@ -55,7 +54,6 @@ export function LandingExamples() {
       </div>
     </section>
     <section className="sc-scrub" id="handoff" data-story={2} ref={handoff}>
-      <StoryStops count={2}/>
       <div className="sc-block sc-feature sc-handoff">
       <div className="sc-documents">
         <div className="sc-current" key={reportStep}><Report report={report}/></div>

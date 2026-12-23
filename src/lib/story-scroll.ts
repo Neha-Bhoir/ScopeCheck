@@ -11,3 +11,47 @@ export function stepTarget(offset: number, delta: number, stride: number, count 
   const next = stageAt(offset, stride, count) + Math.sign(delta);
   return next < 0 || next >= count ? null : next * stride;
 }
+
+export type Story = { top: number; stride: number; count: number };
+
+// Resolve against the position at touchstart, never the intermediate drag position.
+function bounds(stories: Story[], start: number, direction: number) {
+  let limit = direction * Infinity;
+  let active: number | undefined;
+  for (const { top, stride, count } of stories) {
+    if (stride <= 0) continue;
+    const last = top + (count - 1) * stride;
+    const tolerance = Math.min(48, stride * .07);
+    if (start >= top - tolerance && start <= last + tolerance) {
+      const index = stageAt(start - top, stride, count);
+      const anchor = top + index * stride;
+      if (index + direction >= 0 && index + direction < count) {
+        active = anchor;
+        limit = anchor + direction * stride;
+        break;
+      }
+    } else if (direction > 0 && top > start) {
+      limit = Math.min(limit, top);
+    } else if (direction < 0 && last < start) {
+      limit = Math.max(limit, last);
+    }
+  }
+  return { limit, active };
+}
+
+export function dragPosition(stories: Story[], start: number, distance: number) {
+  if (!distance) return start;
+  const { limit } = bounds(stories, start, Math.sign(distance));
+  return distance > 0 ? Math.min(start + distance, limit) : Math.max(start + distance, limit);
+}
+
+export function swipeEnd(stories: Story[], start: number, distance: number, momentum = 0) {
+  if (!distance) return start;
+  const sign = Math.sign(distance);
+  const { active, limit } = bounds(stories, start, sign);
+  if (active !== undefined) return Math.abs(distance) >= 24 ? limit : active;
+  const drift = sign * Math.max(0, sign * momentum);
+  const end = start + distance + drift;
+  // Land cleanly when a gesture finishes just short of the next pinned panel.
+  return (limit - end) * sign < 64 ? limit : end;
+}

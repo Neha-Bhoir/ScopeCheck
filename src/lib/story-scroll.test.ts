@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { stageAt, stepTarget } from "./story-scroll";
+import { stageAt, stepTarget, dragPosition, swipeEnd } from "./story-scroll";
 
 test("scrolling into the story stops at Draft and reverses from Delivery", () => {
   expect(stepTarget(-80, 1700, 800)).toBe(0);
@@ -20,4 +20,40 @@ test("two-stage sign-off stops at the report and releases to pricing", () => {
   expect(stepTarget(700, -1000, 700, 2)).toBe(0);
   expect(stageAt(1600, 700, 2)).toBe(1);
   expect(stageAt(0, 0, 2)).toBe(0);
+});
+
+const stories = [
+  {top: 800, stride: 800, count: 4},
+  {top: 4000, stride: 800, count: 4},
+  {top: 8000, stride: 800, count: 2},
+];
+
+test("short swipes and hard flicks move one stage in either direction", () => {
+  for (const delta of [36, 180, 1500, 9500]) {
+    expect(swipeEnd(stories, 800, delta)).toBe(1600);
+    expect(swipeEnd(stories, 1600, -delta)).toBe(800);
+    expect(swipeEnd(stories, 4000, delta)).toBe(4800);
+    expect(swipeEnd(stories, 8000, delta)).toBe(8800);
+  }
+  expect(swipeEnd(stories, 800, 7)).toBe(800);
+  expect(swipeEnd(stories, 1600, -9)).toBe(1600);
+});
+
+test("finger drag follows the touch without passing the next stop", () => {
+  expect(dragPosition(stories, 100, 130)).toBe(230);
+  expect(dragPosition(stories, 100, 2000)).toBe(800);
+  expect(dragPosition(stories, 800, 2000)).toBe(1600);
+  expect(dragPosition(stories, 4800, -2000)).toBe(4000);
+});
+
+test("momentum stops at section entry and releases beyond its final stage", () => {
+  expect(swipeEnd(stories, 0, 410, 2400)).toBe(800);
+  expect(swipeEnd(stories, 3200, 120, 3000)).toBe(4000);
+  expect(swipeEnd(stories, 4000, -130, -3000)).toBe(3200);
+  expect(swipeEnd(stories, 8800, 100, 200)).toBe(9100);
+  expect(swipeEnd(stories, 10500, -9000)).toBe(8800);
+  expect(swipeEnd(stories, 6400, 110, 170)).toBe(6680);
+  expect(swipeEnd(stories, 800.4, 42)).toBe(1600);
+  expect(swipeEnd(stories, 794, 42)).toBe(1600);
+  expect(swipeEnd(stories, 825, -42)).toBeLessThan(800);
 });

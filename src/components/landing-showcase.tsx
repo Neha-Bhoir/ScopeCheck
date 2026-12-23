@@ -1,6 +1,6 @@
 "use client";
 
-import { StoryStops, useStory } from "./landing-scroll";
+import { useStory } from "./landing-scroll";
 import { Check, LockKeyhole, Plus, ArrowRight, MessageCircle } from "lucide-react";
 
 const stages = [
@@ -14,7 +14,6 @@ export function LandingShowcase(){
   const { track, index, choose } = useStory(stages.length);
   const [,title,copy] = stages[index];
   return <section ref={track} className="sc-scrub" id="workflow" data-story={stages.length}>
-    <StoryStops count={stages.length}/>
     <div className="sc-block sc-story">
     <div><p className="sc-label">Workflow · 0{index+1} / 04</p><h2 key={title}>{title}</h2><p>{copy}</p>
       <div className="sc-steps" role="group" aria-label="Workflow stages">

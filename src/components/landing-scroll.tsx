@@ -2,7 +2,7 @@
 
 import Lenis from "lenis";
 import { useEffect, useRef, useState } from "react";
-import { stageAt, stepTarget } from "../lib/story-scroll";
+import { dragPosition, stageAt, stepTarget, swipeEnd, type Story } from "../lib/story-scroll";
 
 function measure(section: HTMLElement) {
   const count = Number(section.dataset.story);
@@ -41,11 +41,6 @@ export function useStory(count: number) {
   return { track, index, choose };
 }
 
-export function StoryStops({ count }: { count: number }) {
-  return Array.from({length: count}, (_, i) =>
-    <span className="sc-stop" key={i} aria-hidden="true" style={{ top: (100 * i / count) + "%" }}/>);
-}
-
 export function LandingScroll() {
   useEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: no-preference)");
@@ -58,17 +53,69 @@ export function LandingScroll() {
       let lastStep = -Infinity;
       let direction = 0;
       let amount = 0;
+      let finger: {
+        x: number; y: number; start: number; stories: Story[];
+        lastY: number; time: number; speed: number; dragging: boolean;
+      } | undefined;
+      function cancelTouch() {
+        finger = undefined;
+      }
+      function touch(event: TouchEvent) {
+        if (event.touches.length > 1) {
+          cancelTouch();
+          return;
+        }
+        if (event.type === "touchstart") {
+          const point = event.touches[0];
+          if (!point || window.getSelection()?.isCollapsed === false) return;
+          const stories = sections.map(measure).filter(story => story.stride > 0);
+          if (!stories.length) return;
+          finger = {
+            x: point.clientX, y: point.clientY, start: window.scrollY, stories,
+            lastY: point.clientY, time: event.timeStamp, speed: 0, dragging: false,
+          };
+          return;
+        }
+        if (!finger) return;
+        const point = event.touches[0] ?? event.changedTouches[0];
+        if (!point) return;
+        const distance = finger.y - point.clientY;
+        if (event.type === "touchend") {
+          if (finger.dragging) {
+            const momentum = event.timeStamp - finger.time < 90 ? finger.speed * 165 : 0;
+            const end = swipeEnd(finger.stories, finger.start, distance, momentum);
+            glide(end, true);
+          }
+          cancelTouch();
+          return;
+        }
+        if (!event.cancelable || (!finger.dragging && Math.abs(point.clientX - finger.x) > Math.abs(distance))) {
+          cancelTouch();
+          return;
+        }
+        event.preventDefault();
+        finger.dragging = true;
+        const elapsed = Math.max(12, event.timeStamp - finger.time);
+        finger.speed = (finger.lastY - point.clientY) / elapsed;
+        finger.time = event.timeStamp;
+        finger.lastY = point.clientY;
+        // Follow the finger directly. Settle only once, on release.
+        engine.scrollTo(dragPosition(finger.stories, finger.start, distance), { immediate: true });
+      }
       const engine = new Lenis({
         autoRaf: true,
-        lerp: 0.115,
+        lerp: 0.082,
         syncTouch: false,
         virtualScroll({ event, deltaY, deltaX }) {
-          if (!(event instanceof WheelEvent)) return true;
+          if (!(event instanceof WheelEvent)) {
+            touch(event);
+            return false;
+          }
           if (!event.cancelable || event.ctrlKey || event.metaKey || event.shiftKey ||
               Math.abs(deltaX) >= Math.abs(deltaY)) return false;
           const now = performance.now();
           const sign = Math.sign(deltaY);
-          const burst = sign === direction && now - lastWheel < 155 && now - lastStep < 560;
+          const burst = sign === direction && now - lastWheel < 155 && (amount !== Infinity || now - lastStep < 650);
           direction = sign;
           lastWheel = now;
           if (!burst) amount = 0;
@@ -77,11 +124,12 @@ export function LandingScroll() {
             return false;
           }
           const position = engine.targetScroll;
+          const delta = sign * Math.min(Math.abs(deltaY), innerHeight * 1.2);
           // When a long gesture crosses several panels, stop at the nearest one.
           const ordered = sign > 0 ? sections : [...sections].reverse();
           for (const section of ordered) {
             const { top, stride, count } = measure(section);
-            const target = stepTarget(position - top, deltaY, stride, count);
+            const target = stepTarget(position - top, delta, stride, count);
             if (target === null) continue;
             event.preventDefault();
             amount += Math.abs(deltaY);
@@ -92,13 +140,19 @@ export function LandingScroll() {
             }
             return false;
           }
+          if (delta !== deltaY) {
+            event.preventDefault();
+            glide(position + delta);
+            return false;
+          }
           return true;
         },
       });
-      function glide(top: number) {
+      function glide(top: number, fromTouch = false) {
+        const screens = Math.min(1, Math.abs(top - window.scrollY) / innerHeight);
         engine.scrollTo(top, {
-          duration: 0.68,
-          easing: t => 1 - (1 - t) ** 4,
+          duration: fromTouch ? .26 + .38 * screens : .34 + .55 * screens,
+          easing: fromTouch ? t => t + t * t - t ** 3 : t => .5 - Math.cos(Math.PI * t) / 2,
           programmatic: false,
         });
       }
@@ -107,8 +161,21 @@ export function LandingScroll() {
         amount = 0;
         glide((event as CustomEvent<number>).detail);
       }
+      function explore(event: MouseEvent) {
+        if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const workflow = document.getElementById("workflow");
+        if (!workflow) return;
+        event.preventDefault();
+        if (location.hash !== "#workflow") history.pushState(null, "", "#workflow");
+        glide(window.scrollY + workflow.getBoundingClientRect().top);
+      }
+      const link = document.querySelector<HTMLAnchorElement>(".sc-scroll");
+      link?.addEventListener("click", explore);
+      window.addEventListener("touchcancel", cancelTouch);
       window.addEventListener("scope-step", jump);
       dispose = () => {
+        link?.removeEventListener("click", explore);
+        window.removeEventListener("touchcancel", cancelTouch);
         window.removeEventListener("scope-step", jump);
         engine.destroy();
       };

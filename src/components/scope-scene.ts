@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
-export function mountScene(root: HTMLElement) {
+export function mountScene(root: HTMLElement, reduced: boolean) {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
   if (!context) return;
@@ -18,13 +18,14 @@ export function mountScene(root: HTMLElement) {
   const metal = (color:number) => new T.MeshPhysicalMaterial({
     color, roughness:.26, metalness:.46, clearcoat:.85, clearcoatRoughness:.19,
   });
-  const dark = metal(0x202944), blue = metal(0x1646ff), top = metal(0x345cff);
-  const glow = new T.MeshBasicMaterial({color:0x739cff});
+  const surfaces = [0x202944, 0x1646ff, 0x202944, 0x345cff].map(metal);
+  const edges = surfaces.map(() => new T.MeshBasicMaterial({color:0x739cff}));
   const silver = new T.MeshStandardMaterial({color:0xffffff,emissive:0xb8d9ff,emissiveIntensity:.75});
-  const layers = [dark,blue,dark,top].map((material,i)=>{
+  const layers = surfaces.map((material,i)=>{
     const layer = new T.Group();
+    layer.renderOrder = i;
     layer.add(new T.Mesh(plate,material));
-    const strip = new T.Mesh(rim,i===3 ? silver : glow);
+    const strip = new T.Mesh(rim,i===3 ? silver : edges[i]);
     strip.position.y = -.12;
     layer.add(strip);
     stack.add(layer);
@@ -58,30 +59,44 @@ export function mountScene(root: HTMLElement) {
   gsap.registerPlugin(ScrollTrigger);
   const reflection = new T.PointLight(0x72baff,36,12);
   scene.add(reflection);
-  const pose = {x:0,y:0,spread:1.32,scroll:0,turn:-.52};
+  const pose = {x:0,y:0,scroll:0};
+  const arrivals = layers.map(() => ({ progress: reduced ? 1 : 0 }));
+  const materials = surfaces.map((surface, i) => [surface, i === 3 ? silver : edges[i]]);
+  materials.flat().forEach(material => { material.transparent = true; });
 
   const sweep = {value:0};
   function draw(){
     stack.rotation.order = "XYZ";
-    stack.rotation.set(.68+pose.y+pose.scroll*.27,-.68+pose.x+pose.scroll*.72+pose.turn,-.105);
+    stack.rotation.set(.68+pose.y+pose.scroll*.27,-.68+pose.x+pose.scroll*.72,-.105);
     layers.forEach((layer,i)=>{
-      layer.position.y=(i-1.5)*(.57+pose.scroll*.21)*pose.spread;
+      const progress = arrivals[i].progress;
+      layer.visible = progress > 0;
+      layer.position.y = (i-1.5)*(.57+pose.scroll*.21) + .36*(1-progress);
+      layer.scale.setScalar(.965 + .035*progress);
+      for (const material of materials[i]) material.opacity = Math.min(1, progress * 1.4);
       layer.rotation.y=(i-1.5)*(.055+pose.scroll*.14);
     });
     key.position.x = -3 + pose.x*24;
     reflection.position.set(-4+8*sweep.value+pose.x*26,3.8,1.1+pose.scroll*4);
     renderer.render(scene,camera);
   }
-  const resize = new ResizeObserver(()=>{
+  function fit(){
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
     renderer.setSize(root.clientWidth,root.clientHeight,false);
     draw();
-  });
+  }
+  // Compile the actual scene before starting the stagger, even on a cold GPU.
+  renderer.compile(scene,camera);
+  if (!reduced) arrivals[0].progress = .22;
+  fit();
+  const resize = new ResizeObserver(fit);
   resize.observe(root);
   root.append(canvas);
-  const intro = gsap.to(pose,{spread:1,turn:0,duration:1.55,ease:"power3.out",onUpdate:draw});
-  const shine = gsap.to(sweep,{value:1,duration:3.5,ease:"sine.inOut",onUpdate:draw});
-  const scroll = ScrollTrigger.create({trigger:root,start:"top 20%",end:"bottom top",onUpdate:self=>{
+  const intro = reduced ? null : gsap.to(arrivals,{
+    progress:1, duration:.72, stagger:.21, ease:"power2.out", onUpdate:draw,
+  });
+  const shine = reduced ? null : gsap.to(sweep,{value:1,delay:.66,duration:2.8,ease:"sine.inOut",onUpdate:draw});
+  const scroll = reduced ? null : ScrollTrigger.create({trigger:root,start:"top 20%",end:"bottom top",onUpdate:self=>{
     pose.scroll=self.progress;
     draw();
   }});
@@ -93,18 +108,21 @@ export function mountScene(root: HTMLElement) {
     gsap.to(pose,{x:x*.14,y:y*.14,duration:.65,overwrite:"auto",onUpdate:draw});
   }
   const reset=()=>tilt();
-  root.addEventListener("pointermove",tilt);
-  root.addEventListener("pointerleave",reset);
-  canvas.addEventListener("webglcontextlost",()=>canvas.remove());
+  if (!reduced) root.addEventListener("pointermove",tilt);
+  if (!reduced) root.addEventListener("pointerleave",reset);
+  canvas.addEventListener("webglcontextlost",()=>{
+    root.toggleAttribute("data-fallback", true);
+    canvas.remove();
+  });
   return ()=>{
     resize.disconnect();
     root.removeEventListener("pointermove",tilt);
     root.removeEventListener("pointerleave",reset);
-    shine.kill();
-    intro.kill();
-    scroll.kill();
+    shine?.kill();
+    intro?.kill();
+    scroll?.kill();
     gsap.killTweensOf(pose);
-    [plate,rim,tick,dark,blue,top,glow,silver].forEach(item=>item.dispose());
+    [plate,rim,tick,...surfaces,...edges,silver].forEach(item=>item.dispose());
     renderer.dispose();
     canvas.remove();
   };

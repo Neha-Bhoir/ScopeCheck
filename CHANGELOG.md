@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Moved the hero higher and removed the flat reload placeholder. The four 3D layers now settle in sequence, with a static stack for reduced motion.
+
 - Restored the original fixed hero ellipses. Highlights now follow their outlines, and a soft reflection crosses the headline with a pause between passes.
 
 - Added smooth landing page scrolling, a graphite scrollbar, animated orbital lines and an expandable FAQ. The pipeline and sign-off now advance on scroll with a reduced-motion layout.

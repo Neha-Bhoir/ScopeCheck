@@ -4,6 +4,33 @@
 
 Turn pasted requirements into a checklist, lock the original scope, and see what was delivered, missed, or added later.
 
+## Explore the workspace
+
+[Open the demo](https://scopecheckapp.netlify.app/demo) to explore four projects across Draft, Baseline Locked, In Delivery and Wrapped Up. The demo profile is read-only. This browser demo uses local parsing. For hosted AI and PDF extraction, use the demo sign-in on a configured deployment.
+
+1. **Draft** a checklist from chat or email, or add items manually. Review vague or conflicting wording and set Urgent, High or Medium priority.
+2. **Lock** the agreed checklist. Track completion against the original scope and record new requests separately. Readiness counts completed items out of all active items. Dropped items keep their reason.
+3. **Check delivery** in Projects and Analytics. See stage counts, original versus extra hours, weekly and monthly activity, and upcoming tasks. The bell shows dismissible in-app alerts, including delivery reminders.
+4. **Wrap up** after reviewing open items. Remaining open work is marked missed. Copy the Markdown summary or download JSON.
+
+| Feature | Free | Signed-in Pro demo |
+| --- | --- | --- |
+| Projects | 3 | Unlimited |
+| Manual checklist, local generation, baseline and readiness | Yes | Yes |
+| Hosted AI when configured | 5 successful generations per account | Shared service limits apply |
+| Templates | Browse | Use built-ins and save custom templates |
+| Change requests | View history | Create, approve or defer to Phase 2 |
+| Document import, hour estimates and cost impact | Locked | Included |
+| Exports | Markdown and JSON | Also CSV and printable sign-off |
+
+Pro is listed at ₹99. Checkout is unavailable. Signing in or trying the separate demo does not upgrade a Free account.
+
+## Install on mobile
+
+On Android, open the [live site](https://scopecheckapp.netlify.app/) in Chrome and select **⋮ → Add to Home screen → Install** when offered. On iPhone, open Safari and choose **Share → Add to Home Screen**. Settings also offers **Install app** in supported browsers.
+
+The home screen icon opens Projects or sign-in. The production service worker caches only an offline notice. The workspace needs internet access. Projects stay in the browser where you created them, so export important work before clearing site data. Background push is [planned](docs/mobile-app-plan.md).
+
 ## Run locally
 
 With Node.js 24 and npm, run these commands from the repository root.
@@ -19,6 +46,7 @@ Open [localhost:3000](http://localhost:3000).
 
 ```sh
 npm test
+npm run build
 ```
 
 ## Optional Gemini drafting
@@ -40,11 +68,26 @@ Hosted AI uses one server-side Gemini key. Free includes five successful AI gene
 
 ## ScopeCheck Pro deployment
 
-The workspace is at `/dashboard`. Use the one-click demo to explore four sample projects, including 14 hours of added scope. Free accounts can create up to three projects. Pro costs ₹99. Checkout is unavailable. Regular accounts stay Free, including accounts with a legacy simulated upgrade. The separate demo account has Pro access.
 
 Local development supports a private, ignored `.scopecheck-dev` account store. For production, set a stable server-only `SCOPECHECK_SESSION_SECRET` of at least 32 characters and `DATABASE_URL` for a PostgreSQL database. The application creates its account, AI trial, and rate-limit tables on first use. Use a TLS-enabled connection and grant table creation during initial setup. Use a separate database and secret for deploy previews. Existing projects and audit history are kept in the current browser and namespaced by account. Account records and hosted AI usage are server-side. A different browser will have its own project data.
 
 Scope health combines readiness with deductions for unresolved risks and added hours. The exact calculation is in `src/lib/pro.ts`. Audit history is local to the project workspace.
+
+## Accounts and email recovery
+
+Users can edit their profile, change their password or permanently delete their account in Settings. For recovery, enter the exact registered email address. The six-digit reset flow limits sends and incorrect guesses separately to three, with a 24-hour pause and a 60-second resend delay.
+
+To enable recovery, configure PostgreSQL and the session secret above. Set these server-only variables in the deployment environment and redeploy. Use a separate random reset secret of at least 32 characters and a verified sender.
+
+```dotenv
+PASSWORD_RESET_ENABLED=true
+PASSWORD_RESET_PROVIDER=brevo
+PASSWORD_RESET_SECRET=replace-with-a-private-random-secret
+PASSWORD_RESET_FROM=verified-sender@example.com
+BREVO_API_KEY=replace-with-private-transactional-key
+```
+
+For Resend, use `PASSWORD_RESET_PROVIDER=resend` and `RESEND_API_KEY` instead. Keep credentials out of Git and browser variables. See the [recovery design](docs/password-reset-plan.md).
 
 ## Architecture
 

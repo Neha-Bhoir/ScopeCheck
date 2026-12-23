@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### Mobile and workspace
+
+- Added browser installation, standalone launch, home screen icons and an offline notice. The service worker keeps account pages and API responses out of its cache.
+- Added bottom navigation, mobile Notes and Checklist views, touch-friendly forms and a compact delivery calendar that floats above the project dialog.
+- Aligned project, template and change actions beside the notification bell. Updated graphite menus, keyboard focus, scrollbars, plan cards and the upgrade dialog.
+- Added dismissible in-app reminders with account-specific read state. Background push remains planned.
+
+### Accounts and access
+
+- Added profile editing, password changes, permanent account deletion and email code recovery with resend and failed-attempt limits. Demo settings show a locked sample profile.
+- Enforced the three-project Free limit and removed simulated upgrades. The separate Pro demo includes four pipeline stages. Checkout remains unavailable.
+- Added a privacy page, clearer sign-in and plan comparison, and a browser-only demo fallback.
+
+### Drafting and delivery
+
+- Added manual entry, paragraph parsing, duplicate handling and vague or conflicting wording flags. Migrated older priorities to Urgent, High and Medium.
+- Added managed Gemini extraction, five successful Free generations per account, masking of recognized sensitive values, review of affected suggestions and local fallback.
+- Added four built-in templates, reusable custom templates and a cross-project change inbox with approval and Phase 2 deferral.
+- Added project progress and health, scope comparison, hour estimates, cost and delay impact, and audit history.
+- Added Analytics charts, activity summaries and upcoming checklist items. Added CSV and printable client sign-off alongside Markdown and JSON.
+- Added confirmed project deletion and wrap-up review of missed and dropped items.
+
+## Earlier milestones
+
+These entries describe earlier versions. See the README for current behavior.
+
 - Added four demo pipeline stages, readiness bars and health badges, project templates, the change-request inbox, optional cost and delay estimates, scope comparison, and wording prompts for vague requirements.
 
 - Added a browser-only demo fallback, refreshed the landing page and plan comparison, and added a privacy policy.

@@ -15,35 +15,36 @@ export function LandingShowcase(){
   const track = useRef<HTMLElement>(null);
   useEffect(() => {
     const section = track.current!;
-    let previous = -1;
     function sync() {
-      const distance = section.offsetHeight - window.innerHeight;
-      if (distance <= 0 || !media.matches) return;
+      const distance = section.offsetHeight - (section.firstElementChild as HTMLElement).offsetHeight;
+      if (distance <= 0) return;
       const offset = -section.getBoundingClientRect().top;
-      const step = Math.min(3, Math.max(0, Math.floor(offset * 4 / distance)));
-      if (previous !== step) select(step);
-      previous = step;
+      select(Math.min(stages.length - 1, Math.max(0, Math.floor(offset * stages.length / distance))));
     }
-    const media = matchMedia("(min-width: 960px) and (min-height: 740px) and (prefers-reduced-motion: no-preference)");
-    function refresh(){
-      previous = -1;
-      sync();
-    }
-    refresh();
-    media.addEventListener("change",refresh);
+    const observer = new ResizeObserver(sync);
+    observer.observe(section);
     window.addEventListener("scroll",sync,{passive:true});
     return ()=>{
-      media.removeEventListener("change",refresh);
+      observer.disconnect();
       window.removeEventListener("scroll",sync);
     };
   }, []);
+  function choose(step: number) {
+    select(step);
+    const section = track.current!;
+    const distance = section.offsetHeight - (section.firstElementChild as HTMLElement).offsetHeight;
+    if (distance <= 0) return;
+    // Keep the sticky preview in place and align scrolling with the selected stage.
+    const target = (step + 0.5) * distance / stages.length;
+    window.scrollBy({ top: section.getBoundingClientRect().top + target, behavior: "instant" });
+  }
   const [,title,copy] = stages[index];
   return <section ref={track} className="sc-scrub" id="workflow"><div className="sc-block sc-story">
     <div><p className="sc-label">Workflow</p><h2>{title}</h2><p>{copy}</p>
       <div className="sc-steps" role="group" aria-label="Workflow stages">
-        {stages.map(([label],i)=><button key={label} aria-pressed={index===i} onClick={()=>select(i)}>{label}</button>)}
+        {stages.map(([label],i)=><button key={label} aria-pressed={index===i} onClick={()=>choose(i)}>{label}</button>)}
       </div>
-      <button className="sc-next" onClick={()=>select((index+1)%4)}>{index===3?"Replay":"Next step"} <ArrowRight size={17}/></button>
+      <button className="sc-next" onClick={()=>choose((index+1)%stages.length)}>{index===3?"Replay":"Next step"} <ArrowRight size={17}/></button>
     </div>
     <div className="sc-preview" aria-live="polite">
       <div className="sc-note" key={index}><MessageCircle size={17}/>{index<2?"We need a homepage, login and contact form.":"Could we add dark mode too?"}</div>

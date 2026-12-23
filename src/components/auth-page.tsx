@@ -37,7 +37,7 @@ export function AuthPage({ mode: initialMode, proIntent = false, accountDeleted 
             ? <button type="button" onClick={() => setMode(initialMode)}>Create an account</button>
             : <Link href={(mode === "login" ? "/signup" : "/login") + (proIntent ? "?plan=pro" : "")}>{mode === "login" ? "Create an account" : "Sign in"}</Link>}</p>
         </div>
-        <footer className="auth-footer"><Link href="/privacy">Privacy policy</Link></footer>
+        <footer className="auth-footer"><Link href="/privacy">Privacy policy</Link>{mode === "signup" && <> · <Link href="/terms">Terms &amp; Conditions</Link></>}</footer>
       </section>
     </div>
   </main>;

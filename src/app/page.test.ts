@@ -2,13 +2,22 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import Home from "./page";
+import Contact from "./contact/page";
+import Terms from "./terms/page";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
-test("the landing page explains the scope workflow and includes both plans", () => {
+test("the only landing demo action belongs to navigation", () => {
   const html = renderToStaticMarkup(createElement(Home));
+  expect(html.match(/Try free demo account/g)).toHaveLength(1);
+  expect(html.split("</header>")[0]).toContain("Try free demo account");
+  for (const path of ["/login", "/signup", "/contact", "/terms", "/privacy", "https://github.com/Neha-Bhoir/ScopeCheck"])
+    expect(html).toContain('href="' + path + '"');
+  for (const text of ["Free", "₹99", "Draft", "Lock", "Change", "Delivery"]) expect(html).toContain(text);
+  expect(html).not.toContain("Common questions");
+});
 
-  expect(html).toContain("Keep project scope clear from kickoff to sign-off");
-  expect(html).toContain("Free and Pro");
-  expect(html).toContain("Try demo account");
+test("contact and terms expose support and privacy links", () => {
+  expect(renderToStaticMarkup(createElement(Contact))).toContain("mailto:nbhoir565@gmail.com");
+  expect(renderToStaticMarkup(createElement(Terms))).toContain('href="/privacy"');
 });

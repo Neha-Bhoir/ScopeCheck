@@ -5,6 +5,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
 import "./pro.css";
+import "./public-site.css";
 
 export const viewport = { themeColor: "#141416" };
 export const metadata: Metadata = {

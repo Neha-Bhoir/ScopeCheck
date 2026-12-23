@@ -1,26 +1,59 @@
 "use client";
 
-import Image from "next/image";
-import { useState } from "react";
-import { ArrowRight, CheckCircle2, Clock3, FileText, LockKeyhole } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Check, LockKeyhole, Plus, ArrowRight, MessageCircle } from "lucide-react";
 
 const stages = [
-  { label: "Brief to checklist", icon: FileText, image: "brief", heading: "Start with the message you already have", detail: "Paste an email or WhatsApp brief. Review the suggested items beside the original notes, clarify vague requests, and keep only what belongs in scope.", example: "“Can we add a login and a contact form with name and email?” becomes two editable requirements." },
-  { label: "Baseline lock", icon: LockKeyhole, image: "health", heading: "Save what the client agreed to", detail: "Set priorities and estimated hours before locking the baseline. Later changes are tracked separately, so the starting agreement stays easy to find.", example: "A 30-hour baseline stays visible even after a client asks for two more deliverables." },
-  { label: "Track changes", icon: Clock3, image: "health", heading: "See what late requests cost", detail: "Log additions with estimated hours and reasons. Track progress and unresolved risks, and see the history of dropped work.", example: "A new verification step and extra language support add 14 hours to the onboarding project." },
-  { label: "Client sign-off", icon: CheckCircle2, image: "signoff", heading: "Wrap up with a clear delivery record", detail: "Review open work before confirming. Use the final report to explain what shipped, what was missed, and what was dropped.", example: "Print a client sign-off or download a CSV for the handoff." },
+  ["Draft","Start with a message.","Turn a client brief into editable tasks. Check the wording before you commit."],
+  ["Lock","Agree on the baseline.","Lock the three agreed items. The original scope stays visible as the project evolves."],
+  ["Change","See the extra work.","A new request adds four hours. Keep it separate from the work you promised."],
+  ["Delivery","Show what shipped.","Three tasks done, one still open. Review outstanding work before sharing the sign-off report."],
 ];
 
-export function LandingShowcase() {
-  const [selected, setSelected] = useState(0);
-  const step = stages[selected];
-  return <div className="landing-showcase" data-reveal>
-    <div className="showcase-controls" role="group" aria-label="Workflow stages">
-      {stages.map(({ label, icon: Icon }, index) => <button type="button" key={label} aria-pressed={selected === index} aria-controls="workflow-detail" onClick={() => setSelected(index)}><Icon size={18} strokeWidth={1.5} />{label}</button>)}
+export function LandingShowcase(){
+  const [index,select] = useState(0);
+  const track = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const section = track.current!;
+    let previous = -1;
+    function sync() {
+      const distance = section.offsetHeight - window.innerHeight;
+      if (distance <= 0 || !media.matches) return;
+      const offset = -section.getBoundingClientRect().top;
+      const step = Math.min(3, Math.max(0, Math.floor(offset * 4 / distance)));
+      if (previous !== step) select(step);
+      previous = step;
+    }
+    const media = matchMedia("(min-width: 960px) and (min-height: 740px) and (prefers-reduced-motion: no-preference)");
+    function refresh(){
+      previous = -1;
+      sync();
+    }
+    refresh();
+    media.addEventListener("change",refresh);
+    window.addEventListener("scroll",sync,{passive:true});
+    return ()=>{
+      media.removeEventListener("change",refresh);
+      window.removeEventListener("scroll",sync);
+    };
+  }, []);
+  const [,title,copy] = stages[index];
+  return <section ref={track} className="sc-scrub" id="workflow"><div className="sc-block sc-story">
+    <div><p className="sc-label">Workflow</p><h2>{title}</h2><p>{copy}</p>
+      <div className="sc-steps" role="group" aria-label="Workflow stages">
+        {stages.map(([label],i)=><button key={label} aria-pressed={index===i} onClick={()=>select(i)}>{label}</button>)}
+      </div>
+      <button className="sc-next" onClick={()=>select((index+1)%4)}>{index===3?"Replay":"Next step"} <ArrowRight size={17}/></button>
     </div>
-    <article className="showcase-detail" id="workflow-detail" aria-live="polite">
-      <div><h3>{step.heading}</h3><p>{step.detail}</p><p className="showcase-example">{step.example}</p><button type="button" className="landing-text-link" onClick={() => setSelected((selected + 1) % stages.length)}>{selected === stages.length - 1 ? "Back to the brief" : "Next step"} <ArrowRight size={16} /></button></div>
-      <Image src={`/images/${step.image}.svg`} width={400} height={208} alt={`ScopeCheck preview for ${step.label.toLowerCase()}`} />
-    </article>
-  </div>;
+    <div className="sc-preview" aria-live="polite">
+      <div className="sc-note" key={index}><MessageCircle size={17}/>{index<2?"We need a homepage, login and contact form.":"Could we add dark mode too?"}</div>
+      <div className="sc-sheet" data-locked={index>0}>
+        <strong>{index>0 && <LockKeyhole size={15}/>}{index>0?"Original scope":"Draft checklist"}</strong>
+        {["Homepage","Login","Contact form"].map(task=><div key={task}><i>{index===3 && <Check size={15}/>}</i>{task}</div>)}
+      </div>
+      {index>=2 && <div className="sc-extra"><Plus size={16}/>Dark mode <span>Added · +4 h</span></div>}
+      {index===3 && <div className="sc-ready"><progress value={75} max={100} aria-label="Readiness"/>75% ready</div>}
+      <small>Sample project · Your projects stay in this browser.</small>
+    </div>
+  </div></section>;
 }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Redesigned the homepage with a reactive 3D checkmark, a four-stage scope walkthrough, reduced-motion fallback and one demo entry in navigation. Added Contact, Terms, GitHub links and a shared privacy layout. Refined workspace project cards.
+
 ### Mobile and workspace
 
 - Added browser installation, standalone launch, home screen icons and an offline notice. The service worker keeps account pages and API responses out of its cache.

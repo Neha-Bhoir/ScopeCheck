@@ -4,6 +4,8 @@
 
 Turn pasted requirements into a checklist, lock the original scope, and see what was delivered, missed, or added later.
 
+[Explore the interactive workflow](https://scopecheckapp.netlify.app/#workflow) · [Contact us](https://scopecheckapp.netlify.app/contact) · [Terms & Conditions](https://scopecheckapp.netlify.app/terms) · [Privacy](https://scopecheckapp.netlify.app/privacy)
+
 ## Explore the workspace
 
 [Open the demo](https://scopecheckapp.netlify.app/demo) to explore four projects across Draft, Baseline Locked, In Delivery and Wrapped Up. The demo profile is read-only. This browser demo uses local parsing. For hosted AI and PDF extraction, use the demo sign-in on a configured deployment.

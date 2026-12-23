@@ -6,7 +6,7 @@ Turn pasted requirements into a checklist, lock the original scope, and see what
 
 [Explore the interactive workflow](https://scopecheckapp.netlify.app/#workflow) · [Contact us](https://scopecheckapp.netlify.app/contact) · [Terms & Conditions](https://scopecheckapp.netlify.app/terms) · [Privacy](https://scopecheckapp.netlify.app/privacy)
 
-Try the [sample pipeline](https://scopecheckapp.netlify.app/#pipeline), adjust [extra hours](https://scopecheckapp.netlify.app/#impact) and compare the original agreement with a client sign-off. These examples use fictional data.
+Scroll through the four stages of the [sample pipeline](https://scopecheckapp.netlify.app/#pipeline), adjust [extra hours](https://scopecheckapp.netlify.app/#impact) and compare the original agreement with a [client sign-off](https://scopecheckapp.netlify.app/#handoff). [Frequently asked questions](https://scopecheckapp.netlify.app/#faq) cover drafting, plans, storage and exports. These examples use fictional data.
 
 ## Explore the workspace
 

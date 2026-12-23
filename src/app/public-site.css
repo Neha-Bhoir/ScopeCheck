@@ -131,25 +131,42 @@ html:has(.sc-site),body:has(.sc-site){background:#090a0e}
   .sc-header summary{padding-inline:0;font-size:13px}
 }
 @media(prefers-reduced-motion:no-preference){
-  html:has(.sc-site){scroll-behavior:smooth}
+  html:has(.sc-site):not(.lenis){scroll-behavior:smooth}
   .sc-story:has(button:first-child[aria-pressed=true]) .sc-sheet div{animation-name:sc-draft;animation-timeline:view();animation-range:entry 0% entry 100%}
   @keyframes sc-draft{from{opacity:0;transform:translate(18px,16px) rotate(3deg)}}
 }
+.sc-current,.sc-handoff-state{display:none}
+.sc-static{display:grid;gap:52px}
 .sc-scrub{position:relative}
 .sc-stop{display:none}
 @media(prefers-reduced-motion:no-preference) and (min-height:620px) and (min-width:741px),
        (prefers-reduced-motion:no-preference) and (min-height:690px) and (max-width:740px){
   .sc-scrub{height:400svh}
-  .sc-scrub .sc-story{position:sticky;top:0;height:100svh;padding-block:16px}
+  .sc-scrub[data-story="2"]{height:200svh}
+  .sc-scrub>.sc-block{position:sticky;top:0;height:100svh;padding-block:16px}
+  .sc-gallery{display:grid;align-content:center}
+  .sc-gallery .sc-board{margin-top:2svh}
+  .sc-gallery .sc-project-detail{padding:4svh 0 0}
+  .sc-gallery .sc-dial{width:min(22svh,19vw,210px)}
+  .sc-gallery h2{margin:1.6svh 0;font-size:clamp(32px,min(6vw,7svh),74px)}
+  .sc-gallery .sc-board button{padding:clamp(14px,2.6svh,32px)}
+  .sc-gallery .sc-board svg{margin-bottom:1.5svh}
+  .sc-handoff .sc-current,.sc-handoff .sc-handoff-state{display:block}
+  .sc-handoff .sc-static{display:none}
+  .sc-handoff .sc-paper{min-height:330px}
+  .sc-handoff .sc-paper div{padding:12px 0}
   .sc-stop{display:block;position:absolute;top:0;width:1px;height:1px;pointer-events:none}
-  .sc-stop:nth-child(2){top:25%}
-  .sc-stop:nth-child(3){top:50%}
-  .sc-stop:nth-child(4){top:75%}
   @media(pointer:coarse){
     html:has(.sc-scrub){scroll-snap-type:y proximity}
     .sc-stop{scroll-snap-align:start;scroll-snap-stop:always}
   }
   @media(max-width:740px){
+    .sc-gallery .sc-dial{width:105px}
+    .sc-gallery .sc-board button{padding:14px}
+    .sc-gallery .sc-project-detail{min-height:160px}
+    .sc-handoff{align-content:center;gap:24px}
+    .sc-handoff h2{font-size:clamp(30px,7vw,38px);margin:14px 0}
+    .sc-handoff .sc-paper{min-height:290px}
     .sc-scrub .sc-story{align-content:center;gap:10px}
     .sc-scrub .sc-story h2{font-size:clamp(25px,7vw,36px);margin:8px 0}
     .sc-scrub .sc-story p:not(.sc-label){font-size:14px;line-height:1.4}
@@ -197,7 +214,7 @@ html:has(.sc-site),body:has(.sc-site){background:#090a0e}
   .sc-board button{padding:14px}
   .sc-board span,.sc-request span,.sc-paper div span{font-size:12px}
   .sc-feature{grid-template-columns:100%;gap:32px}
-  .sc-handoff .sc-paper{order:2}
+  .sc-handoff .sc-documents{order:2}
   .sc-feature p:not(.sc-label),.sc-estimate,.sc-paper div,.sc-project-detail p:not(.sc-label){font-size:14px}
 }
 @media(prefers-reduced-motion:no-preference){
@@ -208,4 +225,58 @@ html:has(.sc-site),body:has(.sc-site){background:#090a0e}
     .sc-feature>div,.sc-gallery .sc-board button,.sc-plans article{animation:sc-lift linear both;animation-timeline:view();animation-range:entry 0% entry 80%}
     @keyframes sc-lift{from{opacity:.3;transform:translateY(48px)}}
   }
+}
+
+/* Shared scroll and motion treatment for the public pages. */
+html:has(.sc-site){scrollbar-color:#53688f #0c0f17;scrollbar-width:thin}
+@supports selector(::-webkit-scrollbar){
+  html:has(.sc-site){scrollbar-width:auto;scrollbar-color:auto}
+  html:has(.sc-site)::-webkit-scrollbar{width:9px}
+  html:has(.sc-site)::-webkit-scrollbar-track{background:#0c0f17}
+  html:has(.sc-site)::-webkit-scrollbar-thumb{background:linear-gradient(#526484,#779eff);border:2px solid #0c0f17;border-radius:20px}
+  html:has(.sc-site)::-webkit-scrollbar-thumb:hover{background:#97b7ff}
+}
+html.lenis:has(.sc-site){scroll-behavior:auto}
+.sc-art:before,.sc-art:after{
+  border-color:#8aaeff44;
+  border-top-color:#91b5ff94;
+  border-left-color:#5c8bff75;
+  box-shadow:0 -4px 24px #3569fe0c;
+  pointer-events:none;
+}
+.sc-art:after{border-top-color:#82afffbb;opacity:.72}
+.sc-feature.sc-handoff p.sc-handoff-state{margin-top:24px;color:#9cbbfe;font-size:14px;font-variant-numeric:tabular-nums}
+.sc-questions{display:grid;grid-template-columns:4fr 5fr;gap:7%}
+.sc-questions h2{font-size:clamp(38px,4.6vw,66px)}
+.sc-questions details{border-bottom:1px solid var(--line)}
+.sc-questions details:first-child{border-top:1px solid var(--line)}
+.sc-questions summary{display:flex;align-items:center;justify-content:space-between;gap:18px;list-style:none;padding:24px 0;font-size:clamp(16px,1.5vw,22px);letter-spacing:-.025em}
+.sc-questions summary::-webkit-details-marker{display:none}
+.sc-questions summary svg{flex:none;color:#94b6ff}
+.sc-questions details[open] summary{color:#b2cbff}
+.sc-questions details[open] svg{transform:rotate(45deg)}
+.sc-questions details p{color:var(--muted);max-width:58ch;line-height:1.75;padding:0 30px 26px 0}
+.sc-board button[aria-pressed=true]{box-shadow:inset 0 0 24px #618bff14,0 12px 36px #1144dd17}
+.sc-gallery .sc-project-detail>div:last-child{width:min(45vw,430px)}
+@media(max-width:800px){
+  .sc-questions{grid-template-columns:100%;gap:26px}
+  .sc-questions h2{margin:18px 0}
+  .sc-questions summary{padding:20px 0}
+  .sc-questions details p{padding-right:8px}
+}
+@media(min-width:741px) and (max-width:800px){
+  .sc-gallery .sc-board{grid-template-columns:repeat(4,1fr)}
+  .sc-handoff{grid-template-columns:1fr 1fr}
+}
+@media(prefers-reduced-motion:no-preference){
+  .sc-art:before{animation:sc-orbit 28s linear infinite}
+  .sc-art:after{animation:sc-counter-orbit 37s linear infinite}
+  @keyframes sc-orbit{from{transform:rotate(-32deg)}to{transform:rotate(328deg)}}
+  @keyframes sc-counter-orbit{from{transform:rotate(-37deg)}to{transform:rotate(-397deg)}}
+  .sc-questions summary svg{transition:transform .32s ease}
+  .sc-questions details[open] p,.sc-story h2,.sc-project-detail{animation:sc-enter .48s cubic-bezier(.18,.8,.3,1)}
+  .sc-board button{transition:background-color .4s,border-color .4s,box-shadow .4s,transform .4s}
+  .sc-board button[aria-pressed=true]{transform:translateY(-5px)}
+  .sc-handoff .sc-current .sc-paper{animation:sc-sign .65s cubic-bezier(.22,.85,.2,1)}
+  @keyframes sc-sign{from{opacity:.35;transform:perspective(950px) translateY(16px) rotateY(-14deg)}}
 }

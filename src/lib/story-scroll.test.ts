@@ -13,3 +13,11 @@ test("one wheel gesture moves only one step and releases both ends", () => {
   expect(stageAt(-40,800)).toBe(0);
   expect(stageAt(2399.7,800)).toBe(3);
 });
+
+test("two-stage sign-off stops at the report and releases to pricing", () => {
+  expect(stepTarget(0, 1900, 700, 2)).toBe(700);
+  expect(stepTarget(700, 120, 700, 2)).toBeNull();
+  expect(stepTarget(700, -1000, 700, 2)).toBe(0);
+  expect(stageAt(1600, 700, 2)).toBe(1);
+  expect(stageAt(0, 0, 2)).toBe(0);
+});

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowDown, ArrowUpRight, Check, Gem } from "lucide-react";
 import { PublicFooter, PublicHeader } from "../components/public-shell";
 import { LandingMotion } from "../components/landing-motion";
+import { LandingExamples } from "../components/landing-examples";
 import { LandingShowcase } from "../components/landing-showcase";
 import { proPrice } from "../lib/access";
 
@@ -23,6 +24,7 @@ export default function Home() {
         <a className="sc-scroll" href="#workflow"><ArrowDown size={17}/> Scroll to explore</a>
       </section>
       <LandingShowcase/>
+      <LandingExamples/>
       <section id="pricing" className="sc-block">
         <p className="sc-label">Pricing</p><h2>Choose your plan.</h2>
         <div className="sc-plans">

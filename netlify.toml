@@ -1,0 +1,3 @@
+[build.environment]
+  # The verified sender is also the intentionally published Contact address.
+  SECRETS_SCAN_OMIT_KEYS = "PASSWORD_RESET_FROM"

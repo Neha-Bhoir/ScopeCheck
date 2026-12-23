@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a scroll-through walkthrough, interactive sample pipeline, cost and time slider, and before/after handoff preview. Fixed Netlify deployments blocked by the intentionally public contact address.
+
 - Redesigned the homepage with a reactive 3D checkmark, a four-stage scope walkthrough, reduced-motion fallback and one demo entry in navigation. Added Contact, Terms, GitHub links and a shared privacy layout. Refined workspace project cards.
 
 ### Mobile and workspace

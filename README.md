@@ -6,6 +6,8 @@ Turn pasted requirements into a checklist, lock the original scope, and see what
 
 [Explore the interactive workflow](https://scopecheckapp.netlify.app/#workflow) · [Contact us](https://scopecheckapp.netlify.app/contact) · [Terms & Conditions](https://scopecheckapp.netlify.app/terms) · [Privacy](https://scopecheckapp.netlify.app/privacy)
 
+Try the [sample pipeline](https://scopecheckapp.netlify.app/#pipeline), adjust [extra hours](https://scopecheckapp.netlify.app/#impact) and compare the original agreement with a client sign-off. These examples use fictional data.
+
 ## Explore the workspace
 
 [Open the demo](https://scopecheckapp.netlify.app/demo) to explore four projects across Draft, Baseline Locked, In Delivery and Wrapped Up. The demo profile is read-only. This browser demo uses local parsing. For hosted AI and PDF extraction, use the demo sign-in on a configured deployment.
@@ -88,6 +90,8 @@ PASSWORD_RESET_SECRET=replace-with-a-private-random-secret
 PASSWORD_RESET_FROM=verified-sender@example.com
 BREVO_API_KEY=replace-with-private-transactional-key
 ```
+
+The Netlify configuration excludes only the public sender address (`PASSWORD_RESET_FROM`) from secret scanning because it is also listed on the Contact page. Use a public email address for this setting. Keep all credentials separate.
 
 For Resend, use `PASSWORD_RESET_PROVIDER=resend` and `RESEND_API_KEY` instead. Keep credentials out of Git and browser variables. See the [recovery design](docs/password-reset-plan.md).
 

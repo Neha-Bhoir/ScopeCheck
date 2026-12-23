@@ -13,7 +13,7 @@ test("the only landing demo action belongs to navigation", () => {
   expect(html.split("</header>")[0]).toContain("Try free demo account");
   for (const path of ["/login", "/signup", "/contact", "/terms", "/privacy", "https://github.com/Neha-Bhoir/ScopeCheck"])
     expect(html).toContain('href="' + path + '"');
-  for (const text of ["Free", "₹99", "Draft", "Lock", "Change", "Delivery"]) expect(html).toContain(text);
+  for (const text of ["Free", "₹99", "Draft", "Lock", "Change", "Delivery", "Four projects. One view.", "Extra hours", "Preview sign-off"]) expect(html).toContain(text);
   expect(html).not.toContain("Common questions");
 });
 

@@ -60,24 +60,18 @@ export function mountScene(root: HTMLElement, reduced: boolean) {
   const reflection = new T.PointLight(0x72baff,36,12);
   scene.add(reflection);
   const pose = {x:0,y:0,scroll:0};
-  const landingSeconds = 1.1;
-  const pauseSeconds = .2;
-  const interval = landingSeconds + pauseSeconds;
-  const arrivals = layers.map(() => ({ progress: reduced ? 1 : 0 }));
-  const materials = surfaces.map((surface, i) => [surface, i === 3 ? silver : edges[i]]);
-  materials.flat().forEach(material => { material.transparent = true; });
+  const restingGap = .57;
+  const spacing = { gap: reduced ? restingGap : 1.16 };
+  const center = (layers.length - 1) / 2;
 
   const sweep = {value:0};
   function draw(){
     stack.rotation.order = "XYZ";
     stack.rotation.set(.68+pose.y+pose.scroll*.27,-.68+pose.x+pose.scroll*.72,-.105);
     layers.forEach((layer,i)=>{
-      const progress = arrivals[i].progress;
-      layer.visible = progress > 0;
-      layer.position.y = (i-1.5)*(.57+pose.scroll*.21) + .72*(1-progress);
-      layer.scale.setScalar(.965 + .035*progress);
-      for (const material of materials[i]) material.opacity = T.MathUtils.smoothstep(progress, 0, .78);
-      layer.rotation.y=(i-1.5)*(.055+pose.scroll*.14);
+      // A shared gap keeps all three spaces equal as the outer plates move further.
+      layer.position.y = (i - center) * (spacing.gap + pose.scroll * .21);
+      layer.rotation.y = (i - center) * pose.scroll * .14;
     });
     key.position.x = -3 + pose.x*24;
     reflection.position.set(-4+8*sweep.value+pose.x*26,3.8,1.1+pose.scroll*4);
@@ -88,18 +82,17 @@ export function mountScene(root: HTMLElement, reduced: boolean) {
     renderer.setSize(root.clientWidth,root.clientHeight,false);
     draw();
   }
-  // Compile the actual scene before starting the stagger, even on a cold GPU.
+  // Render the entire open stack before starting the shared movement.
   renderer.compile(scene,camera);
-  if (!reduced) arrivals[0].progress = .22;
   fit();
   const resize = new ResizeObserver(fit);
   resize.observe(root);
   root.append(canvas);
-  const intro = reduced ? null : gsap.to(arrivals,{
-    progress:1, duration:landingSeconds, stagger:interval, ease:"sine.inOut", onUpdate:draw,
+  const intro = reduced ? null : gsap.to(spacing,{
+    gap:restingGap, duration:1.6, ease:"sine.inOut", onUpdate:draw,
   });
   const shine = reduced ? null : gsap.to(sweep,{
-    value:1, delay:interval * (layers.length - 1), duration:2.8, ease:"sine.inOut", onUpdate:draw,
+    value:1, duration:2.3, ease:"sine.inOut", onUpdate:draw,
   });
   const scroll = reduced ? null : ScrollTrigger.create({trigger:root,start:"top 20%",end:"bottom top",onUpdate:self=>{
     pose.scroll=self.progress;

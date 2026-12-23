@@ -9,9 +9,9 @@
 
 ## 2. Installable web app (PWA)
 
-Use the existing Next.js application for the first mobile release. Add a web app manifest, standalone display mode, theme color, 192px and 512px app icons, maskable and Apple touch icons, and an explicit install action where browser support allows it. Explain Home Screen installation on iOS without forcing a prompt.
+ScopeCheck installs directly from the HTTPS site. In Android Chrome open the menu, select Add to Home screen and choose Install when offered. Settings also offers Install app when the browser supplies an install prompt. On iPhone use Safari, Share, Add to Home Screen.
 
-Add a versioned service worker. Cache only public static assets and a safe offline screen. Never cache account API responses, signed-in HTML, project details, AI requests, or password recovery responses. Clearly explain when a feature requires internet access. Existing account-scoped browser data remains available under the same origin; installing the app does not create cross-device sync.
+The standalone app opens /dashboard or redirects to login. The production service worker caches only a generic offline screen. Workspace access requires internet. Installation does not sync browser-local projects across browsers or devices.
 
 ## 3. Device notifications
 
@@ -21,23 +21,18 @@ Add authenticated subscription, update and unsubscribe endpoints, a server-side 
 
 Start with upcoming delivery, due today and overdue reminders. Avoid push notifications for routine checklist changes. iOS/iPadOS Web Push requires a Home Screen web app on supported versions. Test permission denial, unavailable browser support, expired subscription and isolated accounts. Do not enable background push on production before these checks pass.
 
-## 4. Android APK (optional distribution)
-
-A browser Home Screen shortcut installs the web app using the browser's installation flow. It does not produce a downloadable APK. If an APK or Play Store listing is needed, package the verified PWA using an Android Trusted Web Activity. Build a signed APK for Android testing (and an AAB for Play Store distribution if requested), configure Digital Asset Links at `/.well-known/assetlinks.json`, and verify notifications and launch behavior on actual devices. Keep the signing key outside the repository.
-
 ## Verification and rollout
 
 ### Workspace polish verification
 
-Local browser checks at desktop, 320px, 390px and 768px verified the action row, bottom navigation, template creation, project creation, baseline locking, checklist completion, change-request creation, notification dismissal, analytics, settings, wrap-up and Markdown copy using synthetic demo data. The sign-in and signup layouts were reviewed on a phone-sized viewport; the locally disabled recovery page was also checked. Hardware install and background push validation are pending the PWA and Web Push stages.
+Local browser checks at desktop, 320px, 390px and 768px verified the action row, bottom navigation, template creation, project creation, baseline locking, checklist completion, change-request creation, notification dismissal, analytics, settings, wrap-up and Markdown copy using synthetic demo data. The sign-in and signup layouts were reviewed on a phone-sized viewport; the locally disabled recovery page was also checked. Physical device installation and background push validation remain pending.
 
 - Run Vitest and the Next.js production build for each phase.
 - Test responsive navigation and project lifecycle using synthetic accounts; preserve Free/Pro restrictions and browser data isolation.
 - Test install, standalone mode, offline behavior, push permissions, delivery and deep links on Android Chrome and iOS Safari/Home Screen. Desktop browser emulation can verify layout but cannot establish actual OS installation or notification delivery.
-- Deploy the workspace polish first, then the installable web app, then background notifications, and only then produce the optional Android package.
+- Deploy the workspace polish first, then the installable web app, then background notifications.
 
 ## References
 
 - [Next.js PWA guide](https://nextjs.org/docs/app/guides/progressive-web-apps)
 - [Web Push for iOS and iPadOS Home Screen apps](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
-- [Android Trusted Web Activity](https://developer.chrome.com/docs/android/trusted-web-activity)

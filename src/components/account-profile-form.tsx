@@ -7,6 +7,7 @@ import { demoProfile, emptyProfile, validateProfile, type AccountProfile } from 
 import { clearLocalAccountData, notifyAccountDeleted } from "../lib/account-storage";
 import { accountRequest } from "./account-controls";
 import { ChangePassword } from "./change-password";
+import { InstallCard } from "./app-installer";
 
 export function AccountProfileForm({ accountId, email, profile, demo, planSection }: {
   accountId: string; email: string; profile?: AccountProfile; demo: boolean; planSection?: ReactNode;
@@ -99,6 +100,7 @@ export function AccountProfileForm({ accountId, email, profile, demo, planSectio
       </form>
     </section>
     {planSection}
+    <InstallCard />
     {demo ? <section className="pro-card account-security-card"><div className="account-settings-row"><div><h2>Password</h2><p className="pro-muted">Manage your sign-in credentials.</p></div><div className="demo-security-actions"><button type="button" className="pro-button secondary" onClick={() => demoDialog.current?.showModal()}><KeyRound size={16} /> Change password <LockKeyhole size={14} /></button><button type="button" className="pro-control demo-forgot" onClick={() => demoDialog.current?.showModal()}>Forgot password?</button></div></div></section> : <ChangePassword />}
     <section className="pro-card account-danger-card">
       <div className="account-settings-row"><div><h2>Delete account</h2><p className="pro-muted">Permanently delete your account and this browser’s projects. Export any work first.</p></div>

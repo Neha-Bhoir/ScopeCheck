@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Columns3, FileChartColumn, Gem, Infinity as InfinityIcon, Inbox, LayoutDashboard, LayoutTemplate, Layers3, Plus, Settings, Sparkles, SquareCheck } from "lucide-react";
+import { Columns3, FileChartColumn, Gem, Infinity as InfinityIcon, Inbox, LayoutDashboard, LayoutTemplate, Layers3, Menu, Plus, Settings, Sparkles, SquareCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { editableCopy, applyProjectAction, createProject, createProjectFromTemplate, type Project, type ProjectAction, type ProjectData } from "../lib/projects";
 import { draftChecklist } from "../lib/draftChecklist";
@@ -25,6 +25,7 @@ import type { AccountProfile } from "../lib/account-profile";
 import { WorkspaceAccountMenu } from "./workspace-account-menu";
 import { accountDeletionSignalKey, clearLocalAccountData } from "../lib/account-storage";
 import { DeliveryDatePicker } from "./delivery-date-picker";
+import { ChangeDialog, TemplateDialog } from "./workspace-dialogs";
 
 type WorkspaceAccount = { id: string; email: string; plan: "free" | "pro"; demo: boolean; profile?: Pick<AccountProfile, "firstName" | "lastName"> };
 const links = [[LayoutDashboard, "Overview", "/dashboard?view=list"], [Columns3, "Projects", "/dashboard"], [LayoutTemplate, "Templates", "/dashboard?view=templates"], [Inbox, "Change Requests", "/dashboard?view=changes"], [FileChartColumn, "Analytics", "/dashboard?view=reports"], [Settings, "Settings", "/settings"]] as const;
@@ -188,8 +189,9 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   const currentTarget = settings ? "/settings" : projectId ? "/dashboard" : section ? `/dashboard?view=${section}` : reports ? "/dashboard?view=reports" : initialView === "list" ? "/dashboard?view=list" : "/dashboard";
   const screenKey = projectId ? `project:${projectId}` : profilePage ? "/profile" : currentTarget;
   useEffect(() => { setSectionError(""); }, [screenKey]);
+  const navigationHref = (target: string) => localDemo ? (target === "/settings" ? "/demo?view=settings" : target.replace("/dashboard", "/demo")) : target;
   const navigation = links.map(([Icon, label, target]) => (
-    <Link key={target} href={localDemo ? (target === "/settings" ? "/demo?view=settings" : target.replace("/dashboard", "/demo")) : target}
+    <Link key={target} href={navigationHref(target)}
       onClick={() => { if (mobileMenu.current) mobileMenu.current.open = false; }}
       aria-current={target === currentTarget ? "page" : undefined}>
       <Icon size={18} strokeWidth={1.5} />{label}
@@ -207,7 +209,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     <aside className="workspace-sidebar">
       <Link href="/" className="pro-brand"><SquareCheck size={20} strokeWidth={1.5} />ScopeCheck</Link>
       <nav aria-label="Workspace" className="workspace-desktop-nav">{navigation}</nav>
-      <details ref={mobileMenu} className="workspace-mobile-nav"><summary>Workspace menu</summary><div className="workspace-drawer"><nav aria-label="Mobile workspace">{navigation}</nav><div className="workspace-drawer-profile"><PlanCard account={account} count={data ? projects.length : null} /><WorkspaceAccountMenu email={account.email} profile={account.profile} demo={account.demo} localDemo={localDemo} onNavigate={() => { if (mobileMenu.current) mobileMenu.current.open = false; }} /></div></div></details>
+      <details ref={mobileMenu} className="workspace-mobile-nav"><summary><Menu size={19} aria-hidden="true" /> Menu</summary><div className="workspace-drawer"><nav aria-label="Mobile workspace">{navigation}</nav><div className="workspace-drawer-profile"><PlanCard account={account} count={data ? projects.length : null} /><WorkspaceAccountMenu email={account.email} profile={account.profile} demo={account.demo} localDemo={localDemo} onNavigate={() => { if (mobileMenu.current) mobileMenu.current.open = false; }} /></div></div></details>
       <div className="workspace-profile">
         <PlanCard account={account} count={data ? projects.length : null} />
         <WorkspaceAccountMenu email={account.email} profile={account.profile} demo={account.demo} localDemo={localDemo} />
@@ -221,6 +223,15 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
           title={!canAddProject(pro, projects.length) ? "Free plan allows up to three projects. Upgrade or delete a project to make room." : undefined}
           onClick={() => { setFormError(""); dialog.current?.showModal(); }}><Plus size={16} strokeWidth={1.5} /> {!canAddProject(pro, projects.length) ? "Project limit reached" : "New project"}</button>}
       </div>}
+      {section === "templates" && data && <div className="workspace-top workspace-section-action">{pro ? <TemplateDialog onSave={(template) => {
+        persist((current) => saveTemplate(current, template, pro));
+        setSectionError("");
+      }} /> : <UpgradeButton feature="Create template" />}</div>}
+      {section === "changes" && data && <div className="workspace-top workspace-section-action">{pro ? <ChangeDialog projects={projects} onCreate={(id, action) => {
+        const error = runAction(id, action);
+        setSectionError("");
+        return error;
+      }} /> : <ProLock label="New change request" />}</div>}
       <NotificationCenter accountId={account.id} projects={projects} pro={pro} ready={data !== null} onOpen={openNotification} />
       </header>
       <div key={screenKey} className="workspace-screen">
@@ -229,17 +240,8 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       {!data && <p role="status" className="pro-muted">Loading projects…</p>}
       {data && !projectId && section === "templates" && <Templates pro={pro} error={sectionError} custom={data.templates ?? []}
         onCreate={(id) => useTemplate(() => createProjectFromTemplate(id))}
-        onUseCustom={(template) => useTemplate(() => instantiateTemplate(template))}
-        onSave={(template) => {
-          persist((current) => saveTemplate(current, template, pro));
-          setSectionError("");
-        }} />}
+        onUseCustom={(template) => useTemplate(() => instantiateTemplate(template))} />}
       {data && !projectId && section === "changes" && <ChangeInbox pro={pro} projects={projects} projectUrl={projectUrl} error={sectionError}
-        onCreate={(id, action) => {
-          const error = runAction(id, action);
-          setSectionError("");
-          return error;
-        }}
         onReview={(projectId, id, decision) => setSectionError(runAction(projectId, { type: "review-change", id, decision }) ?? "")} />}
       {data && !projectId && reports && (pro ? <WorkspaceAnalytics projects={projects} projectUrl={projectUrl} /> :
         <section className="pro-board pro-suite"><h1>Analytics</h1><p className="pro-muted">Explore project stages, hours, and workspace activity with Pro.</p><UpgradeButton feature="View analytics" /></section>)}
@@ -252,6 +254,13 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       </>}
       </div>
     </main>
+    <nav className="workspace-bottom-nav" aria-label="Mobile navigation">
+      {links.filter(([, label]) => label !== "Overview").map(([Icon, label, target]) => <Link key={target} href={navigationHref(target)}
+        onClick={() => { if (mobileMenu.current) mobileMenu.current.open = false; }}
+        aria-current={currentTarget === target || (label === "Projects" && currentTarget === "/dashboard?view=list") ? "page" : undefined}>
+        <Icon size={20} strokeWidth={1.65} aria-hidden="true" /><span>{label === "Change Requests" ? "Changes" : label}</span>
+      </Link>)}
+    </nav>
     <dialog ref={dialog} className="pro-dialog" aria-labelledby="new-project-heading">
       <form onSubmit={submitProject} className="pro-form">
         <h2 id="new-project-heading">New project</h2>

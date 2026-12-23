@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { PlanCard } from "./dashboard";
+import { Dashboard, PlanCard } from "./dashboard";
 import { UpgradeButton } from "./account-controls";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
@@ -43,4 +43,14 @@ it("shows the premium price and benefits with a subtle inline demo action", () =
   expect(html).toContain("Checkout is currently unavailable.");
   const exhausted = renderToStaticMarkup(createElement(UpgradeButton, { exhausted: true }));
   expect(exhausted).toContain("You’ve used all five included AI generations");
+});
+
+it("provides app-style mobile navigation and highlights Projects for the list view", () => {
+  const html = renderToStaticMarkup(createElement(Dashboard, { account, initialView: "list" }));
+  const mobile = html.slice(html.indexOf('aria-label="Mobile navigation"'));
+  expect(mobile).toMatch(/<a[^>]*(?:href="\/dashboard"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/dashboard")/);
+  expect(mobile).toContain('href="/dashboard?view=templates"');
+  expect(mobile).toContain('href="/dashboard?view=changes"');
+  expect(mobile).toContain('href="/dashboard?view=reports"');
+  expect(mobile).toContain('href="/settings"');
 });

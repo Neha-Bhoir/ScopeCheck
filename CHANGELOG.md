@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- FAQ answers now expand and collapse smoothly, including when switching questions. Reduced motion keeps the transition instant.
+
 - Moved the hero higher and removed the flat reload placeholder. All four plates appear immediately with equal spacing and settle together over 1.6 seconds. Reduced motion shows the finished stack immediately.
 
 - Restored the original fixed hero ellipses. Highlights now follow their outlines, and a soft reflection crosses the headline with a pause between passes.

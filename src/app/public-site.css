@@ -251,21 +251,23 @@ html.lenis:has(.sc-site){scroll-behavior:auto}
 .sc-feature.sc-handoff p.sc-handoff-state{margin-top:24px;color:#9cbbfe;font-size:14px;font-variant-numeric:tabular-nums}
 .sc-questions{display:grid;grid-template-columns:4fr 5fr;gap:7%}
 .sc-questions h2{font-size:clamp(38px,4.6vw,66px)}
-.sc-questions details{border-bottom:1px solid var(--line)}
-.sc-questions details:first-child{border-top:1px solid var(--line)}
-.sc-questions summary{display:flex;align-items:center;justify-content:space-between;gap:18px;list-style:none;padding:24px 0;font-size:clamp(16px,1.5vw,22px);letter-spacing:-.025em}
-.sc-questions summary::-webkit-details-marker{display:none}
-.sc-questions summary svg{flex:none;color:#94b6ff}
-.sc-questions details[open] summary{color:#b2cbff}
-.sc-questions details[open] svg{transform:rotate(45deg)}
-.sc-questions details p{color:var(--muted);max-width:58ch;line-height:1.75;padding:0 30px 26px 0}
+.sc-question{border-bottom:1px solid var(--line)}
+.sc-question:first-child{border-top:1px solid var(--line)}
+.sc-question button{width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:18px;list-style:none;padding:24px 0;font-size:clamp(16px,1.5vw,22px);letter-spacing:-.025em}
+.sc-answer{display:grid;grid-template-rows:0fr;opacity:0}
+.sc-answer>div{min-height:0;overflow:hidden}
+.sc-answer:not([inert]){grid-template-rows:1fr;opacity:1}
+.sc-question button svg{flex:none;color:#94b6ff}
+.sc-question button[aria-expanded="true"]{color:#b2cbff}
+.sc-question button[aria-expanded="true"] svg{transform:rotate(45deg)}
+.sc-question p{color:var(--muted);max-width:58ch;line-height:1.75;padding:0 30px 26px 0}
 .sc-board button[aria-pressed=true]{box-shadow:inset 0 0 24px #618bff14,0 12px 36px #1144dd17}
 .sc-gallery .sc-project-detail>div:last-child{width:min(45vw,430px)}
 @media(max-width:800px){
   .sc-questions{grid-template-columns:100%;gap:26px}
   .sc-questions h2{margin:18px 0}
-  .sc-questions summary{padding:20px 0}
-  .sc-questions details p{padding-right:8px}
+  .sc-question button{padding:20px 0}
+  .sc-question p{padding-right:8px}
 }
 @media(min-width:741px) and (max-width:800px){
   .sc-gallery .sc-board{grid-template-columns:repeat(4,1fr)}
@@ -288,8 +290,11 @@ html.lenis:has(.sc-site){scroll-behavior:auto}
       44%,100%{background-position:0 0,0 0}
     }
   }
-  .sc-questions summary svg{transition:transform .32s ease}
-  .sc-questions details[open] p,.sc-story h2,.sc-project-detail{animation:sc-enter .48s cubic-bezier(.18,.8,.3,1)}
+  .sc-answer{transition:grid-template-rows .44s cubic-bezier(.32,0,.18,1),opacity .28s ease}
+  .sc-answer p{transform:translateY(-6px);transition:transform .44s cubic-bezier(.32,0,.18,1)}
+  .sc-answer:not([inert]) p{transform:translateY(0)}
+  .sc-question button svg{transition:transform .4s cubic-bezier(.32,0,.18,1)}
+  .sc-story h2,.sc-project-detail{animation:sc-enter .48s cubic-bezier(.18,.8,.3,1)}
   .sc-board button{transition:background-color .4s,border-color .4s,box-shadow .4s,transform .4s}
   .sc-board button[aria-pressed=true]{transform:translateY(-5px)}
   .sc-handoff .sc-current .sc-paper{animation:sc-sign .65s cubic-bezier(.22,.85,.2,1)}

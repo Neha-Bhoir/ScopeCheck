@@ -24,3 +24,12 @@ test("contact and terms expose support and privacy links", () => {
   expect(renderToStaticMarkup(createElement(Contact))).toContain("mailto:nbhoir565@gmail.com");
   expect(renderToStaticMarkup(createElement(Terms))).toContain('href="/privacy"');
 });
+
+test("FAQ buttons point to their own initially collapsed answers", () => {
+  const html = renderToStaticMarkup(createElement(Home));
+  const panels = [...html.matchAll(/aria-expanded="false" aria-controls="(faq-answer-\d+)"/g)];
+  expect(new Set(panels.map(match => match[1])).size).toBe(5);
+  for (const [, id] of panels) {
+    expect(html).toContain('id="' + id + '" class="sc-answer" inert=""');
+  }
+});

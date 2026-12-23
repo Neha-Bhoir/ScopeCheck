@@ -29,10 +29,8 @@ html:has(.sc-site),body:has(.sc-site){background:#090a0e}
 .sc-intro>p:not(.sc-label),.sc-story p:not(.sc-label),.sc-info p{font-size:clamp(16px,1.35vw,21px);color:var(--muted);max-width:41ch;text-wrap:pretty}
 .sc-intro .sc-actions{margin-top:34px}
 .sc-art{position:relative;width:112%;margin-left:-5%;aspect-ratio:1;background:radial-gradient(closest-side,#1e51f34a,transparent);isolation:isolate}
-.sc-art:before,.sc-art:after{content:"";position:absolute;inset:25% -15%;border-radius:50%;border:1px solid #91b5ff22;transform:rotate(-32deg);z-index:-1}
-.sc-art:after{inset:28% -22%;transform:rotate(-37deg);opacity:.54}
 .sc-art :is(canvas,svg){position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 24px 30px #163abc35)}
-.sc-art:has(canvas) svg{display:none}
+.sc-art:has(canvas) .sc-mark{display:none}
 .sc-scroll{position:absolute;bottom:30px;color:var(--muted);font-size:13px}
 .sc-block,.sc-end,.sc-footer{border-top:1px solid var(--line);padding:clamp(60px,8vw,130px) 0}
 .sc-site h2{font-size:clamp(42px,5vw,78px)}
@@ -237,14 +235,13 @@ html:has(.sc-site){scrollbar-color:#53688f #0c0f17;scrollbar-width:thin}
   html:has(.sc-site)::-webkit-scrollbar-thumb:hover{background:#97b7ff}
 }
 html.lenis:has(.sc-site){scroll-behavior:auto}
-.sc-art:before,.sc-art:after{
-  border-color:#8aaeff44;
-  border-top-color:#91b5ff94;
-  border-left-color:#5c8bff75;
-  box-shadow:0 -4px 24px #3569fe0c;
-  pointer-events:none;
-}
-.sc-art:after{border-top-color:#82afffbb;opacity:.72}
+.sc-art .sc-orbits{overflow:visible;pointer-events:none;filter:none;stroke:#8aaeff45}
+.sc-orbits ellipse{vector-effect:non-scaling-stroke}
+.sc-orbits .sc-trail{stroke:#aacaff;stroke-linecap:round;stroke-width:1.5;stroke-dasharray:6 94;filter:drop-shadow(0 0 3px #6898ff)}
+.sc-orbits g+g .sc-trail{stroke:#739eff;stroke-dasharray:4 96;stroke-dashoffset:-36}
+.sc-intro h1>*{display:block;padding-bottom:.18em;margin-bottom:-.18em}
+.sc-intro h1 span{--sc-ink:linear-gradient(110deg,#eaf0ff,#cbd8f5)}
+.sc-intro h1 em{--sc-ink:linear-gradient(110deg,#d1e1ff,#83aaff 55%,#5479fd)}
 .sc-feature.sc-handoff p.sc-handoff-state{margin-top:24px;color:#9cbbfe;font-size:14px;font-variant-numeric:tabular-nums}
 .sc-questions{display:grid;grid-template-columns:4fr 5fr;gap:7%}
 .sc-questions h2{font-size:clamp(38px,4.6vw,66px)}
@@ -269,10 +266,22 @@ html.lenis:has(.sc-site){scroll-behavior:auto}
   .sc-handoff{grid-template-columns:1fr 1fr}
 }
 @media(prefers-reduced-motion:no-preference){
-  .sc-art:before{animation:sc-orbit 28s linear infinite}
-  .sc-art:after{animation:sc-counter-orbit 37s linear infinite}
-  @keyframes sc-orbit{from{transform:rotate(-32deg)}to{transform:rotate(328deg)}}
-  @keyframes sc-counter-orbit{from{transform:rotate(-37deg)}to{transform:rotate(-397deg)}}
+  .sc-orbits .sc-trail{animation:sc-travel 8s linear infinite}
+  .sc-orbits g+g .sc-trail{animation-duration:11s;animation-delay:-4s}
+  @keyframes sc-travel{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
+  @supports(background-clip:text){
+    .sc-intro h1>*{
+      background:linear-gradient(112deg,transparent 40%,#cdeaff77 46%,#fff 50%,#d9eeff99 54%,transparent 60%) 100% 0 / 260% 100% no-repeat,var(--sc-ink);
+      background-clip:text;
+      color:transparent;
+      animation:sc-sheen 3.4s ease-in-out infinite;
+    }
+    .sc-intro h1 em{animation-delay:.09s}
+    @keyframes sc-sheen{
+      0%{background-position:100% 0,0 0}
+      44%,100%{background-position:0 0,0 0}
+    }
+  }
   .sc-questions summary svg{transition:transform .32s ease}
   .sc-questions details[open] p,.sc-story h2,.sc-project-detail{animation:sc-enter .48s cubic-bezier(.18,.8,.3,1)}
   .sc-board button{transition:background-color .4s,border-color .4s,box-shadow .4s,transform .4s}

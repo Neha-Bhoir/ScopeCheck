@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Restored the original fixed hero ellipses. Highlights now follow their outlines, and a soft reflection crosses the headline with a pause between passes.
+
 - Added smooth landing page scrolling, a graphite scrollbar, animated orbital lines and an expandable FAQ. The pipeline and sign-off now advance on scroll with a reduced-motion layout.
 
 - Added a scroll-through walkthrough, interactive sample pipeline, cost and time slider, and before/after handoff preview. Fixed Netlify deployments blocked by the intentionally public contact address.

@@ -39,7 +39,7 @@ export default function Home() {
       <section className="sc-hero">
         <div className="sc-intro">
           <p className="sc-label"><span/> Project scope management</p>
-          <h1>Know what<br/><em>changed.</em></h1>
+          <h1><span>Know what</span> <em>changed.</em></h1>
           <p>Turn client messages into a checklist. Lock the scope. Track every extra request.</p>
           <Actions/>
         </div>

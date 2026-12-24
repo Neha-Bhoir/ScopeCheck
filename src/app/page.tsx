@@ -1,5 +1,7 @@
+import type { CSSProperties } from "react";
+import { PlanCards } from "../components/plan-cards";
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, Check, Gem } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Check, Gem, Layers, LockKeyhole } from "lucide-react";
 import { PublicFooter, PublicHeader } from "../components/public-shell";
 import { Questions } from "../components/landing-questions";
 import { LandingScroll } from "../components/landing-scroll";
@@ -46,17 +48,23 @@ export default function Home() {
       <LandingExamples/>
       <section id="pricing" className="sc-block">
         <p className="sc-label">Pricing</p><h2>Choose your plan.</h2>
-        <div className="sc-plans">
+        <PlanCards>
           {[
             {name:"Free", price:"₹0", features:["3 projects", "5 AI drafts per account", "Manual checklists and baseline lock", "Readiness tracking", "Markdown and JSON exports"]},
             {name:"Pro", price:proPrice, features:["Unlimited projects", "AI drafting and document import", "Built-in and custom templates", "Change approvals, hours and cost impact", "CSV and printable client sign-off"]},
           ].map(({name,price,features})=><article key={name}>
-            <h3>{name==="Pro" && <Gem size={22}/>}{name}</h3>
-            <strong>{price}</strong>
-            <ul>{features.map(feature=><li key={feature}><Check size={17}/>{feature}</li>)}</ul>
-            {name==="Free" ? <Link className="sc-primary" prefetch={true} href="/signup">Register free <ArrowUpRight size={18}/></Link> : <p>Checkout is currently unavailable.</p>}
+            <div className="sc-plan-heading">
+              <h3><span>{name === "Pro" ? <Gem size={21}/> : <Layers size={21}/>}</span>{name}</h3>
+              <strong>{price}</strong>
+            </div>
+            <p>{name === "Free" ? "Define and track your first projects." : "Manage changes across every project."}</p>
+            <ul>{features.map((feature, index) =>
+              <li key={feature} style={{"--order": index} as CSSProperties}>
+                <Check size={16} aria-hidden="true"/>{feature}
+              </li>)}</ul>
+            {name==="Free" ? <Link className="sc-primary" prefetch={true} href="/signup">Register free <ArrowUpRight size={18}/></Link> : <div className="sc-checkout"><LockKeyhole size={15}/>Checkout is currently unavailable.</div>}
           </article>)}
-        </div>
+        </PlanCards>
       </section>
       <Questions/>
       <section className="sc-end"><h2>Ready to start?</h2><Actions/></section>

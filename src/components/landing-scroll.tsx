@@ -2,7 +2,7 @@
 
 import Lenis from "lenis";
 import { useEffect, useRef, useState } from "react";
-import { dragPosition, panelShift, stageAt, stepTarget, swipeEnd, type Story } from "../lib/story-scroll";
+import { dragPosition, stageAt, stepTarget, swipeEnd, type Story } from "../lib/story-scroll";
 
 function measure(section: HTMLElement) {
   const count = Number(section.dataset.story);
@@ -17,15 +17,9 @@ export function useStory(count: number) {
   useEffect(() => {
     const section = track.current!;
     const panel = section.lastElementChild as HTMLElement;
-    let previous = 0;
     function sync() {
       const offset = -section.getBoundingClientRect().top;
       const stride = (section.offsetHeight - panel.offsetHeight) / (count - 1);
-      const shift = panelShift(offset, stride, count);
-      if (shift !== previous) {
-        panel.style.setProperty("--story-y", shift.toFixed(2) + "px");
-        previous = shift;
-      }
       if (stride > 0) select(stageAt(offset, stride, count));
     }
     const resize = new ResizeObserver(sync);

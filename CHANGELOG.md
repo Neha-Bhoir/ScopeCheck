@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Added subtle shine to workflow titles and continuous movement during pinned walkthroughs. Shortened the delay between wheel gestures and smoothed touch momentum.
+- Kept pinned panels stationary, added subtle workflow title shine and reset the landing page to the hero on refresh. Shortened the delay between wheel gestures and smoothed touch momentum.
 
 - Redesigned the workflow and impact previews, added 15-minute estimate adjustments and enabled sign-in and registration page prefetching.
 

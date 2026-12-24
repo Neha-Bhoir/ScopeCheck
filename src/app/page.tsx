@@ -13,7 +13,20 @@ function Actions() {
 }
 
 export default function Home() {
-  return <div className="sc-site"><PublicHeader/>
+  return <div className="sc-site">
+    {/* Run before the browser restores a saved position or resolves a fragment. */}
+    <script dangerouslySetInnerHTML={{ __html: `
+      if (performance.getEntriesByType("navigation")[0]?.type === "reload") {
+        const previous = history.scrollRestoration;
+        history.scrollRestoration = "manual";
+        if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
+        window.scrollTo({top: 0, behavior: "instant"});
+        window.addEventListener("pageshow", () => {
+          history.scrollRestoration = previous;
+        }, {once: true});
+      }
+    ` }}/>
+    <PublicHeader/>
     <main>
       <LandingScroll/>
       <section className="sc-hero">

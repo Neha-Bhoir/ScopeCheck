@@ -1,10 +1,3 @@
-// Keep the panel moving under the finger even while its section is sticky.
-export function panelShift(offset: number, stride: number, count: number) {
-  if (stride <= 0 || offset <= 0 || offset >= stride * (count - 1)) return 0;
-  const phase = (offset / stride) % 1;
-  return phase === 0 ? 0 : -Math.sin(phase * Math.PI * 2) * Math.min(28, stride * .04);
-}
-
 export function stageAt(offset: number, stride: number, count = 4) {
   if (stride <= 0) return 0;
   return Math.max(0, Math.min(count - 1, Math.round(offset / stride)));

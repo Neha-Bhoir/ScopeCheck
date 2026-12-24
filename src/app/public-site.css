@@ -85,7 +85,7 @@ html:has(.sc-site),body:has(.sc-site){background:#090a0e}
 
 
 
-  @keyframes sc-enter{from{opacity:0;transform:translateY(14px) rotateX(16deg)}}
+  @keyframes sc-enter{from{opacity:.45}}
   .pro .pro-project-card{transition:transform .18s,border-color .18s,background .18s}
   .pro .pro-project-card:hover{transform:translateY(-2px);background:#1d2029}
 }
@@ -143,11 +143,10 @@ html:has(.sc-site),body:has(.sc-site){background:#090a0e}
 .sc-static{display:grid;gap:52px}
 .sc-scrub{position:relative}
 @media (prefers-reduced-motion:no-preference){
-  .sc-scrub>.sc-block{translate:0 var(--story-y,0px)}
   .sc-scrub#workflow .sc-story h2{
     animation:sc-heading-in .42s ease-out;
   }
-  @keyframes sc-heading-in{from{opacity:.72;transform:translateY(6px)}}
+  @keyframes sc-heading-in{from{opacity:.72}}
   @supports (background-clip:text){
     .sc-scrub#workflow .sc-story h2{
       background:linear-gradient(110deg,#e7ecf6 38%,#b1cdff 46%,#fff 50%,#bfd6ff 54%,#e7ecf6 62%) 100% 0/260% 100%;

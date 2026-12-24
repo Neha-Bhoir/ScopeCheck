@@ -142,6 +142,23 @@ html:has(.sc-site),body:has(.sc-site){background:#090a0e}
 .sc-current,.sc-handoff-state{display:none}
 .sc-static{display:grid;gap:52px}
 .sc-scrub{position:relative}
+@media (prefers-reduced-motion:no-preference){
+  .sc-scrub>.sc-block{translate:0 var(--story-y,0px)}
+  .sc-scrub#workflow .sc-story h2{
+    animation:sc-heading-in .42s ease-out;
+  }
+  @keyframes sc-heading-in{from{opacity:.72;transform:translateY(6px)}}
+  @supports (background-clip:text){
+    .sc-scrub#workflow .sc-story h2{
+      background:linear-gradient(110deg,#e7ecf6 38%,#b1cdff 46%,#fff 50%,#bfd6ff 54%,#e7ecf6 62%) 100% 0/260% 100%;
+      background-clip:text;
+      color:transparent;
+      text-shadow:0 0 24px #82adff24;
+      animation:sc-heading-in .42s ease-out,sc-story-shine 5s ease-in-out infinite;
+    }
+    @keyframes sc-story-shine{0%{background-position:100% 0}40%,100%{background-position:0 0}}
+  }
+}
 
 @media(prefers-reduced-motion:no-preference) and (min-height:620px) and (min-width:741px),
        (prefers-reduced-motion:no-preference) and (min-height:600px) and (max-width:740px){

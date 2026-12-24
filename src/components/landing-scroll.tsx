@@ -2,7 +2,7 @@
 
 import Lenis from "lenis";
 import { useEffect, useRef, useState } from "react";
-import { dragPosition, stageAt, stepTarget, swipeEnd, type Story } from "../lib/story-scroll";
+import { dragPosition, panelShift, stageAt, stepTarget, swipeEnd, type Story } from "../lib/story-scroll";
 
 function measure(section: HTMLElement) {
   const count = Number(section.dataset.story);
@@ -16,9 +16,17 @@ export function useStory(count: number) {
   const [index, select] = useState(0);
   useEffect(() => {
     const section = track.current!;
+    const panel = section.lastElementChild as HTMLElement;
+    let previous = 0;
     function sync() {
-      const { top, stride } = measure(section);
-      if (stride > 0) select(stageAt(window.scrollY - top, stride, count));
+      const offset = -section.getBoundingClientRect().top;
+      const stride = (section.offsetHeight - panel.offsetHeight) / (count - 1);
+      const shift = panelShift(offset, stride, count);
+      if (shift !== previous) {
+        panel.style.setProperty("--story-y", shift.toFixed(2) + "px");
+        previous = shift;
+      }
+      if (stride > 0) select(stageAt(offset, stride, count));
     }
     const resize = new ResizeObserver(sync);
     resize.observe(section);
@@ -84,7 +92,7 @@ export function LandingScroll() {
         const distance = finger.y - point.clientY;
         if (event.type === "touchend") {
           if (finger.dragging) {
-            const momentum = event.timeStamp - finger.time < 90 ? finger.speed * 165 : 0;
+            const momentum = event.timeStamp - finger.time < 100 ? finger.speed * 245 : 0;
             const end = swipeEnd(finger.stories, finger.start, distance, momentum);
             glide(end, true);
           }
@@ -98,7 +106,7 @@ export function LandingScroll() {
         event.preventDefault();
         finger.dragging = true;
         const elapsed = Math.max(12, event.timeStamp - finger.time);
-        finger.speed = (finger.lastY - point.clientY) / elapsed;
+        finger.speed = .4 * finger.speed + .6 * (finger.lastY - point.clientY) / elapsed;
         finger.time = event.timeStamp;
         finger.lastY = point.clientY;
         // Follow the finger directly. Settle only once, on release.
@@ -106,7 +114,7 @@ export function LandingScroll() {
       }
       const engine = new Lenis({
         autoRaf: true,
-        lerp: 0.082,
+        lerp: 0.095,
         syncTouch: false,
         virtualScroll({ event, deltaY, deltaX }) {
           if (!(event instanceof WheelEvent)) {
@@ -117,7 +125,7 @@ export function LandingScroll() {
               Math.abs(deltaX) >= Math.abs(deltaY)) return false;
           const now = performance.now();
           const sign = Math.sign(deltaY);
-          const burst = sign === direction && now - lastWheel < 155 && (amount !== Infinity || now - lastStep < 650);
+          const burst = sign === direction && now - lastWheel < 100 && (amount !== Infinity || now - lastStep < 480);
           direction = sign;
           lastWheel = now;
           if (!burst) amount = 0;
@@ -153,8 +161,8 @@ export function LandingScroll() {
       function glide(top: number, fromTouch = false) {
         const screens = Math.min(1, Math.abs(top - window.scrollY) / innerHeight);
         engine.scrollTo(top, {
-          duration: fromTouch ? .26 + .38 * screens : .34 + .55 * screens,
-          easing: fromTouch ? t => t + t * t - t ** 3 : t => .5 - Math.cos(Math.PI * t) / 2,
+          duration: fromTouch ? .28 + .42 * screens : .32 + .43 * screens,
+          easing: t => 1 - (1 - t) ** 2.4,
           programmatic: false,
         });
       }

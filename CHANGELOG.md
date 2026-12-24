@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added subtle shine to workflow titles and continuous movement during pinned walkthroughs. Shortened the delay between wheel gestures and smoothed touch momentum.
+
 - Redesigned the workflow and impact previews, added 15-minute estimate adjustments and enabled sign-in and registration page prefetching.
 
 - Smoothed the hero transition and made each vertical swipe advance or reverse one step in the workflow, project pipeline and sign-off. Fast flicks stop at the next walkthrough boundary.

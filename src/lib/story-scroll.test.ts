@@ -1,5 +1,13 @@
 import { expect, test } from "vitest";
-import { stageAt, stepTarget, dragPosition, swipeEnd } from "./story-scroll";
+import { stageAt, stepTarget, dragPosition, swipeEnd, panelShift } from "./story-scroll";
+
+test("panels follow the drag and settle at every stage without moving outside the track", () => {
+  for (const offset of [-10, 0, 800, 1600, 2400, 2500]) expect(panelShift(offset,800,4)).toBe(0);
+  expect(panelShift(100,800,4)).toBeLessThan(0);
+  expect(panelShift(700,800,4)).toBeGreaterThan(0);
+  expect(panelShift(100,0,4)).toBe(0);
+  expect(panelShift(900,800,2)).toBe(0);
+});
 
 test("scrolling into the story stops at Draft and reverses from Delivery", () => {
   expect(stepTarget(-80, 1700, 800)).toBe(0);

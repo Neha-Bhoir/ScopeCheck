@@ -9,7 +9,7 @@ import { LandingShowcase } from "../components/landing-showcase";
 import { proPrice } from "../lib/access";
 
 function Actions() {
-  return <div className="sc-actions"><Link className="sc-primary" href="/signup">Register free <ArrowUpRight size={19}/></Link><Link href="/login">Sign in</Link></div>;
+  return <div className="sc-actions"><Link className="sc-primary" prefetch={true} href="/signup">Register free <ArrowUpRight size={19}/></Link><Link prefetch={true} href="/login">Sign in</Link></div>;
 }
 
 export default function Home() {
@@ -38,7 +38,7 @@ export default function Home() {
             <h3>{name==="Pro" && <Gem size={22}/>}{name}</h3>
             <strong>{price}</strong>
             <ul>{features.map(feature=><li key={feature}><Check size={17}/>{feature}</li>)}</ul>
-            {name==="Free" ? <Link className="sc-primary" href="/signup">Register free <ArrowUpRight size={18}/></Link> : <p>Checkout is currently unavailable.</p>}
+            {name==="Free" ? <Link className="sc-primary" prefetch={true} href="/signup">Register free <ArrowUpRight size={18}/></Link> : <p>Checkout is currently unavailable.</p>}
           </article>)}
         </div>
       </section>

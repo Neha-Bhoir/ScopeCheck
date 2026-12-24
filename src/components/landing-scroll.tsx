@@ -66,6 +66,8 @@ export function LandingScroll() {
           return;
         }
         if (event.type === "touchstart") {
+          cancelTouch();
+          if (event.target instanceof HTMLInputElement && event.target.type === "range") return;
           const point = event.touches[0];
           if (!point || window.getSelection()?.isCollapsed === false) return;
           const stories = sections.map(measure).filter(story => story.stride > 0);

@@ -33,3 +33,12 @@ test("FAQ buttons point to their own initially collapsed answers", () => {
     expect(html).toContain('id="' + id + '" class="sc-answer" inert=""');
   }
 });
+
+test("landing examples show the client checklist and a fine-grained impact control", () => {
+  const html = renderToStaticMarkup(createElement(Home));
+  expect(html).toContain("Client brief");
+  expect(html).toContain("Draft checklist");
+  expect(html).toContain('step="0.25"');
+  expect(html).toContain("4,000");
+  expect(html).toContain("0.5 days");
+});

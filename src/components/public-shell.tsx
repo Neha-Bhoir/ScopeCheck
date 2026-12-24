@@ -8,8 +8,8 @@ export function PublicHeader() {
   return <header className="sc-header">
     <Link href="/" className="sc-logo"><SquareCheck />ScopeCheck</Link>
     <nav aria-label="Main"><Link href="/#workflow">Workflow</Link><Link href="/#pricing">Pricing</Link><Link href="/contact">Contact</Link></nav>
-    <div className="sc-nav-actions"><Link href="/login">Sign in</Link><DemoButton label="Try free demo account" /></div>
-    <details><summary>Menu</summary><nav aria-label="Mobile"><Link href="/#workflow">Workflow</Link><Link href="/#pricing">Pricing</Link><Link href="/contact">Contact</Link><Link href="/login">Sign in</Link></nav></details>
+    <div className="sc-nav-actions"><Link prefetch={true} href="/login">Sign in</Link><DemoButton label="Try free demo account" /></div>
+    <details><summary>Menu</summary><nav aria-label="Mobile"><Link href="/#workflow">Workflow</Link><Link href="/#pricing">Pricing</Link><Link href="/contact">Contact</Link><Link prefetch={true} href="/login">Sign in</Link></nav></details>
   </header>;
 }
 

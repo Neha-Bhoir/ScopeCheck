@@ -1,6 +1,6 @@
 "use client";
 import { useStory } from "./landing-scroll";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Check, Clock3, FileCheck2, GitPullRequest, Layers3, LockKeyhole, Moon, Sparkles } from "lucide-react";
 
 const projects = [
@@ -12,7 +12,7 @@ const projects = [
 
 export function LandingExamples() {
   const {track: pipeline, index: project, choose: setProject} = useStory(projects.length);
-  const [hours, setHours] = useState(4);
+
   const {track: handoff, index: reportStep} = useStory(2);
   const report = reportStep === 1;
   const current = projects[project];
@@ -43,15 +43,7 @@ export function LandingExamples() {
         <h2>What does “one more thing” cost?</h2>
         <p>Move the slider to estimate the impact of a late request. This example uses ₹1,000 an hour and an eight-hour day.</p>
       </div>
-      <div className="sc-estimate">
-        <div className="sc-request"><Moon/> Add dark mode <span>New request</span></div>
-        <label htmlFor="extra-hours">Extra hours <strong>+{hours} h</strong></label>
-        <input id="extra-hours" type="range" min="2" max="24" step="2" value={hours} onChange={event=>setHours(Number(event.target.value))}/>
-        <output htmlFor="extra-hours">
-          <span>Extra cost<strong>+₹{(hours*1000).toLocaleString("en-IN")}</strong></span>
-          <span>Extra time<strong>+{hours/8} {hours===8?"day":"days"}</strong></span>
-        </output>
-      </div>
+      <ImpactEstimate/>
     </section>
     <section className="sc-scrub" id="handoff" data-story={2} ref={handoff}>
       <div className="sc-block sc-feature sc-handoff">
@@ -78,4 +70,33 @@ function Report({ report }: { report: boolean }) {
         {report && <div><Moon size={16}/>Dark mode<span>Added · Missed</span></div>}
       </div>
   );
+}
+
+function ImpactEstimate() {
+  const [hours, setHours] = useState(4);
+  const min = 2, max = 24;
+  const days = Number((hours / 8).toFixed(2));
+  const fill = ((hours - min) / (max - min)) * 100;
+  return <article className="sc-estimate" aria-label="Change request estimate">
+    <div className="sc-card-top">
+      <GitPullRequest size={18}/> Change request
+      <span className="sc-stage">New</span>
+    </div>
+    <div className="sc-request">
+      <span><Moon size={23}/></span>
+      <div><h3>Add dark mode</h3><small>Client website · Additional scope</small></div>
+    </div>
+    <div className="sc-hours">
+      <label htmlFor="extra-hours">Extra hours <strong>{hours} h</strong></label>
+      <input id="extra-hours" type="range" min={min} max={max} step="0.25"
+        value={hours} aria-valuetext={hours + " hours"}
+        style={{ "--fill": fill + "%" } as CSSProperties}
+        onChange={event => setHours(event.currentTarget.valueAsNumber)}/>
+      <div aria-hidden="true"><span>2 h</span><span>24 h</span></div>
+    </div>
+    <output htmlFor="extra-hours">
+      <span>Extra cost<strong>+₹{(hours * 1000).toLocaleString("en-IN")}</strong></span>
+      <span>Extra time<strong>+{days} {days === 1 ? "day" : "days"}</strong></span>
+    </output>
+  </article>;
 }

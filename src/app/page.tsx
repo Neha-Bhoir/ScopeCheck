@@ -22,7 +22,10 @@ export default function Home() {
         if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
         window.scrollTo({top: 0, behavior: "instant"});
         window.addEventListener("pageshow", () => {
-          history.scrollRestoration = previous;
+          requestAnimationFrame(() => {
+            window.scrollTo({top: 0, behavior: "instant"});
+            history.scrollRestoration = previous;
+          });
         }, {once: true});
       }
     ` }}/>

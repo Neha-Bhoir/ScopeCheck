@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Matched sign-in and registration to the graphite landing page, with desktop hero artwork and compact mobile forms.
+
 - Updated Free and Pro cards with staggered feature reveals and a compact mobile layout.
 
 - Kept pinned panels stationary, added subtle workflow title shine and reset the landing page to the hero on refresh. Shortened the delay between wheel gestures and smoothed touch momentum.

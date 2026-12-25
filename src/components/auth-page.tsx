@@ -1,22 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, SquareCheck } from "lucide-react";
+import { ArrowLeft, SquareCheck } from "lucide-react";
 import { AccountForm, DemoButton } from "./account-controls";
+
+const Artwork = dynamic(() => import("./landing-motion").then(module => module.LandingMotion), { ssr: false });
+
+function AccountArtwork() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const desktop = matchMedia("(min-width: 821px)");
+    const update = () => setVisible(desktop.matches);
+    update();
+    desktop.addEventListener("change", update);
+    return () => desktop.removeEventListener("change", update);
+  }, []);
+  return <aside className="auth-visual" aria-hidden="true">
+    <div className="auth-art">{visible && <Artwork/>}</div>
+    <h2>Know what<br/><em>changed.</em></h2>
+    <p>From the first brief to final sign-off.</p>
+  </aside>;
+}
 
 export function AuthPage({ mode: initialMode, proIntent = false, accountDeleted = false, storageUnavailable = false, passwordReset = false }: { mode: "login" | "signup"; proIntent?: boolean; accountDeleted?: boolean; storageUnavailable?: boolean; passwordReset?: boolean }) {
   const [mode, setMode] = useState(initialMode);
   return <main className="pro auth-shell">
     <div className="auth-layout">
-      <aside className="auth-visual">
-        <div className="auth-visual-content">
-          <h2>Keep every requirement in focus.</h2>
-          <p>From the first client brief to the final delivery report.</p>
-          <ul>{["Turn messy notes into a checklist", "Lock the agreed scope", "Track changes and delivery"].map((label) =>
-            <li key={label}><Check size={17} aria-hidden="true" />{label}</li>)}</ul>
-        </div>
-      </aside>
+      <AccountArtwork/>
       <section className="auth-panel">
         <header className="auth-header">
           <Link className="pro-brand" href="/"><SquareCheck size={21} strokeWidth={1.5} />ScopeCheck</Link>
@@ -26,16 +38,16 @@ export function AuthPage({ mode: initialMode, proIntent = false, accountDeleted 
           {accountDeleted && <p role="status" className="profile-success">Your account was deleted.{storageUnavailable && " Browser storage could not be fully cleared. Clear this site's local data to remove remaining browser copies."}</p>}
           {passwordReset && <p role="status" className="profile-success">Password reset successfully.</p>}
           <h1>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
-          <p className="pro-muted">{mode === "login" ? "Sign in to continue to your project workspace." : proIntent ? "Create a Free account and explore Pro in Settings." : "Start with up to three projects and five AI checklist generations."}</p>
+          <p className="pro-muted">{mode === "login" ? "Sign in to your workspace." : proIntent ? "Create a Free account and explore Pro in Settings." : "Start free with 3 projects and 5 AI drafts."}</p>
           <AccountForm mode={mode} passwordReset={passwordReset} proIntent={proIntent} onExistingAccount={() => setMode("login")} />
           {mode === "login" && <Link className="auth-forgot-link" href="/forgot-password">Forgot password?</Link>}
           {mode === "login" && <div className="auth-demo">
-            <div className="auth-divider"><span>or explore the workspace</span></div>
+            <div className="auth-divider"><span>or</span></div>
             <DemoButton label="Sign in with demo account" fullWidth secondary />
           </div>}
           <p className="auth-switch">{mode === "login" ? "New to ScopeCheck? " : "Already have an account? "}{mode !== initialMode
             ? <button type="button" onClick={() => setMode(initialMode)}>Create an account</button>
-            : <Link href={(mode === "login" ? "/signup" : "/login") + (proIntent ? "?plan=pro" : "")}>{mode === "login" ? "Create an account" : "Sign in"}</Link>}</p>
+            : <Link prefetch={true} href={(mode === "login" ? "/signup" : "/login") + (proIntent ? "?plan=pro" : "")}>{mode === "login" ? "Create an account" : "Sign in"}</Link>}</p>
         </div>
         <footer className="auth-footer"><Link href="/privacy">Privacy policy</Link>{mode === "signup" && <> · <Link href="/terms">Terms &amp; Conditions</Link></>}</footer>
       </section>

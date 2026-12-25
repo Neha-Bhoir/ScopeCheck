@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Removed the dashboard fade and vertical movement when switching workspace sections.
+
 - Added five projects to new and existing demo workspaces, including change decisions, cost estimates and a completed sign-off example.
 
 - Combined simultaneous home logo animation updates into one draw per frame and avoided redundant canvas resizing.

@@ -190,10 +190,10 @@
 .profile-success{font-size:.82rem;color:#a6e2bf;background:#203329;border:1px solid #3d654c;border-radius:8px;padding:10px}
 .account-danger-card{border-color:#713b3d!important}
 .account-danger-card h2{color:#ffb2b2}
-.workspace-screen{min-width:0;animation:workspace-enter 180ms ease-out both}
+.workspace-screen{min-width:0}
 @keyframes workspace-enter{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 .workspace-sidebar nav a{transition:background-color 150ms ease,color 150ms ease}
-@media(prefers-reduced-motion:reduce){.workspace-screen{animation:none}.workspace-sidebar nav a{transition:none}}
+@media(prefers-reduced-motion:reduce){.workspace-sidebar nav a{transition:none}}
 .workspace-sidebar nav a[aria-current=page]{box-shadow:inset 2px 0 #7d9dff}
 .workspace-plan-card{display:grid;gap:12px;padding:15px;background:linear-gradient(155deg,#20242e 0%,#19191b 65%);border:1px solid #343944;border-radius:13px;min-width:0}
 .workspace-plan-title{display:flex;align-items:center;gap:9px;font-size:.9rem}

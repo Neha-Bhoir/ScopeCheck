@@ -1,4 +1,4 @@
-import { createProject, type Project, type ProjectAction, type ProjectData } from "./projects";
+import { applyProjectAction, createProject, type Project, type ProjectAction, type ProjectData } from "./projects";
 import { addWork, dropItem, getReadiness, lockBaseline, priorityLabels, setItemStatus, type ScopeItemInput } from "./scope";
 import { scopeImpact } from "./advanced-scope";
 
@@ -118,6 +118,7 @@ export function createDemoProjects(): ProjectData {
       { at: date, title: "Baseline locked" }, { at: date, title: "Item dropped", detail: "The client retained the existing archive." }, { at: date, title: "Project wrapped up" },
     ] } },
     lockedDemoProject(),
+    ...portfolio.map(buildExample),
   ] };
 }
 
@@ -148,7 +149,114 @@ export function completeDemoStages(data: ProjectData): ProjectData {
       changed = true;
     }
   }
+  for (const example of portfolio) {
+    const index = projects.findIndex(project => project.id === example.id);
+    if (index < 0) projects.push(buildExample(example));
+    else if (!projects[index].preset) projects[index] = { ...projects[index], preset: true };
+    else continue;
+    changed = true;
+  }
   if (!changed) return data;
   if (!data.demoStagesLoaded && !projects.some((project) => project.id === lockedDemoId)) projects.push(lockedDemoProject());
   return { ...data, demoStagesLoaded: true, projects };
+}
+
+type Example = {
+  id: string;
+  title: string;
+  rate: number;
+  due: number;
+  tasks: [string, number, "urgent" | "high" | "medium"][];
+  completed?: number;
+  changes?: { id: string; text: string; hours: number; reason: string; decision?: "approved" | "deferred" }[];
+};
+
+const portfolio: Example[] = [
+  {
+    id: "demo-studio", title: "Forma Studio · Portfolio Relaunch", rate: 1200, due: 21,
+    tasks: [
+      ["Design a clean homepage for the architecture studio", 8, "high"],
+      ["Build a filterable gallery for residential and commercial work", 12, "high"],
+      ["Migrate twelve case studies from WordPress", 9, "urgent"],
+      ["Route consultation requests to the studio inbox", 4, "high"],
+      ["Add a downloadable press kit", 3, "medium"],
+    ],
+  },
+  {
+    id: "demo-freight", title: "Relay Freight · Shipment Tracking API", rate: 2200, due: 14, completed: 0,
+    tasks: [
+      ["Authenticate carrier accounts with OAuth", 8, "urgent"],
+      ["Map carrier events to shipment milestones", 12, "high"],
+      ["Ignore duplicate webhook deliveries", 5, "high"],
+      ["Retry failed status updates with backoff", 6, "high"],
+      ["Publish sandbox examples for partner teams", 4, "medium"],
+    ],
+  },
+  {
+    id: "demo-store", title: "Juniper Goods · Shopify Checkout", rate: 1500, due: 3, completed: 3,
+    tasks: [
+      ["Build the mobile cart drawer", 6, "high"],
+      ["Connect UPI payments through Razorpay", 10, "urgent"],
+      ["Calculate shipping by postal code", 5, "high"],
+      ["Test refunds and payment failures", 6, "urgent"],
+      ["Track checkout completion in GA4", 3, "medium"],
+    ],
+    changes: [
+      { id: "gift-note", text: "Print gift messages on packing slips", hours: 4, reason: "Holiday campaign brief", decision: "approved" },
+      { id: "loyalty", text: "Redeem loyalty points at checkout", hours: 16, reason: "Rewards API launches next quarter", decision: "deferred" },
+    ],
+  },
+  {
+    id: "demo-learning", title: "Orbit Academy · Course Platform", rate: 1800, due: 7, completed: 2,
+    tasks: [
+      ["Import student rosters from CSV", 5, "high"],
+      ["Restrict course access by cohort", 8, "urgent"],
+      ["Resume video lessons at the last checkpoint", 10, "high"],
+      ["Show completion rates by module", 7, "medium"],
+    ],
+    changes: [
+      { id: "certificates", text: "Issue PDF certificates after the final quiz", hours: 12, reason: "Training partners need proof of completion" },
+      { id: "subtitles", text: "Support Hindi subtitles in the player", hours: 6, reason: "Feedback from the pilot cohort", decision: "approved" },
+    ],
+  },
+  {
+    id: "demo-venue", title: "Cedar Hall · Event Booking Portal", rate: 1400, due: -1, completed: 5,
+    tasks: [
+      ["Show available rooms by event date", 8, "high"],
+      ["Prevent overlapping reservations", 6, "urgent"],
+      ["Email a booking reference to the organizer", 4, "high"],
+      ["Allow staff to block maintenance dates", 5, "high"],
+      ["Export the weekly venue schedule", 3, "medium"],
+    ],
+  },
+];
+
+function buildExample(example: Example): Project {
+  const now = Date.now();
+  const at = (days: number) => new Date(now + days * 86400000).toISOString();
+  const notes = example.tasks.map(([task]) => "- " + task).join("\n");
+  let project: Project = {
+    ...createProject(example.title), id: example.id, notes, createdAt: at(example.completed === undefined ? -1 : -10),
+    deliveryDate: at(example.due).slice(0, 10),
+  };
+  function apply(action: ProjectAction, days: number) {
+    project = recordProjectAction(applyProjectAction(project, action), action, at(days));
+  }
+  const itemId = (index: number) => example.id + "-" + index;
+  apply({ type: "set-scope-rate", hourlyRate: example.rate, currency: "INR" }, -10);
+  example.tasks.forEach(([text, hours, priority], index) => {
+    apply({ type: "add-draft-item", id: itemId(index), text, hours, priority }, -10);
+  });
+  if (example.completed !== undefined) {
+    apply({ type: "lock" }, example.completed ? -8 : -1);
+    for (let i = 0; i < example.completed; i++) {
+      apply({ type: "set-status", id: itemId(i), status: "done" }, -7 + i);
+    }
+    for (const { decision, ...change } of example.changes ?? []) {
+      apply({ type: "add-work", ...change, priority: "high", at: at(-2) }, -2);
+      if (decision) apply({ type: "review-change", id: change.id, decision }, -1);
+    }
+    if (example.completed === example.tasks.length) apply({ type: "wrap-up", at: at(-1) }, -1);
+  }
+  return { ...project, preset: true };
 }

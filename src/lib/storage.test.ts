@@ -39,7 +39,7 @@ describe("project storage", () => {
     const upgrade = completeDemoStages(legacy);
     const data = { ...upgrade, templates: [{ id: "saved", name: "Saved", description: "", rows: [{ text: "Keep me" }] }] };
     expect(saveProjects(data, storage)).toBe(true);
-    expect(completeDemoStages({ ...legacy, projects: legacy.projects.slice(0, 3) }).projects).toHaveLength(4);
+    expect(completeDemoStages({ ...legacy, projects: legacy.projects.slice(0, 3) }).projects).toHaveLength(9);
 
     for (const project of legacy.projects) {
       expect(deleteStoredProject(project.id, storage)).toBeNull();

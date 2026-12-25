@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { createDemoProjects, estimate, exportScopeCsv, projectTracking, projectVitals, recordProjectAction, validateUpload } from "./pro";
+import { completeDemoStages, createDemoProjects, estimate, exportScopeCsv, projectTracking, projectVitals, recordProjectAction, validateUpload } from "./pro";
 import { applyProjectAction, createProject } from "./projects";
 
 it("provides the three demo stages and the fourteen-hour delivery change", () => {
@@ -34,4 +34,20 @@ it("escapes CSV formulas and quotes and rejects unsupported or oversized uploads
   expect(validateUpload("brief.PDF", 100)).toBe("pdf");
   expect(() => validateUpload("brief.exe", 100)).toThrow(/TXT/);
   expect(() => validateUpload("brief.md", 1_000_000)).toThrow(/1 MB/);
+});
+
+it("adds five professional examples once without replacing existing work", () => {
+  const data = createDemoProjects();
+  expect(new Set(data.projects.map(p => p.id)).size).toBe(9);
+  const own = createProject(data.projects[4].title);
+  const existing = [...data.projects.slice(0,4), own, {...data.projects[4], title:"Edited brief"}];
+  const migrated = completeDemoStages({...data, projects:existing});
+  expect(migrated.projects).toHaveLength(10);
+  expect(migrated.projects.slice(0,6)).toEqual(existing);
+  expect(completeDemoStages(migrated)).toBe(migrated);
+  const examples = data.projects.slice(4);
+  expect(examples.map(p => projectVitals(p).stage)).toEqual(["Draft","Baseline locked","In delivery","In delivery","Wrapped up"]);
+  expect(examples.every(p => p.preset && projectVitals(p).lockedHours > 0)).toBe(true);
+  expect(examples[2].scopeDetails?.decisions).toMatchObject({"gift-note":"approved","loyalty":"deferred"});
+  expect(projectVitals(examples[2]).extraHours).toBe(4);
 });

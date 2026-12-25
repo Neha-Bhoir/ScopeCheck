@@ -12,7 +12,7 @@ Scroll through the four stages of the [sample pipeline](https://scopecheckapp.ne
 
 ## Explore the workspace
 
-[Open the demo](https://scopecheckapp.netlify.app/demo) to explore four projects across Draft, Baseline Locked, In Delivery and Wrapped Up. The demo profile is read-only. This browser demo uses local parsing. For hosted AI and PDF extraction, use the demo sign-in on a configured deployment.
+[Open the demo](https://scopecheckapp.netlify.app/demo) to explore nine projects across Draft, Baseline Locked, In Delivery and Wrapped Up. The demo profile is read-only. This browser demo uses local parsing. For hosted AI and PDF extraction, use the demo sign-in on a configured deployment.
 
 1. **Draft** a checklist from chat or email, or add items manually. Review vague or conflicting wording and set Urgent, High or Medium priority.
 2. **Lock** the agreed checklist. Track completion against the original scope and record new requests separately. Readiness counts completed items out of all active items. Dropped items keep their reason.

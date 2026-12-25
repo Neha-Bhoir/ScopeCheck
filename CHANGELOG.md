@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added five projects to new and existing demo workspaces, including change decisions, cost estimates and a completed sign-off example.
+
 - Combined simultaneous home logo animation updates into one draw per frame and avoided redundant canvas resizing.
 
 - Matched sign-in and registration to the graphite landing page, with desktop hero artwork and compact mobile forms.

@@ -424,3 +424,6 @@ html.lenis:has(.sc-site){scroll-behavior:auto}
   .sc-request h3{font-size:19px}
   .sc-estimate output strong{font-size:clamp(18px,5.6vw,28px)}
 }
+
+/* The home artwork already has a radial glow. Avoid blurring the canvas on every frame. */
+.sc-art[data-home-motion] canvas{filter:none}

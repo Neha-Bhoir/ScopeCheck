@@ -41,7 +41,7 @@ export default function Home() {
           <p>Turn client messages into a checklist. Lock the scope. Track every extra request.</p>
           <Actions/>
         </div>
-        <LandingMotion/>
+        <LandingMotion home/>
         <a className="sc-scroll" href="#workflow"><ArrowDown size={17}/> Scroll to explore</a>
       </section>
       <LandingShowcase/>

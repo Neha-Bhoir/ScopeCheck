@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Combined simultaneous home logo animation updates into one draw per frame and avoided redundant canvas resizing.
+
 - Matched sign-in and registration to the graphite landing page, with desktop hero artwork and compact mobile forms.
 
 - Updated Free and Pro cards with staggered feature reveals and a compact mobile layout.

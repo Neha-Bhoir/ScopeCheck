@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
-export function mountScene(root: HTMLElement, reduced: boolean) {
+export function mountScene(root: HTMLElement, reduced: boolean, home = false) {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
   if (!context) return;
@@ -77,9 +77,29 @@ export function mountScene(root: HTMLElement, reduced: boolean) {
     reflection.position.set(-4+8*sweep.value+pose.x*26,3.8,1.1+pose.scroll*4);
     renderer.render(scene,camera);
   }
+  let frame: number | undefined;
+  // Intro, reflection, scroll and tilt can all change in the same frame.
+  function invalidate(){
+    if (!home) return draw();
+    if (frame !== undefined) return;
+    frame = requestAnimationFrame(() => {
+      frame = undefined;
+      draw();
+    });
+  }
+  let lastSize = "";
   function fit(){
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
-    renderer.setSize(root.clientWidth,root.clientHeight,false);
+    const width = root.clientWidth;
+    const height = root.clientHeight;
+    const ratio = Math.min(devicePixelRatio, 1.5);
+    const size = [width, height, ratio].join(":");
+    if (home && lastSize === size) return;
+    lastSize = size;
+    if (home) renderer.setDrawingBufferSize(width, height, ratio);
+    else {
+      renderer.setPixelRatio(ratio);
+      renderer.setSize(width, height, false);
+    }
     draw();
   }
   // Render the entire open stack before starting the shared movement.
@@ -89,21 +109,21 @@ export function mountScene(root: HTMLElement, reduced: boolean) {
   resize.observe(root);
   root.append(canvas);
   const intro = reduced ? null : gsap.to(spacing,{
-    gap:restingGap, duration:1.6, ease:"sine.inOut", onUpdate:draw,
+    gap:restingGap, duration:1.6, ease:"sine.inOut", onUpdate:invalidate,
   });
   const shine = reduced ? null : gsap.to(sweep,{
-    value:1, duration:2.3, ease:"sine.inOut", onUpdate:draw,
+    value:1, duration:2.3, ease:"sine.inOut", onUpdate:invalidate,
   });
   const scroll = reduced ? null : ScrollTrigger.create({trigger:root,start:"top 20%",end:"bottom top",onUpdate:self=>{
     pose.scroll=self.progress;
-    draw();
+    invalidate();
   }});
   function tilt(event?:PointerEvent){
     if(event?.pointerType==="touch") return;
     const box=root.getBoundingClientRect();
     const x=event?(event.clientX-box.left)/box.width-.5:0;
     const y=event?(event.clientY-box.top)/box.height-.5:0;
-    gsap.to(pose,{x:x*.14,y:y*.14,duration:.65,overwrite:"auto",onUpdate:draw});
+    gsap.to(pose,{x:x*.14,y:y*.14,duration:.65,overwrite:"auto",onUpdate:invalidate});
   }
   const reset=()=>tilt();
   if (!reduced) root.addEventListener("pointermove",tilt);
@@ -113,6 +133,7 @@ export function mountScene(root: HTMLElement, reduced: boolean) {
     canvas.remove();
   });
   return ()=>{
+    if (frame !== undefined) cancelAnimationFrame(frame);
     resize.disconnect();
     root.removeEventListener("pointermove",tilt);
     root.removeEventListener("pointerleave",reset);

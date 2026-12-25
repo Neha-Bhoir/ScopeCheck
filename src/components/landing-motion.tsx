@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { mountScene } from "./scope-scene";
 
-export function LandingMotion() {
+export function LandingMotion({ home = false }: { home?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = host.current!;
@@ -12,7 +12,7 @@ export function LandingMotion() {
     function setup() {
       dispose?.();
       try {
-        dispose = mountScene(root, reduced.matches);
+        dispose = mountScene(root, reduced.matches, home);
         root.toggleAttribute("data-fallback", !dispose);
       } catch {
         root.toggleAttribute("data-fallback", true);
@@ -21,8 +21,8 @@ export function LandingMotion() {
     setup();
     reduced.addEventListener("change", setup);
     return () => { dispose?.(); reduced.removeEventListener("change", setup); };
-  }, []);
-  return <div ref={host} className="sc-art" aria-hidden="true">
+  }, [home]);
+  return <div ref={host} className="sc-art" data-home-motion={home || undefined} aria-hidden="true">
     <svg className="sc-orbits" viewBox="0 0 500 500" fill="none">
       <g transform="rotate(-32 250 250)">
         <ellipse cx="250" cy="250" rx="325" ry="125"/>

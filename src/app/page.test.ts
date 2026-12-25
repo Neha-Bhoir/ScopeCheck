@@ -11,6 +11,7 @@ test("the only landing demo action belongs to navigation", () => {
   const html = renderToStaticMarkup(createElement(Home));
   expect(html).not.toContain('class="sc-mark"');
   expect(html).toContain('class="sc-orbits"');
+  expect(html).toContain('data-home-motion="true"');
   expect(html.match(/Try free demo account/g)).toHaveLength(1);
   expect(html.split("</header>")[0]).toContain("Try free demo account");
   for (const path of ["/login", "/signup", "/contact", "/terms", "/privacy", "https://github.com/Neha-Bhoir/ScopeCheck"])

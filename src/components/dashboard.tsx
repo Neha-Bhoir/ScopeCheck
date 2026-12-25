@@ -226,7 +226,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     if (item.projectId === projectId) setProjectViewReset((value) => value + 1);
     router.push(projectUrl(item.projectId));
   }
-  return <PlanContext.Provider value={account.status}><div className="pro pro-workspace">
+  return <PlanContext.Provider value={account}><div className="pro pro-workspace">
     {account.demo && <div className="demo-strip"><span><b>Demo account</b> · Samples are read-only</span><Link href="/signup">Create account →</Link></div>}
     {!account.demo && <PlanNotice accountId={account.id}/>}
     {upgrade && <UpgradeButton initiallyOpen hiddenTrigger onDismiss={() => setUpgrade(false)}/>}

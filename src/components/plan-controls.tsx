@@ -4,16 +4,13 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { day, type PlanStatus } from "../lib/subscription";
 
-export const PlanContext = createContext<PlanStatus | undefined>(undefined);
+import { activationEmail, type ActivationContact } from "../lib/activation-email";
 
-function emailLink(reference: string) {
-  const subject = encodeURIComponent("ScopeCheck Pro activation · " + reference);
-  const body = encodeURIComponent("Hello, please activate ScopeCheck Pro (₹99 for 30 days) after verifying my payment.\nRequest ID: " + reference + "\nRegistered email: ");
-  return "mailto:nbhoir565@gmail.com?subject=" + subject + "&body=" + body;
-}
+export const PlanContext = createContext<ActivationContact & { status?: PlanStatus }>({ email: "" });
 
 export function PlanActions() {
-  const status = useContext(PlanContext);
+  const account = useContext(PlanContext);
+  const { status } = account;
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -24,7 +21,7 @@ export function PlanActions() {
       const response = await fetch("/api/account", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action})});
       const result = await response.json();
       if (!response.ok) throw Error(result.error || "Please try again.");
-      if (result.status.kind === "pending") window.location.href = emailLink(result.status.reference);
+      if (result.status.kind === "pending") window.location.href = activationEmail(result.status.reference, account);
       else if (result.status.kind === "trial") router.replace("/dashboard");
       router.refresh();
     } catch (e) { setError(e instanceof Error ? e.message : "Try again."); }
@@ -33,8 +30,8 @@ export function PlanActions() {
   return <div className="plan-actions">
     {status?.kind === "pending" ? <>
       <p>Payment pending · Free access until approval</p>
-      <a href={emailLink(status.reference)}>Open email draft again</a>
-      <small>Send your registered email and this ID to nbhoir565@gmail.com · {status.reference}</small>
+      <a href={activationEmail(status.reference, account)}>Open email draft again</a>
+      <small>Send the prefilled draft to nbhoir565@gmail.com · Request ID: {status.reference}</small>
     </> : status?.kind === "trial" || status?.kind === "paid" ? <p>Pro is active.</p> : <>
       {(status?.eligible ?? true) && <button type="button" disabled={busy} className="pro-button" onClick={() => submit("start-trial")}>Start 7-day free trial</button>}
       <button type="button" className="pro-button secondary" disabled={busy} onClick={() => submit("request-pro")}>Request Pro · ₹99/month</button>
@@ -45,7 +42,7 @@ export function PlanActions() {
 }
 
 export function PlanNotice({accountId}: {accountId:string}) {
-  const status = useContext(PlanContext);
+  const { status } = useContext(PlanContext);
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [message,setMessage] = useState("");

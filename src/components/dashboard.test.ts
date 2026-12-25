@@ -22,11 +22,12 @@ it("shows precise project usage and remaining slots", () => {
   expect(renderToStaticMarkup(createElement(PlanCard, { account, count: 3 }))).toContain("Project limit reached");
 });
 
-it("gives the Pro demo a limited usage card and distinct icon", () => {
+it("shows Pro benefits without a personal project counter in the demo", () => {
   const html = renderToStaticMarkup(createElement(PlanCard, { account: { ...account, plan: "pro", demo: true }, count: 4 }));
   expect(html).toContain('data-plan="pro"');
   expect(html).toContain("lucide-gem");
-  expect(html).toContain("Personal projects");
+  expect(html).toContain("Unlimited projects");
+  expect(html).not.toContain("workspace-plan-usage");
   expect(html).toContain("All Pro features");
   expect(html).not.toContain("Upgrade to Pro");
   expect(renderToStaticMarkup(createElement(PlanCard, { account: { ...account, plan: "pro" }, count: 4 }))).toContain("Active");

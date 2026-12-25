@@ -46,8 +46,8 @@ export function PlanCard({ account, count }: { account: WorkspaceAccount; count:
   return <section className="workspace-plan-card" data-plan={account.plan} aria-label="Account plan">
     <div className="workspace-plan-title"><span className="workspace-plan-icon">{pro ? <Gem size={17} aria-hidden="true" /> : <Layers3 size={17} aria-hidden="true" />}</span><strong>{pro ? "Pro plan" : "Free plan"}</strong>{pro && <span className="workspace-plan-badge">{account.demo ? "Demo" : account.status?.kind === "trial" ? "Trial" : "Active"}</span>}</div>
     {pro ? <>
-      <div className="workspace-plan-usage"><span>{account.demo ? "Personal projects" : "Projects used"}</span><span className="workspace-plan-count">{count === null ? "–" : count}{account.demo && " / 3"}</span></div>
-      <div className="workspace-plan-benefits">{!account.demo && <span><InfinityIcon size={15} aria-hidden="true" /> Unlimited projects</span>}<span><Sparkles size={15} aria-hidden="true" /> All Pro features</span></div>
+      {!account.demo && <div className="workspace-plan-usage"><span>Projects used</span><span className="workspace-plan-count">{count === null ? "–" : count}</span></div>}
+      <div className="workspace-plan-benefits"><span><InfinityIcon size={15} aria-hidden="true" /> Unlimited projects</span><span><Sparkles size={15} aria-hidden="true" /> All Pro features</span></div>
     </> : <>
       <div className="workspace-plan-usage"><span>Projects used</span><span className="workspace-plan-count">{count === null ? "–" : count}<span> / {freeProjectLimit}</span></span></div>
       <div className="workspace-plan-meter" aria-hidden="true">{Array.from({ length: freeProjectLimit }, (_, i) => <span key={i} data-used={count !== null && i < count} />)}</div>
@@ -227,7 +227,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     router.push(projectUrl(item.projectId));
   }
   return <PlanContext.Provider value={account.status}><div className="pro pro-workspace">
-    {account.demo && <div className="demo-strip"><span><b>Demo account</b> · Samples are read-only · {data ? usage : "–"}/3 personal projects</span><Link href="/signup">Create account →</Link></div>}
+    {account.demo && <div className="demo-strip"><span><b>Demo account</b> · Samples are read-only</span><Link href="/signup">Create account →</Link></div>}
     {!account.demo && <PlanNotice accountId={account.id}/>}
     {upgrade && <UpgradeButton initiallyOpen hiddenTrigger onDismiss={() => setUpgrade(false)}/>}
     <dialog ref={limit} className="pro-dialog" aria-labelledby="demo-cap">

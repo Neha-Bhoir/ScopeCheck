@@ -1,4 +1,7 @@
 "use client";
+import { PlanContext, PlanNotice } from "./plan-controls";
+import type { PlanStatus } from "../lib/subscription";
+
 
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -8,7 +11,7 @@ import { editableCopy, applyProjectAction, createProject, createProjectFromTempl
 import { draftChecklist } from "../lib/draftChecklist";
 import { completeDemoStages, createDemoProjects, freeProjectLimit, recordProjectAction } from "../lib/pro";
 import { STORAGE_KEY, deleteStoredProject, loadProjects, saveProjects, updateStoredProjects } from "../lib/storage";
-import { startTemplate, canAddProject, canChangeProject, saveTemplate } from "../lib/access";
+import { startTemplate, projectUsage, canAddProject, canChangeProject, saveTemplate } from "../lib/access";
 import { ProLock } from "./pro-lock";
 import { instantiateTemplate } from "../lib/workspace-ux";
 import { UpgradeButton } from "./account-controls";
@@ -27,7 +30,7 @@ import { accountDeletionSignalKey, clearLocalAccountData } from "../lib/account-
 import { DeliveryDatePicker } from "./delivery-date-picker";
 import { ChangeDialog, TemplateDialog } from "./workspace-dialogs";
 
-type WorkspaceAccount = { id: string; email: string; plan: "free" | "pro"; demo: boolean; profile?: Pick<AccountProfile, "firstName" | "lastName"> };
+type WorkspaceAccount = { status?: PlanStatus; id: string; email: string; plan: "free" | "pro"; demo: boolean; profile?: Pick<AccountProfile, "firstName" | "lastName"> };
 const links = [[LayoutDashboard, "Overview", "/dashboard?view=list"], [Columns3, "Projects", "/dashboard"], [LayoutTemplate, "Templates", "/dashboard?view=templates"], [Inbox, "Change Requests", "/dashboard?view=changes"], [FileChartColumn, "Analytics", "/dashboard?view=reports"], [Settings, "Settings", "/settings"]] as const;
 
 export function WorkspaceRouter({ account, children }: { account: WorkspaceAccount; children: ReactNode }) {
@@ -41,14 +44,15 @@ export function WorkspaceRouter({ account, children }: { account: WorkspaceAccou
 export function PlanCard({ account, count }: { account: WorkspaceAccount; count: number | null }) {
   const pro = account.plan === "pro";
   return <section className="workspace-plan-card" data-plan={account.plan} aria-label="Account plan">
-    <div className="workspace-plan-title"><span className="workspace-plan-icon">{pro ? <Gem size={17} aria-hidden="true" /> : <Layers3 size={17} aria-hidden="true" />}</span><strong>{pro ? "Pro plan" : "Free plan"}</strong>{pro && <span className="workspace-plan-badge">{account.demo ? "Demo" : "Active"}</span>}</div>
+    <div className="workspace-plan-title"><span className="workspace-plan-icon">{pro ? <Gem size={17} aria-hidden="true" /> : <Layers3 size={17} aria-hidden="true" />}</span><strong>{pro ? "Pro plan" : "Free plan"}</strong>{pro && <span className="workspace-plan-badge">{account.demo ? "Demo" : account.status?.kind === "trial" ? "Trial" : "Active"}</span>}</div>
     {pro ? <>
-      <div className="workspace-plan-usage"><span>Projects used</span><span className="workspace-plan-count">{count === null ? "–" : count}</span></div>
-      <div className="workspace-plan-benefits"><span><InfinityIcon size={15} aria-hidden="true" /> Unlimited projects</span><span><Sparkles size={15} aria-hidden="true" /> All Pro features</span></div>
+      <div className="workspace-plan-usage"><span>{account.demo ? "Personal projects" : "Projects used"}</span><span className="workspace-plan-count">{count === null ? "–" : count}{account.demo && " / 3"}</span></div>
+      <div className="workspace-plan-benefits">{!account.demo && <span><InfinityIcon size={15} aria-hidden="true" /> Unlimited projects</span>}<span><Sparkles size={15} aria-hidden="true" /> All Pro features</span></div>
     </> : <>
       <div className="workspace-plan-usage"><span>Projects used</span><span className="workspace-plan-count">{count === null ? "–" : count}<span> / {freeProjectLimit}</span></span></div>
       <div className="workspace-plan-meter" aria-hidden="true">{Array.from({ length: freeProjectLimit }, (_, i) => <span key={i} data-used={count !== null && i < count} />)}</div>
       <p className="workspace-plan-caption">{count === null ? "Loading usage…" : count >= freeProjectLimit ? "Project limit reached" : `${freeProjectLimit - count} ${freeProjectLimit - count === 1 ? "slot" : "slots"} available`}</p>
+      {account.status?.kind === "pending" && <span>Payment pending</span>}
       <UpgradeButton />
     </>}
   </section>;
@@ -64,6 +68,12 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   const [notes, setNotes] = useState("");
   const [deliveryDate, setDeliveryDate] = useState("");
   const [projectViewReset, setProjectViewReset] = useState(0);
+  const limit = useRef<HTMLDialogElement>(null);
+  const [upgrade, setUpgrade] = useState(false);
+  function showLimit() {
+    if (account.demo) limit.current?.showModal();
+    else setUpgrade(true);
+  }
   const dialog = useRef<HTMLDialogElement>(null);
   const mobileMenu = useRef<HTMLDetailsElement>(null);
   const accountDeleted = useRef(false);
@@ -124,6 +134,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       persist((current) => {
         const project = current.projects.find((entry) => entry.id === id);
         if (!project) throw Error("This project could not be found.");
+        if (account.demo && project.preset) throw Error("Sample projects are read-only. Choose Edit this project to make a copy.");
         if (!canChangeProject(pro, project, action)) throw Error("This action requires Pro.");
         const updated = applyProjectAction(project, action);
         const recorded = updated === project ? project : recordProjectAction(updated, action, now);
@@ -148,7 +159,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       const deliveryDate = String(fields.get("deliveryDate") ?? "");
       const dated = deliveryDate ? applyProjectAction(project, { type: "set-delivery-date", date: deliveryDate }) : project;
       const next = useAi ? { ...dated, notes } : dated;
-      addProject(next);
+      if (!addProject(next)) return;
       dialog.current?.close();
       form.reset(); setNotes(""); setDeliveryDate(""); setFormError("");
       if (useAi && !localDemo) {
@@ -160,10 +171,19 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   }
 
   function addProject(project: Project) {
+    let blocked = false;
     persist((current) => {
-      if (!canAddProject(pro, current.projects.length)) throw Error("You’ve reached the Free plan limit of 3 projects.");
+      if (!canAddProject(pro && !account.demo, projectUsage(current.projects, account.demo))) {
+        blocked = true;
+        return current;
+      }
       return { ...current, projects: [project, ...current.projects] };
     });
+    if (blocked) {
+      dialog.current?.close();
+      showLimit();
+    }
+    return !blocked;
   }
 
   function deleteProject(id: string) {
@@ -176,7 +196,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   function useTemplate(create: () => Project) {
     try {
       const project = startTemplate(pro, create);
-      addProject(project);
+      if (!addProject({ ...project, preset: undefined })) return;
       setSectionError("");
       router.push(projectUrl(project.id));
     } catch (error) {
@@ -185,6 +205,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   }
 
   const projects = data?.projects ?? [];
+  const usage = projectUsage(projects, account.demo);
   const selected = projects.find((project) => project.id === projectId);
   const currentTarget = settings ? "/settings" : projectId ? "/dashboard" : section ? `/dashboard?view=${section}` : reports ? "/dashboard?view=reports" : initialView === "list" ? "/dashboard?view=list" : "/dashboard";
   const screenKey = projectId ? `project:${projectId}` : profilePage ? "/profile" : currentTarget;
@@ -205,13 +226,21 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     if (item.projectId === projectId) setProjectViewReset((value) => value + 1);
     router.push(projectUrl(item.projectId));
   }
-  return <div className="pro pro-workspace">
+  return <PlanContext.Provider value={account.status}><div className="pro pro-workspace">
+    {account.demo && <div className="demo-strip"><span><b>Demo account</b> · Samples are read-only · {data ? usage : "–"}/3 personal projects</span><Link href="/signup">Create account →</Link></div>}
+    {!account.demo && <PlanNotice accountId={account.id}/>}
+    {upgrade && <UpgradeButton initiallyOpen hiddenTrigger onDismiss={() => setUpgrade(false)}/>}
+    <dialog ref={limit} className="pro-dialog" aria-labelledby="demo-cap">
+      <h2 id="demo-cap">Demo limit reached</h2>
+      <p className="pro-muted">You have 3 personal projects. Delete one or create your own account.</p>
+      <div className="pro-actions"><button className="pro-button secondary" onClick={() => limit.current?.close()}>Not now</button><Link className="pro-button" href="/signup">Create your account</Link></div>
+    </dialog>
     <aside className="workspace-sidebar">
       <Link href="/" className="pro-brand"><SquareCheck size={20} strokeWidth={1.5} />ScopeCheck</Link>
       <nav aria-label="Workspace" className="workspace-desktop-nav">{navigation}</nav>
-      <details ref={mobileMenu} className="workspace-mobile-nav"><summary><Menu size={19} aria-hidden="true" /> Menu</summary><div className="workspace-drawer"><nav aria-label="Mobile workspace">{navigation}</nav><div className="workspace-drawer-profile"><PlanCard account={account} count={data ? projects.length : null} /><WorkspaceAccountMenu email={account.email} profile={account.profile} demo={account.demo} localDemo={localDemo} onNavigate={() => { if (mobileMenu.current) mobileMenu.current.open = false; }} /></div></div></details>
+      <details ref={mobileMenu} className="workspace-mobile-nav"><summary><Menu size={19} aria-hidden="true" /> Menu</summary><div className="workspace-drawer"><nav aria-label="Mobile workspace">{navigation}</nav><div className="workspace-drawer-profile"><PlanCard account={account} count={data ? usage : null} /><WorkspaceAccountMenu email={account.email} profile={account.profile} demo={account.demo} localDemo={localDemo} onNavigate={() => { if (mobileMenu.current) mobileMenu.current.open = false; }} /></div></div></details>
       <div className="workspace-profile">
-        <PlanCard account={account} count={data ? projects.length : null} />
+        <PlanCard account={account} count={data ? usage : null} />
         <WorkspaceAccountMenu email={account.email} profile={account.profile} demo={account.demo} localDemo={localDemo} />
       </div>
     </aside>
@@ -219,9 +248,8 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       <header className="workspace-header">
       {!settings && !section && !reports && <div className="workspace-top">
         {projectId && <Link href={workspace}>← All projects</Link>}
-        {!projectId && <button type="button" className="pro-button" disabled={!data || !canAddProject(pro, projects.length)}
-          title={!canAddProject(pro, projects.length) ? "Free plan allows up to three projects. Upgrade or delete a project to make room." : undefined}
-          onClick={() => { setFormError(""); dialog.current?.showModal(); }}><Plus size={16} strokeWidth={1.5} /> {!canAddProject(pro, projects.length) ? "Project limit reached" : "New project"}</button>}
+        {!projectId && <button type="button" className="pro-button" disabled={!data}
+          onClick={() => { if (!canAddProject(pro && !account.demo, usage)) return showLimit(); setFormError(""); dialog.current?.showModal(); }}><Plus size={16} strokeWidth={1.5} /> New project</button>}
       </div>}
       {section === "templates" && data && <div className="workspace-top workspace-section-action">{pro ? <TemplateDialog onSave={(template) => {
         persist((current) => saveTemplate(current, template, pro));
@@ -249,7 +277,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
         <WorkspaceList pro={pro} key={initialView} projects={projects} initialView={initialView} projectUrl={projectUrl} />
       </>}
       {selected && sectionError && <p role="alert" className="pro-error">{sectionError}</p>}
-      {selected && <ProjectOverview key={`${selected.id}:${projectViewReset}`} project={selected} pro={pro} aiEnabled={!localDemo} initialAi={extract} localDemo={localDemo} onAction={(action) => runAction(selected.id, action)} onEditPreset={() => useTemplate(() => editableCopy(selected))} onDelete={() => deleteProject(selected.id)} />}
+      {selected && <ProjectOverview demo={account.demo} key={`${selected.id}:${projectViewReset}`} project={selected} pro={pro} aiEnabled={!localDemo} initialAi={extract} localDemo={localDemo} onAction={(action) => runAction(selected.id, action)} onEditPreset={() => useTemplate(() => editableCopy(selected))} onDelete={() => deleteProject(selected.id)} />}
       {data && projectId && !selected && <EmptyState title="Project unavailable" description="This project is not in this browser workspace."><Link className="pro-button" href={workspace}>Back to projects</Link></EmptyState>}
       </>}
       </div>
@@ -274,5 +302,5 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
         <div className="pro-actions"><button type="button" className="pro-button secondary" onClick={() => dialog.current?.close()}>Cancel</button><button type="submit" className="pro-button">Quick parse</button>{pro && !localDemo && <button type="submit" value="ai" className="pro-button secondary" disabled={!notes.trim()}>Extract with AI</button>}</div>
       </form>
     </dialog>
-  </div>;
+  </div></PlanContext.Provider>;
 }

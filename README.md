@@ -21,7 +21,7 @@ Scroll through the four stages of the [sample pipeline](https://scopecheckapp.ne
 
 | Feature | Free | Signed-in Pro demo |
 | --- | --- | --- |
-| Projects | 3 | Unlimited |
+| Projects | 3 | 3 personal + 9 samples |
 | Manual checklist, local generation, baseline and readiness | Yes | Yes |
 | Hosted AI when configured | 5 successful generations per account | Shared service limits apply |
 | Templates | Browse | Use built-ins and save custom templates |
@@ -29,7 +29,19 @@ Scroll through the four stages of the [sample pipeline](https://scopecheckapp.ne
 | Document import, hour estimates and cost impact | Locked | Included |
 | Exports | Markdown and JSON | Also CSV and printable sign-off |
 
-Pro is listed at ₹99. Checkout is unavailable. Signing in or trying the separate demo does not upgrade a Free account.
+Demo and Free users can keep three personal projects at once. The nine read-only demo examples do not count. Projects and the demo limit are browser-local. Deleting a personal project frees a slot.
+
+Registered users can start one seven-day trial per account. Pro costs ₹99 per 30 days with manual renewal. At expiry Free limits apply without deleting projects. Request Pro creates a 24-hour reference and opens a mail draft. Users must send it and arrange payment with the owner. Pending requests give Free access.
+
+### Owner approval
+
+Use a trusted admin terminal with Node 22.18+, the private production DATABASE_URL and SCOPECHECK_ADMIN_NAME set in the environment. Restrict database access to the owner. Verify the registered email, the unique payment transaction and ₹99 receipt independently before running this command. Keep a record of used transactions to avoid accepting the same payment twice.
+
+```sh
+node scripts/approve-pro.mjs user@example.com REQUEST_UUID --verified-inr-99
+```
+
+The command locks the PostgreSQL account row and records the request ID, operator and approval time. A stale or already approved request cannot activate Pro. Ask for a fresh request if it expired. The pending dashboard checks for approval every 30 seconds. No automatic charges or payment gateway are involved.
 
 ## Install on mobile
 

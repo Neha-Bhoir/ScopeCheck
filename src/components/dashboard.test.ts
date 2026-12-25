@@ -22,11 +22,11 @@ it("shows precise project usage and remaining slots", () => {
   expect(renderToStaticMarkup(createElement(PlanCard, { account, count: 3 }))).toContain("Project limit reached");
 });
 
-it("gives the Pro demo an unlimited usage card and distinct icon", () => {
+it("gives the Pro demo a limited usage card and distinct icon", () => {
   const html = renderToStaticMarkup(createElement(PlanCard, { account: { ...account, plan: "pro", demo: true }, count: 4 }));
   expect(html).toContain('data-plan="pro"');
   expect(html).toContain("lucide-gem");
-  expect(html).toContain("Unlimited projects");
+  expect(html).toContain("Personal projects");
   expect(html).toContain("All Pro features");
   expect(html).not.toContain("Upgrade to Pro");
   expect(renderToStaticMarkup(createElement(PlanCard, { account: { ...account, plan: "pro" }, count: 4 }))).toContain("Active");
@@ -40,7 +40,7 @@ it("shows the premium price and benefits with a subtle inline demo action", () =
   expect(html).toContain("AI-powered checklists");
   expect(html).toContain('aria-label="Close upgrade dialog"');
   expect(html).toContain('class="landing-text-link" type="button">Try the Pro demo for free');
-  expect(html).toContain("Checkout is currently unavailable.");
+  expect(html).toContain("Start 7-day free trial");
   const exhausted = renderToStaticMarkup(createElement(UpgradeButton, { exhausted: true }));
   expect(exhausted).toContain("You’ve used all five included AI generations");
 });

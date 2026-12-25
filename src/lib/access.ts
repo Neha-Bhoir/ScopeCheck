@@ -10,6 +10,10 @@ export function startTemplate(pro: boolean, create: () => Project) {
   return create();
 }
 
+export function projectUsage(projects: readonly Project[], demo: boolean) {
+  return demo ? projects.filter(project => !project.preset).length : projects.length;
+}
+
 export function canAddProject(pro: boolean, count: number) {
   return pro || count < freeProjectLimit;
 }

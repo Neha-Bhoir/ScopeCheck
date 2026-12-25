@@ -28,7 +28,7 @@ const submitLabels = {
   "add-work": "Add work",
   "edit-draft-item": "Save item",
   "drop-item": "Drop item",
-  "delete-project": "Delete project",
+  "delete-project": "Delete",
   "manual-checklist": "Add item",
 };
 
@@ -138,7 +138,7 @@ export function WorkspaceDialog({ state, project, onAction, onDelete, onClose, p
     <dialog ref={ref} aria-labelledby="workspace-dialog-heading" onCancel={(event) => { event.preventDefault(); dismiss(); }} className={manual ? "pro-dialog manual-checklist-dialog" : "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-black/60 sm:p-7"}>
       <form onSubmit={submit} className={manual ? "space-y-3" : "space-y-5"}>
         <h2 id="workspace-dialog-heading" className="text-2xl font-semibold tracking-tight">{titles[state.type]}</h2>
-        {state.type === "delete-project" && <p className="text-sm text-muted [overflow-wrap:anywhere]">Delete <strong>{project.title}</strong> and its checklist, notes, and scope history? This action is permanent.</p>}
+        {state.type === "delete-project" && <p className="text-sm text-muted [overflow-wrap:anywhere]"><strong>{project.title}</strong> · This action is permanent.</p>}
         {state.type === "generate-draft" && <p className="text-sm text-muted">Generating a new checklist will replace the current draft and its edits.</p>}
         {state.type === "lock" && <p className="text-sm text-muted">Locking fixes the original wording, priorities, and set of items. You can still update completion and record changes.</p>}
         {state.type === "lock" && project.scope.phase === "draft" && <div className="space-y-2 text-sm"><p>{project.scope.items.length} items · {projectVitals(project).lockedHours} estimated hours</p>{projectVitals(project).risks > 0 && <p className="rounded-lg bg-amber-50 p-3 text-amber-950">{projectVitals(project).risks} items have vague wording or conflicts. Review them before confirming.</p>}</div>}

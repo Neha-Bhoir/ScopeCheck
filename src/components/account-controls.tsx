@@ -1,5 +1,6 @@
 "use client";
 
+import { PlanActions } from "./plan-controls";
 import { proPrice } from "../lib/access";
 import { takeRecoveryEmail } from "../lib/account-storage";
 import { useRouter } from "next/navigation";
@@ -58,7 +59,11 @@ export function AccountForm({ mode, proIntent = false, onExistingAccount, passwo
     try {
       await accountRequest({ action: mode, email: form.get("email"), password: form.get("password"),
         ...(mode === "signup" ? { firstName: form.get("firstName"), lastName: form.get("lastName") } : {}) });
-      router.push(proIntent ? "/settings?upgrade=1" : "/dashboard"); router.refresh();
+      if (proIntent) {
+        const result = await fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "start-trial" }) });
+        if (!result.ok) { router.push("/settings?upgrade=1"); router.refresh(); return; }
+      }
+      router.push("/dashboard"); router.refresh();
     } catch (error) {
       if (error instanceof ExistingAccountError && mode === "signup") {
         setVisible(false);
@@ -91,20 +96,20 @@ export function SignOut() {
   }}><LogOut size={16} aria-hidden="true" /> Sign out</button>{error && <p className="pro-error" role="alert">{error}</p>}</>;
 }
 
-export function UpgradeButton({ initiallyOpen = false, feature, card = false, exhausted = false, onDismiss }: { initiallyOpen?: boolean; feature?: string; card?: boolean; exhausted?: boolean; onDismiss?: () => void }) {
+export function UpgradeButton({ hiddenTrigger, initiallyOpen = false, feature, card = false, exhausted = false, onDismiss }: { hiddenTrigger?: boolean; initiallyOpen?: boolean; feature?: string; card?: boolean; exhausted?: boolean; onDismiss?: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   useEffect(() => {
     if (initiallyOpen && !dialog.current?.open) dialog.current?.showModal();
   }, [initiallyOpen]);
   return <>
-    {!exhausted && <button type="button" className={feature ? "pro-button secondary locked-action" + (card ? " template-trigger" : "") : "pro-button"} onClick={() => dialog.current?.showModal()}>
+    {!hiddenTrigger && !exhausted && <button type="button" className={feature ? "pro-button secondary locked-action" + (card ? " template-trigger" : "") : "pro-button"} onClick={() => dialog.current?.showModal()}>
       {feature ? <><LockKeyhole size={15} /> {feature} <span>Pro</span></> : "Upgrade to Pro"}
     </button>}
     <dialog ref={dialog} className="pro-dialog upgrade-dialog" aria-labelledby={title} onClose={onDismiss}>
       <header className="upgrade-hero">
         <div className="upgrade-hero-top"><span className="upgrade-emblem"><Gem size={26} strokeWidth={1.6} aria-hidden="true" /></span><button type="button" className="upgrade-close" aria-label="Close upgrade dialog" autoFocus onClick={() => dialog.current?.close()}><X size={20} strokeWidth={1.7} /></button></div>
-        <div className="upgrade-heading"><div><h2 id={title}>Upgrade to Pro</h2><p>Everything in Free, plus</p></div><strong>{proPrice}</strong></div>
+        <div className="upgrade-heading"><div><h2 id={title}>Upgrade to Pro</h2><p>Everything in Free, plus</p></div><strong>{proPrice}/mo</strong></div>
       </header>
       {exhausted && <p className="upgrade-context">You’ve used all five included AI generations. Upgrade for continued AI access or add checklist items manually.</p>}
       {feature && <p className="upgrade-context">This feature requires Pro.</p>}
@@ -115,7 +120,7 @@ export function UpgradeButton({ initiallyOpen = false, feature, card = false, ex
         <li><span className="upgrade-feature-icon"><FileCheck2 size={18} strokeWidth={1.7} aria-hidden="true" /></span><div><strong>Client-ready reporting</strong><span>CSV exports and printable client sign-off</span></div></li>
       </ul>
       <footer className="upgrade-footer">
-        <p>Checkout is currently unavailable.</p>
+        <PlanActions/>
         <div className="upgrade-demo-note"><span>Explore all Pro features with sample projects.</span><DemoButton label="Try the Pro demo for free" inline /></div>
       </footer>
     </dialog>

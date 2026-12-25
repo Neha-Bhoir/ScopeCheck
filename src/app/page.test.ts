@@ -49,6 +49,6 @@ test("both plans include all five features before motion starts", () => {
   const plans = html.split('id="pricing"')[1].split("</section>")[0];
   expect(plans.match(/<article/g)).toHaveLength(2);
   expect(plans.match(/<li /g)).toHaveLength(10);
-  expect(plans).toContain("Checkout is currently unavailable.");
+  expect(plans).toContain("Start 7-day free trial");
   expect(plans).toContain("5 AI drafts per account");
 });

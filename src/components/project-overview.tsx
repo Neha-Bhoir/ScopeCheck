@@ -215,13 +215,14 @@ async function readRemainingAi(signal?: AbortSignal): Promise<number> {
   return remaining;
 }
 
-export function ProjectOverview({ project, aiEnabled = false, pro = false, initialAi = false, localDemo = false, onAction, onDelete, onEditPreset }: {
+export function ProjectOverview({ demo = false, project, aiEnabled = false, pro = false, initialAi = false, localDemo = false, onAction, onDelete, onEditPreset }: {
   project: Project;
   aiEnabled?: boolean;
   pro?: boolean;
   initialAi?: boolean;
   localDemo?: boolean;
   onAction: (action: ProjectAction) => string | undefined;
+  demo?: boolean;
   onDelete: () => string | undefined;
   onEditPreset?: () => void;
 }) {
@@ -423,7 +424,7 @@ export function ProjectOverview({ project, aiEnabled = false, pro = false, initi
       <div className="pro-actions mb-4 w-full" role="group" aria-label="Project views">
         <button type="button" className="pro-button secondary" aria-pressed={projectTab === "checklist"} onClick={() => setProjectTab("checklist")}>Checklist</button>
         {pro ? <button type="button" className="pro-button secondary" aria-pressed={projectTab === "diff"} onClick={() => setProjectTab("diff")}>Before vs After Diff</button> : <ProLock label="Before vs After Diff" />}
-        {!isPreset(project) && <button type="button" className="pro-button pro-delete-button" aria-label="Delete project" title="Delete project" onClick={() => openDialog({ type: "delete-project" })}><Trash2 size={17} aria-hidden="true" /></button>}
+        {!isPreset(project) && <button type="button" className="pro-button pro-delete-button" aria-label="Delete project" title="Delete project" onClick={() => demo ? setError(onDelete() ?? "") : openDialog({ type: "delete-project" })}><Trash2 size={17} aria-hidden="true" /></button>}
       </div>
       {pro && projectTab === "diff" ? <BeforeAfterDiff project={project} /> : locked ? (
         <div className="space-y-4">

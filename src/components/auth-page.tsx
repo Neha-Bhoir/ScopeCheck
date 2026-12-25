@@ -38,7 +38,7 @@ export function AuthPage({ mode: initialMode, proIntent = false, accountDeleted 
           {accountDeleted && <p role="status" className="profile-success">Your account was deleted.{storageUnavailable && " Browser storage could not be fully cleared. Clear this site's local data to remove remaining browser copies."}</p>}
           {passwordReset && <p role="status" className="profile-success">Password reset successfully.</p>}
           <h1>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
-          <p className="pro-muted">{mode === "login" ? "Sign in to your workspace." : proIntent ? "Create a Free account and explore Pro in Settings." : "Start free with 3 projects and 5 AI drafts."}</p>
+          <p className="pro-muted">{proIntent ? "Continue to your 7-day Pro trial. No auto-renewal." : mode === "login" ? "Sign in to your workspace." : "Start free with 3 projects and 5 AI drafts."}</p>
           <AccountForm mode={mode} passwordReset={passwordReset} proIntent={proIntent} onExistingAccount={() => setMode("login")} />
           {mode === "login" && <Link className="auth-forgot-link" href="/forgot-password">Forgot password?</Link>}
           {mode === "login" && <div className="auth-demo">

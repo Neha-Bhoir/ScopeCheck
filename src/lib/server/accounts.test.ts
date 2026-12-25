@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { mkdtemp, readdir, readFile, writeFile, unlink, rmdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { authenticate, changeAccount, changeAccountPassword, consumeLimit, readAiTrial, reserveAiTrial, releaseAiTrial, currentAccount, decryptKey, encryptKey, issueSession, readSessionToken, validateCredentials, updateAccountProfile, deleteAccount } from "./accounts";
+import { updateSubscription, authenticate, changeAccount, changeAccountPassword, consumeLimit, readAiTrial, reserveAiTrial, releaseAiTrial, currentAccount, decryptKey, encryptKey, issueSession, readSessionToken, validateCredentials, updateAccountProfile, deleteAccount } from "./accounts";
 import { validateProfile } from "../account-profile";
 
 it("validates email and password and rejects altered or expired sessions", () => {
@@ -55,6 +55,10 @@ it("keeps signups and logins Free even with a legacy simulated plan or saved key
     expect(await currentAccount(issueSession(login))).toMatchObject({ plan: "free", demo: false });
     const demo = await currentAccount(issueSession("demo:fixture"));
     expect(demo).toMatchObject({ plan: "pro", demo: true });
+    await expect(updateSubscription(demo!, "start-trial")).rejects.toThrow(/Demo/);
+    await updateSubscription(account!, "start-trial");
+    expect(await currentAccount(issueSession(login))).toMatchObject({ plan:"pro", status:{kind:"trial"} });
+    await expect(updateSubscription(account!, "start-trial")).rejects.toThrow(/unavailable/);
     await expect(changeAccount(demo!, { key: "attempt" })).rejects.toThrow(/managed/);
   } finally {
     vi.unstubAllEnvs();

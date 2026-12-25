@@ -1,3 +1,4 @@
+import { beginTrial, requestPro, statusAt, type PlanStatus, type Subscription } from "../subscription";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
@@ -10,8 +11,8 @@ const derive = promisify(scrypt);
 const ttl = 7 * 86400_000;
 const devGlobal = globalThis as typeof globalThis & { scopecheckDevSecret?: string };
 export const sessionCookie = "scopecheck_session";
-export type Account = { id: string; email: string; plan: "free" | "pro"; demo: boolean; profile?: AccountProfile; provider?: "gemini" | "openai"; encryptedKey?: string; sessionVersion?: string };
-type StoredAccount = Account & { password: string; sessionBound?: true };
+export type Account = { status?: PlanStatus; id: string; email: string; plan: "free" | "pro"; demo: boolean; profile?: AccountProfile; provider?: "gemini" | "openai"; encryptedKey?: string; sessionVersion?: string };
+type StoredAccount = Account & { subscription?: Subscription; password: string; sessionBound?: true };
 let sql: ReturnType<typeof postgres> | undefined;
 let ready: Promise<unknown> | undefined;
 
@@ -164,7 +165,8 @@ export async function currentAccount(token?: string): Promise<Account | null> {
   if (account.profile) {
     try { profile = validateProfile(account.profile); } catch { /* Legacy accounts can complete their profile. */ }
   }
-  return { id, email, plan: "free", demo: false, provider, encryptedKey, profile, sessionVersion: account.sessionVersion };
+  const status = statusAt(account.subscription);
+  return { id, email, status, plan: status.kind === "paid" || status.kind === "trial" ? "pro" : "free", demo: false, provider, encryptedKey, profile, sessionVersion: account.sessionVersion };
 }
 
 const accountWrites = new Map<string, Promise<void>>();
@@ -318,4 +320,15 @@ export async function consumeLimit(bucket: string, limit: number, now = Date.now
 export function clientBucket(request: Request) {
   const client = process.env.NETLIFY === "true" ? request.headers.get("x-nf-client-connection-ip") : null;
   return client ? createHash("sha256").update(client).digest("hex") : "shared";
+}
+
+export function updateSubscription(account: Account, action: "start-trial" | "request-pro") {
+  return withAccountWrite(account.email, async () => {
+    const stored = await ownedAccount(account);
+    const now = Date.now();
+    const current = stored.subscription ?? {};
+    const subscription = action === "start-trial" ? beginTrial(current, now) : requestPro(current, randomUUID(), now);
+    if (subscription !== current) await save({ ...stored, subscription }, false, stored);
+    return statusAt(subscription, now);
+  });
 }

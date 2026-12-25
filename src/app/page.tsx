@@ -57,12 +57,12 @@ export default function Home() {
               <h3><span>{name === "Pro" ? <Gem size={21}/> : <Layers size={21}/>}</span>{name}</h3>
               <strong>{price}</strong>
             </div>
-            <p>{name === "Free" ? "Define and track your first projects." : "Manage changes across every project."}</p>
+            <p>{name === "Free" ? "Define and track your first projects." : "Per month · 30 days of Pro access."}</p>
             <ul>{features.map((feature, index) =>
               <li key={feature} style={{"--order": index} as CSSProperties}>
                 <Check size={16} aria-hidden="true"/>{feature}
               </li>)}</ul>
-            {name==="Free" ? <Link className="sc-primary" prefetch={true} href="/signup">Register free <ArrowUpRight size={18}/></Link> : <div className="sc-checkout"><LockKeyhole size={15}/>Checkout is currently unavailable.</div>}
+            {name==="Free" ? <Link className="sc-primary" prefetch={true} href="/signup">Register free <ArrowUpRight size={18}/></Link> : <Link className="sc-primary" href="/signup?plan=pro">Start 7-day free trial <ArrowUpRight size={18}/></Link>}
           </article>)}
         </PlanCards>
       </section>

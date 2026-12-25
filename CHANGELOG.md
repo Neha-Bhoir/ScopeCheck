@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added the demo banner and three personal project slots, seven-day Pro trials, manual ₹99 activation and automatic expiry.
+
 - Removed the dashboard fade and vertical movement when switching workspace sections.
 
 - Added five projects to new and existing demo workspaces, including change decisions, cost estimates and a completed sign-off example.

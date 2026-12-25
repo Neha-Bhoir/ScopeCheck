@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
-import { authenticate, canSignSession, changeAccountPassword, clientBucket, consumeLimit, currentAccount, deleteAccount, issueSession, sessionCookie, updateAccountProfile, validateCredentials } from "../../../lib/server/accounts";
+import { authenticate, updateSubscription, canSignSession, changeAccountPassword, clientBucket, consumeLimit, currentAccount, deleteAccount, issueSession, sessionCookie, updateAccountProfile, validateCredentials } from "../../../lib/server/accounts";
 import { readBoundedJson } from "../../../lib/server/bounded-json";
 import { apiJson, sameOrigin } from "../../../lib/server/session";
 import { validateProfile } from "../../../lib/account-profile";
@@ -16,6 +16,18 @@ export async function POST(request: Request) {
     }
     if (input?.action === "settings") return apiJson({ error: "AI credentials are managed by ScopeCheck." }, 410);
     const jar = await cookies();
+    if (input?.action === "start-trial" || input?.action === "request-pro") {
+      const account = await currentAccount(jar.get(sessionCookie)?.value);
+      if (!account || account.demo || Object.keys(input).length !== 1) return apiJson({ error: "Sign in with a registered account." }, 403);
+      if (!await consumeLimit("subscription:" + account.id, 10)) return apiJson({ error: "Try again later." }, 429);
+      try {
+        return apiJson({ status: await updateSubscription(account, input.action) });
+      } catch (error) {
+        if (error instanceof Error && ["Trial unavailable.", "Pro is already active."].includes(error.message))
+          return apiJson({ error: error.message }, 409);
+        throw error;
+      }
+    }
     if (input?.action === "logout") {
       jar.delete(sessionCookie);
       return apiJson({ ok: true });

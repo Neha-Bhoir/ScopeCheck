@@ -10,7 +10,7 @@ export default function Terms() {
     <section><h2>Acceptable use</h2><p>Only submit material you have permission to process. Do not disrupt the service, bypass usage limits or try to access other accounts. Use fictional data in the demo.</p></section>
     <section><h2>Project records</h2><p>You retain ownership of your content. Projects are stored in your browser. Export important work before clearing site data, changing devices or deleting your account. A locked checklist records your baseline. Confirm agreements directly with your client.</p></section>
     <section><h2>AI and uploads</h2><p>Remove confidential details before using hosted tools. Check generated wording, priorities and omissions before locking a baseline. See our <Link href="/privacy">privacy policy</Link> for details about processing.</p></section>
-    <section><h2>Plans and access</h2><p>Free accounts have project and AI limits. The demo lets you explore Pro features separately. Checkout is unavailable and trying the demo does not create a paid subscription.</p></section>
+    <section><h2>Plans and access</h2><p>Free accounts have project and AI limits. The demo lets you explore Pro features separately. The demo allows three personal projects. Registered accounts can start one seven-day Pro trial. Paid access costs ₹99 for 30 days from payment approval, with no automatic renewal. Requests expire after 24 hours. Pending requests do not grant Pro access.</p></section>
     <section><h2>Leaving ScopeCheck</h2><p>You can permanently delete your account in Settings. For help with these terms or your account, <Link href="/contact">contact us</Link>.</p></section>
   </InfoPage>;
 }

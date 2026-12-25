@@ -7,5 +7,5 @@ export async function WorkspacePage({ children }: { children: ReactNode }) {
   const account = await getAccount();
   if (!account) redirect("/login");
   const profile = account.profile ? { firstName: account.profile.firstName, lastName: account.profile.lastName } : undefined;
-  return <WorkspaceRouter key={account.id} account={{ id: account.id, email: account.email, plan: account.plan, demo: account.demo, profile }}>{children}</WorkspaceRouter>;
+  return <WorkspaceRouter key={account.id} account={{ id: account.id, email: account.email, plan: account.plan, status: account.status, demo: account.demo, profile }}>{children}</WorkspaceRouter>;
 }

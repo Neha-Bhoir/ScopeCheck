@@ -26,15 +26,24 @@ function OwnerLogin({onLogin,onCancel}:{onLogin:()=>Promise<void>;onCancel?:()=>
   const [identity,setIdentity]=useState("");
   const recovering=mode==="recover"||mode==="reset";
   const [info,setInfo] = useState(()=>!onCancel && typeof window!=="undefined" && window.location.search==="?reset=done"?"Password changed. Sign in again.":"");
+  async function sendCode(id:string){
+    setBusy(true);setInfo("");
+    try {
+      await call(onCancel?"change-code":"recover",{id});
+      setIdentity(id);setMode("reset");
+      setInfo(onCancel?"New code sent to your private inbox. Valid for 10 minutes.":"If the Admin ID matches, check your private inbox. Code valid for 10 minutes.");
+    }catch(err){setInfo(message(err));}
+    finally{setBusy(false);}
+  }
   async function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const fields = Object.fromEntries(new FormData(form));
+    if(mode==="recover")return sendCode(String(fields.id).trim());
     setBusy(true); setInfo("");
     try {
       if ((mode==="setup"||mode==="reset") && fields.password!==fields.confirmation) throw Error("Passwords do not match.");
       await call(mode,{id:fields.id,password:fields.password,code:fields.code});
-      if(mode==="recover"){setIdentity(String(fields.id));setMode("reset");setInfo("Check the owner inbox. Code valid for 10 minutes.");return;}
       if(mode==="reset"){window.location.replace("/admin?reset=done");return;}
       form.reset();
       if (mode==="login") await onLogin();
@@ -47,7 +56,7 @@ function OwnerLogin({onLogin,onCancel}:{onLogin:()=>Promise<void>;onCancel?:()=>
     <Link href="/" className="owner-brand"><SquareCheck/> ScopeCheck</Link>
     <div className="owner-mark"><ShieldCheck/></div>
     <h1>{recovering?"Reset admin password":mode==="login"?"Admin sign in":"Set up admin access"}</h1>
-    <p>{recovering?"Only the owner inbox receives the code.":mode==="login"?"Manage accounts and Pro requests.":"Only the owner can complete setup. Existing credentials cannot be replaced here."}</p>
+    <p>{recovering?"Enter your Admin ID. The code goes to your private recovery inbox.":mode==="login"?"Manage accounts and Pro requests.":"Only the owner can complete setup. Existing credentials cannot be replaced here."}</p>
     <form className="pro-form" key={mode} onSubmit={submit}>
       {mode==="setup" && <label>Private setup code<input type="password" autoComplete="off" name="code" required maxLength={64}/></label>}
       {mode!=="invite" && <>
@@ -59,6 +68,10 @@ function OwnerLogin({onLogin,onCancel}:{onLogin:()=>Promise<void>;onCancel?:()=>
       {info && <p role="status">{info}</p>}
       <button className="pro-button" disabled={busy}>{busy?"Please wait…":mode==="recover"?"Send OTP":mode==="reset"?"Save password":mode==="invite"?"Send private setup code":mode==="setup"?"Create admin account":"Sign in"}<ArrowRight size={16}/></button>
     </form>
+    {mode==="reset" && <div className="flex flex-wrap justify-between">
+      <button className="owner-link" disabled={busy} onClick={()=>sendCode(identity)}>Resend OTP</button>
+      <button className="owner-link" disabled={busy} onClick={()=>{setMode("recover");setInfo("");}}>Edit Admin ID</button>
+    </div>}
     {mode==="login" && <button className="owner-link" disabled={busy} onClick={()=>{setMode("recover");setInfo("");}}>Forgot password?</button>}
     {recovering && <button className="owner-link" disabled={busy} onClick={()=>{if(onCancel)onCancel();else {setMode("login");setInfo("");}}}>Cancel</button>}
     {!recovering && <button className="owner-link" disabled={busy} onClick={()=>{setMode(mode==="login"?"invite":"login");setInfo("");}}>{mode==="login"?"First-time owner setup":"Back to sign in"}</button>}

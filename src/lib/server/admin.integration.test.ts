@@ -62,7 +62,9 @@ it.runIf(process.env.SC_TEST_POSTGRES === "local")("enrolls once, decides exactl
     expect((await planEvents(other.id)).some(e=>e.outcome==="expired")).toBe(true);
     expect(messages).toHaveLength(5);
     const active = await signInOwner(id,password);
-    await requestOwnerCode(id);
+    expect(await requestOwnerCode("wrong-id")).toBe(false);
+    expect(await requestOwnerCode(id)).toBe(true);
+    await expect(requestOwnerCode(id)).rejects.toThrow("60 seconds");
     const otp=messages.at(-1)!.match(/\b[0-9]{6}\b/)![0];
     const nextPass=randomUUID();
     expect(await resetOwner("wrong-id",otp,nextPass)).toBe(false);

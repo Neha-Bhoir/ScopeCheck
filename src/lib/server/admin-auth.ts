@@ -88,20 +88,22 @@ function proof(id:string,code:string,nonce:string) {
   return createHmac("sha256",secret).update(JSON.stringify(["owner-reset",nonce,id,code])).digest("hex");
 }
 export async function requestOwnerCode(id:string) {
-  if(!ownerId(id)) return;
+  if(!ownerId(id)) return false;
   const db=await store();
   const now=Date.now();
   const [row]=await db`SELECT singleton FROM sc_owner WHERE credential IS NOT NULL
     AND (identity_hash IS NULL OR identity_hash=${digest(id)})`;
-  if(!row) return;
-  if(!await consumeLimit("owner:cooldown",1,now,minute) || !await consumeLimit("owner:sends",3,now,day))
-    throw Error("Code limit reached. Try again later.");
+  if(!row) return false;
+  if(!await consumeLimit("owner:cooldown",1,now,minute)) throw Error("Wait 60 seconds before requesting another code.");
+  if(!await consumeLimit("owner:sends",3,now,day)) throw Error("Only 3 codes per 24 hours. Try again later.");
   const code=String(randomInt(1000000)).padStart(6,"0");
   const nonce=random();
   const challenge=nonce+":"+proof(id,code,nonce);
   const updated=await db`UPDATE sc_owner SET setup=${challenge},expires=${now+10*minute}
     WHERE credential IS NOT NULL AND (identity_hash IS NULL OR identity_hash=${digest(id)}) RETURNING singleton`;
-  if(updated.length) await sendOwnerCode(code);
+  if(!updated.length) return false;
+  await sendOwnerCode(code);
+  return true;
 }
 export async function resetOwner(id:string,code:string,password:string) {
   if(!validIdentity(id,password) || !/^[0-9]{6}$/.test(code))return false;

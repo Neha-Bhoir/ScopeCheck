@@ -50,3 +50,14 @@ it("limits owner recovery and ignores supplied delivery addresses",async()=>{
   expect((await post("reset",{id,password:"short",code:"000000"})).status).toBe(400);
   expect(resetOwner).not.toHaveBeenCalled();
 });
+
+it("requires an active session for change codes and only confirms a real send",async()=>{
+  vi.mocked(consumeLimit).mockResolvedValue(true);
+  expect((await post("change-code",{id})).status).toBe(401);
+  expect(requestOwnerCode).not.toHaveBeenCalled();
+  vi.mocked(authorize).mockResolvedValue(true);
+  vi.mocked(requestOwnerCode).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  expect((await post("change-code",{id})).status).toBe(400);
+  expect((await post("change-code",{id:"  "+id+" "})).status).toBe(200);
+  expect(requestOwnerCode).toHaveBeenLastCalledWith(id);
+});

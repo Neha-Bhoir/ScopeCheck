@@ -18,12 +18,14 @@ export async function POST(request:Request) {
   try {
     const jar = await cookies();
     const token = jar.get(adminCookie)?.value;
-    if(action==="recover" || action==="reset"){
+    if(action==="recover" || action==="change-code" || action==="reset"){
+      if(action==="change-code" && !await authorize(token))return fail("Session expired. Sign in again.",401);
       if(!ownerId(id)) return fail("Enter your Admin ID.");
       if(!await consumeLimit("owner:"+action+":"+clientBucket(request),5) ||
          !await consumeLimit("owner:global:"+action,20))return fail("Too many attempts. Try again in 10 minutes.",429);
-      if(action==="recover"){
-        await requestOwnerCode(id);
+      if(action!=="reset"){
+        const sent=await requestOwnerCode(id.trim());
+        if(!sent && action==="change-code")return fail("Use your Admin ID, not your recovery email.");
       }else{
         if(typeof code!=="string" || typeof password!=="string" || !validIdentity(id,password) ||
           !await resetOwner(id,code,password))return fail("Invalid or expired code. Check your ID and password length.");
@@ -61,7 +63,7 @@ export async function POST(request:Request) {
     await deliver(id).catch(() => undefined);
     return apiJson({ok:true});
   } catch (error) {
-    if(error instanceof Error && error.message==="Code limit reached. Try again later.")return fail(error.message,429);
+    if(error instanceof Error && ["Wait 60 seconds before requesting another code.","Only 3 codes per 24 hours. Try again later."].includes(error.message))return fail(error.message,429);
     if ((error as {code?:string})?.code === "23505") return fail("Payment reference already used.",409);
     if (error instanceof Error && ["Invalid or expired request.","Enter a valid payment reference."].includes(error.message))
       return fail(error.message,409);

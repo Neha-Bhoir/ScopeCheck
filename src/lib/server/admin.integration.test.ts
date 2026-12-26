@@ -1,7 +1,7 @@
 import { expect,it,vi } from "vitest";
 import { authenticate, currentAccount, issueSession, updateSubscription } from "./accounts";
 import { adminData, openRequest, planEvents, reviewRequest, store } from "./admin-store";
-import { authorize, enroll, invite, signInOwner } from "./admin-auth";
+import { requestOwnerCode, resetOwner, authorize, enroll, invite, signInOwner } from "./admin-auth";
 import { deliver, runQueue } from "./admin-mail";
 import { randomUUID } from "node:crypto";
 
@@ -61,6 +61,16 @@ it.runIf(process.env.SC_TEST_POSTGRES === "local")("enrolls once, decides exactl
     await runQueue();
     expect((await planEvents(other.id)).some(e=>e.outcome==="expired")).toBe(true);
     expect(messages).toHaveLength(5);
+    const active = await signInOwner(id,password);
+    await requestOwnerCode(id);
+    const otp=messages.at(-1)!.match(/\b[0-9]{6}\b/)![0];
+    const nextPass=randomUUID();
+    expect(await resetOwner("wrong-id",otp,nextPass)).toBe(false);
+    expect(await resetOwner(id,otp,nextPass)).toBe(true);
+    expect(await resetOwner(id,otp,password)).toBe(false);
+    expect(await authorize(active!)).toBe(false);
+    expect(await signInOwner(id,password)).toBeNull();
+    expect(await signInOwner(id,nextPass)).toBeTruthy();
   } finally {
     vi.unstubAllGlobals();vi.unstubAllEnvs();await db.end();
   }

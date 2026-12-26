@@ -40,7 +40,7 @@ export function AuthPage({ mode: initialMode, proIntent = false, accountDeleted 
           <h1>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
           <p className="pro-muted">{proIntent ? "Continue to your 7-day Pro trial. No auto-renewal." : mode === "login" ? "Sign in to your workspace." : "Start free with 3 projects and 5 AI drafts."}</p>
           <AccountForm mode={mode} passwordReset={passwordReset} proIntent={proIntent} onExistingAccount={() => setMode("login")} />
-          {mode === "login" && <Link className="auth-forgot-link" href="/forgot-password">Forgot password?</Link>}
+          {mode === "login" && <div className="flex flex-wrap justify-between gap-3"><Link className="auth-forgot-link" href="/admin">Admin sign in</Link><Link className="auth-forgot-link" href="/forgot-password">Forgot password?</Link></div>}
           {mode === "login" && <div className="auth-demo">
             <div className="auth-divider"><span>or</span></div>
             <DemoButton label="Sign in with demo account" fullWidth secondary />

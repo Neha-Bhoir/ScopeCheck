@@ -20,18 +20,22 @@ async function call<T>(action:string, fields:Record<string,unknown> = {}):Promis
 }
 const message = (error:unknown) => error instanceof Error && error.name==="Error" ? error.message : "Connection interrupted. Refresh to check the latest status.";
 
-function OwnerLogin({onLogin}:{onLogin:()=>Promise<void>}) {
-  const [mode,setMode] = useState<"login"|"invite"|"setup">("login");
+function OwnerLogin({onLogin,onCancel}:{onLogin:()=>Promise<void>;onCancel?:()=>void}) {
+  const [mode,setMode] = useState<"login"|"invite"|"setup"|"recover"|"reset">(onCancel?"recover":"login");
   const [busy,setBusy] = useState(false);
-  const [info,setInfo] = useState("");
+  const [identity,setIdentity]=useState("");
+  const recovering=mode==="recover"||mode==="reset";
+  const [info,setInfo] = useState(()=>!onCancel && typeof window!=="undefined" && window.location.search==="?reset=done"?"Password changed. Sign in again.":"");
   async function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const fields = Object.fromEntries(new FormData(form));
     setBusy(true); setInfo("");
     try {
-      if (mode==="setup" && fields.password!==fields.confirmation) throw Error("Passwords do not match.");
+      if ((mode==="setup"||mode==="reset") && fields.password!==fields.confirmation) throw Error("Passwords do not match.");
       await call(mode,{id:fields.id,password:fields.password,code:fields.code});
+      if(mode==="recover"){setIdentity(String(fields.id));setMode("reset");setInfo("Check the owner inbox. Code valid for 10 minutes.");return;}
+      if(mode==="reset"){window.location.replace("/admin?reset=done");return;}
       form.reset();
       if (mode==="login") await onLogin();
       if (mode==="invite") { setMode("setup"); setInfo("If setup is available, check the owner inbox. The code lasts 15 minutes."); }
@@ -42,19 +46,22 @@ function OwnerLogin({onLogin}:{onLogin:()=>Promise<void>}) {
   return <div className="owner-login"><section>
     <Link href="/" className="owner-brand"><SquareCheck/> ScopeCheck</Link>
     <div className="owner-mark"><ShieldCheck/></div>
-    <h1>{mode==="login"?"Admin sign in":"Set up admin access"}</h1>
-    <p>{mode==="login"?"Manage accounts and Pro requests.":"Only the owner can complete setup. Existing credentials cannot be replaced here."}</p>
+    <h1>{recovering?"Reset admin password":mode==="login"?"Admin sign in":"Set up admin access"}</h1>
+    <p>{recovering?"Only the owner inbox receives the code.":mode==="login"?"Manage accounts and Pro requests.":"Only the owner can complete setup. Existing credentials cannot be replaced here."}</p>
     <form className="pro-form" key={mode} onSubmit={submit}>
       {mode==="setup" && <label>Private setup code<input type="password" autoComplete="off" name="code" required maxLength={64}/></label>}
       {mode!=="invite" && <>
-        <label>Admin ID<input autoComplete="username" autoCapitalize="none" name="id" required minLength={8} maxLength={48} pattern="[A-Za-z0-9_\-]{8,48}" placeholder={mode==="setup"?"8–48 letters, digits, _ or -":"Your admin ID"}/></label>
-        <label>Password<input type="password" autoComplete={mode==="setup"?"new-password":"current-password"} name="password" required minLength={16} maxLength={128} placeholder={mode==="setup"?"At least 16 characters":"Your password"}/></label>
-        {mode==="setup" && <label>Confirm password<input type="password" name="confirmation" autoComplete="new-password" required/></label>}
+        <label>Admin ID<input autoComplete="username" autoCapitalize="none" name="id" required minLength={8} maxLength={128} defaultValue={identity} readOnly={mode==="reset"} placeholder="Your admin ID"/></label>
+        {mode==="reset" && <label>Email code<input name="code" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}" maxLength={6}/></label>}
+        {mode!=="recover" && <label>{mode==="reset"?"New password":"Password"}<input type="password" autoComplete={mode!=="login"?"new-password":"current-password"} name="password" required minLength={16} maxLength={128} placeholder={mode!=="login"?"At least 16 characters":"Your password"}/></label>}
+        {(mode==="setup"||mode==="reset") && <label>Confirm password<input type="password" name="confirmation" autoComplete="new-password" required/></label>}
       </>}
       {info && <p role="status">{info}</p>}
-      <button className="pro-button" disabled={busy}>{busy?"Please wait…":mode==="invite"?"Send private setup code":mode==="setup"?"Create admin account":"Sign in"}<ArrowRight size={16}/></button>
+      <button className="pro-button" disabled={busy}>{busy?"Please wait…":mode==="recover"?"Send OTP":mode==="reset"?"Save password":mode==="invite"?"Send private setup code":mode==="setup"?"Create admin account":"Sign in"}<ArrowRight size={16}/></button>
     </form>
-    <button className="owner-link" disabled={busy} onClick={()=>{setMode(mode==="login"?"invite":"login");setInfo("");}}>{mode==="login"?"First-time owner setup":"Back to sign in"}</button>
+    {mode==="login" && <button className="owner-link" disabled={busy} onClick={()=>{setMode("recover");setInfo("");}}>Forgot password?</button>}
+    {recovering && <button className="owner-link" disabled={busy} onClick={()=>{if(onCancel)onCancel();else {setMode("login");setInfo("");}}}>Cancel</button>}
+    {!recovering && <button className="owner-link" disabled={busy} onClick={()=>{setMode(mode==="login"?"invite":"login");setInfo("");}}>{mode==="login"?"First-time owner setup":"Back to sign in"}</button>}
     {mode==="invite" && <button className="owner-link" disabled={busy} onClick={()=>setMode("setup")}>I have a setup code</button>}
   </section></div>;
 }
@@ -68,6 +75,7 @@ function Badge({label}:{label:string}) {
 }
 
 export function AdminConsole() {
+  const [changing,setChanging]=useState(false);
   const [data,setData] = useState<AdminData|null>();
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
@@ -114,6 +122,7 @@ export function AdminConsole() {
     <button className="pro-button" onClick={refresh}>Retry connection</button>
   </section>:<LoaderCircle className="animate-spin" aria-label="Checking access"/>}</div>;
   if(!data) return <OwnerLogin onLogin={async()=>{setData(undefined);await refresh();}}/>;
+  if(changing)return <OwnerLogin onLogin={refresh} onCancel={()=>setChanging(false)}/>;
   const counts=totals(data.users);
   const users=new Map(data.users.map(u=>[u.id,u]));
   const overview=tab==="Overview";
@@ -142,6 +151,7 @@ export function AdminConsole() {
   }
   return <div className="owner-shell">
     <header><div className="owner-brand"><SquareCheck/>ScopeCheck <small>Admin</small></div>
+      <button type="button" onClick={()=>setChanging(true)}>Change password</button>
       <button type="button" disabled={busy} onClick={async()=>{setBusy(true);try{await call("logout");window.location.replace("/admin");}catch{setError("Sign out failed. Try again.");setBusy(false);}}}><LogOut size={16}/> Sign out</button>
     </header>
     <nav aria-label="Admin sections">{tabs.map((name,i)=>{const Icon=icons[i];return <button key={name} aria-current={tab===name?"page":undefined} onClick={()=>go(name)}><Icon size={17}/>{name}</button>;})}</nav>

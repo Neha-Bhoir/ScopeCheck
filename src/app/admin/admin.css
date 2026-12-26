@@ -76,3 +76,5 @@
   .owner-choices button{flex:1}
   .owner input{font-size:16px}
 }
+
+.owner-shell>header{flex-wrap:wrap;gap:10px}

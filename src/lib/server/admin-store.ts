@@ -13,6 +13,7 @@ export async function store() {
     await sql`CREATE TABLE IF NOT EXISTS sc_owner (
       singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton), credential text, setup text, expires bigint
     );
+    ALTER TABLE sc_owner ADD COLUMN IF NOT EXISTS identity_hash text;
     CREATE TABLE IF NOT EXISTS sc_sessions (token text PRIMARY KEY, expires bigint NOT NULL, deadline bigint NOT NULL);
     CREATE TABLE IF NOT EXISTS sc_requests (
       id text PRIMARY KEY, account text REFERENCES scopecheck_accounts(id) ON DELETE SET NULL,

@@ -49,3 +49,10 @@ export async function runQueue() {
   await expireRequests();
   await deliver();
 }
+
+export async function sendOwnerCode(code:string) {
+  const config=transactionalConfig();
+  if(!config) throw Error("Email unavailable.");
+  await sendTransactionalMail(config,owner,"ScopeCheck admin password reset",
+    "Your admin password code is " + code + ". It expires in 10 minutes. Only enter it on " + site + "/admin. Never share this code.");
+}

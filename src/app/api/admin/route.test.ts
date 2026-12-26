@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { POST } from "./route";
-import { authorize, signInOwner } from "../../../lib/server/admin-auth";
+import { authorize, signInOwner, requestOwnerCode, resetOwner } from "../../../lib/server/admin-auth";
 import { consumeLimit } from "../../../lib/server/accounts";
 import { reviewRequest, adminData } from "../../../lib/server/admin-store";
 const jar = vi.hoisted(()=>({get:vi.fn(),set:vi.fn(),delete:vi.fn()}));
@@ -8,7 +8,7 @@ vi.mock("next/headers",()=>({cookies:async()=>jar}));
 vi.mock("../../../lib/server/accounts",()=>({clientBucket:()=>"test",consumeLimit:vi.fn()}));
 vi.mock("../../../lib/server/admin-mail",()=>({deliver:vi.fn()}));
 vi.mock("../../../lib/server/admin-store",()=>({reviewRequest:vi.fn(), adminData:vi.fn()}));
-vi.mock("../../../lib/server/admin-auth",()=>({adminCookie:"test",authorize:vi.fn(),signInOwner:vi.fn()}));
+vi.mock("../../../lib/server/admin-auth",()=>({ownerId:()=>true,validIdentity:()=>false,adminCookie:"test",authorize:vi.fn(),signInOwner:vi.fn(),requestOwnerCode:vi.fn(),resetOwner:vi.fn()}));
 afterEach(()=>vi.resetAllMocks());
 const id="12345678-1234-1234-1234-123456789012";
 function post(action:string, fields:Record<string,unknown>={},origin="https://app.test"){
@@ -39,4 +39,14 @@ it("requires manual confirmation and handles duplicate payment without exposing 
   const response=await post("approved",{id,confirmed:true,reference:"fixture123"});
   expect(response.status).toBe(409);
   expect(await response.text()).not.toContain("private");
+});
+
+it("limits owner recovery and ignores supplied delivery addresses",async()=>{
+  vi.mocked(consumeLimit).mockResolvedValueOnce(false).mockResolvedValue(true);
+  expect((await post("recover",{id})).status).toBe(429);
+  expect(requestOwnerCode).not.toHaveBeenCalled();
+  expect((await post("recover",{id,email:"other@example.test"})).status).toBe(200);
+  expect(requestOwnerCode).toHaveBeenCalledWith(id);
+  expect((await post("reset",{id,password:"short",code:"000000"})).status).toBe(400);
+  expect(resetOwner).not.toHaveBeenCalled();
 });

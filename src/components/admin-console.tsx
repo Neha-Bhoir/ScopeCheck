@@ -109,7 +109,10 @@ export function AdminConsole() {
     return ()=>{clearInterval(timer);window.removeEventListener("pointerdown",active);window.removeEventListener("keydown",active);window.removeEventListener("focus",tick);window.removeEventListener("pageshow",tick);};
   },[Boolean(data),refresh]);
   useEffect(()=>{if(decision) dialog.current?.showModal();},[decision]);
-  if(data===undefined) return <div className="owner-login">{error?<button className="pro-button" onClick={refresh}>Retry connection</button>:<LoaderCircle className="animate-spin" aria-label="Checking access"/>}</div>;
+  if(data===undefined) return <div className="owner-login">{error?<section>
+    <p role="alert">{error}</p>
+    <button className="pro-button" onClick={refresh}>Retry connection</button>
+  </section>:<LoaderCircle className="animate-spin" aria-label="Checking access"/>}</div>;
   if(!data) return <OwnerLogin onLogin={async()=>{setData(undefined);await refresh();}}/>;
   const counts=totals(data.users);
   const users=new Map(data.users.map(u=>[u.id,u]));

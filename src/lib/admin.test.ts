@@ -3,6 +3,12 @@ import { decide, paymentKey, totals, customer, eventMessage } from "./admin";
 import { subscriptionNotifications } from "./notifications";
 import { day, requestPro, statusAt } from "./subscription";
 
+it("includes accounts without a subscription in the admin overview", () => {
+  // PostgreSQL returns null for a missing JSON property.
+  const row = {id:"u",email:"free@example.test",subscription:null,profile:null};
+  expect(customer(row, 5)).toMatchObject({plan:"free", pending:false, end:null, name:"", phone:""});
+});
+
 it("counts pending as Free and never includes secrets in customer data", () => {
   const subs = [{}, requestPro({},"id",0), { trialEnd: 100 }, {payments:[{at:1,id:"p",by:"admin"}]}];
   const users = subs.map(subscription => customer({id:"u", email:"test@example.test", subscription, password:"hidden", encryptedKey:"hidden"}, 5));

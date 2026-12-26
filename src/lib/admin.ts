@@ -8,8 +8,8 @@ export type RequestRow = {
   id:string; user:string|null; state:Outcome|"pending"; expires:number; at:number|null;
   ownerMail:string; customerMail:string|null;
 };
-export function customer(data: { id:string; email:string; subscription?:Subscription; profile?:Partial<AccountProfile>; [key:string]:unknown }, now:number) {
-  const status = statusAt(data.subscription,now);
+export function customer(data: { id:string; email:string; subscription?:Subscription|null; profile?:Partial<AccountProfile>|null; [key:string]:unknown }, now:number) {
+  const status = statusAt(data.subscription ?? {},now);
   const profile = data.profile;
   return { id:data.id, email:data.email, name:[profile?.firstName,profile?.lastName].filter(Boolean).join(" "),
     phone:profile?.phone || "", plan:status.kind === "pending" ? "free" as const : status.kind,

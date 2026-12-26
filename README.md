@@ -47,7 +47,7 @@ The command locks the PostgreSQL account row and records the request ID, operato
 
 On Android, open the [live site](https://scopecheckapp.netlify.app/) in Chrome and select **⋮ → Add to Home screen → Install** when offered. On iPhone, open Safari and choose **Share → Add to Home Screen**. Settings also offers **Install app** in supported browsers.
 
-The home screen icon opens Projects or sign-in. The production service worker caches only an offline notice. The workspace needs internet access. Projects stay in the browser where you created them, so export important work before clearing site data. Background push is [planned](docs/mobile-app-plan.md).
+The home screen icon opens a short animation, then the dashboard for signed-in users or the homepage for visitors. Registered sessions created or renewed at standalone launch last 90 days. Signing out clears the cookie and password resets invalidate existing sessions. The production service worker caches only an offline notice. The workspace needs internet access. Projects stay in the browser where you created them, so export important work before clearing site data. Background push is [planned](docs/mobile-app-plan.md).
 
 ## Run locally
 

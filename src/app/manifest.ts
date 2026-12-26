@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "ScopeCheck",
     description: "Track project scope, changes and delivery.",
     id: "/",
-    start_url: "/dashboard",
+    start_url: "/launch",
     scope: "/",
     display: "standalone",
     theme_color: "#141416",

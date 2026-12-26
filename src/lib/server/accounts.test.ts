@@ -14,6 +14,11 @@ it("validates email and password and rejects altered or expired sessions", () =>
     expect(readSessionToken(token, 1)).toBe("demo:123");
     expect(readSessionToken(token + "x", 1)).toBeNull();
     expect(readSessionToken(token, 8 * 86400_000)).toBeNull();
+    const appToken = issueSession("account:test", 0, true);
+    expect(readSessionToken(appToken, 90 * 86400_000 - 1)).toBe("account:test");
+    expect(readSessionToken(appToken, 90 * 86400_000)).toBeNull();
+    expect(readSessionToken(issueSession("demo:test", 0, true), 8 * 86400_000)).toBeNull();
+    expect(readSessionToken(issueSession("account:test", 0), 8 * 86400_000)).toBeNull();
     const encrypted = encryptKey("fixture-secret");
     expect(encrypted).not.toContain("fixture-secret");
     expect(decryptKey(encrypted)).toBe("fixture-secret");

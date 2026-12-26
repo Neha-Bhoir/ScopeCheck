@@ -3,8 +3,8 @@ import { runInNewContext } from "node:vm";
 import { expect, it, vi } from "vitest";
 import manifest from "./manifest";
 
-it("launches into the protected workspace with correctly sized icons", () => {
-  expect(manifest()).toMatchObject({ display: "standalone", start_url: "/dashboard", scope: "/" });
+it("opens the app launch screen and keeps the installed identity and icon sizes", () => {
+  expect(manifest()).toMatchObject({ id: "/", display: "standalone", start_url: "/launch", scope: "/" });
   for (const icon of manifest().icons!) {
     const png = readFileSync("public" + icon.src);
     expect(icon.sizes).toBe([png.readUInt32BE(16), png.readUInt32BE(20)].join("x"));

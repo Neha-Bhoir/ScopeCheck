@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+@media (display-mode: standalone) {
+  html, body { overscroll-behavior-y: none; scrollbar-gutter: auto; }
+}
+
 @theme {
   --font-sans: "Segoe UI", system-ui, sans-serif;
   --color-canvas: #f6f7f3;

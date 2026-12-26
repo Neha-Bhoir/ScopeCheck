@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
+import { isStandalone } from "../lib/app-mode";
 
 type InstallEvent = Event & { prompt(): Promise<unknown> };
 const InstallContext = createContext<{ installed: boolean; prompt?: InstallEvent }>({ installed: false });
@@ -17,7 +18,7 @@ export function AppInstaller({ children }: { children: ReactNode }) {
       });
     }
     const standalone = window.matchMedia("(display-mode: standalone)");
-    const detect = () => setInstalled(standalone.matches || !!(navigator as Navigator & { standalone?: boolean }).standalone);
+    const detect = () => setInstalled(isStandalone());
     detect();
     const offer = (event: Event) => {
       event.preventDefault();

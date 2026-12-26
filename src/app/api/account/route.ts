@@ -4,6 +4,7 @@ import { authenticate, updateSubscription, canSignSession, changeAccountPassword
 import { readBoundedJson } from "../../../lib/server/bounded-json";
 import { apiJson, sameOrigin } from "../../../lib/server/session";
 import { validateProfile } from "../../../lib/account-profile";
+import { readSessionToken, sessionSeconds } from "../../../lib/server/accounts";
 
 export async function POST(request: Request) {
   if (!sameOrigin(request) || request.headers.get("content-type")?.split(";")[0] !== "application/json") return apiJson({ error: "Invalid request." }, 403);
@@ -16,6 +17,22 @@ export async function POST(request: Request) {
     }
     if (input?.action === "settings") return apiJson({ error: "AI credentials are managed by ScopeCheck." }, 410);
     const jar = await cookies();
+    const installed = request.headers.get("x-scopecheck-app") === "standalone";
+    function setSession(subject: string) {
+      jar.set(sessionCookie, issueSession(subject, Date.now(), installed), {
+        httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production",
+        path: "/", maxAge: sessionSeconds(subject, installed),
+      });
+    }
+    if (input?.action === "resume") {
+      const token = jar.get(sessionCookie)?.value;
+      const account = await currentAccount(token);
+      if (installed && account && !account.demo && token) {
+        const subject = readSessionToken(token);
+        if (subject) setSession(subject);
+      }
+      return apiJson({ signedIn: Boolean(account) });
+    }
     if (input?.action === "start-trial" || input?.action === "request-pro") {
       const account = await currentAccount(jar.get(sessionCookie)?.value);
       if (!account || account.demo || Object.keys(input).length !== 1) return apiJson({ error: "Sign in with a registered account." }, 403);
@@ -52,7 +69,7 @@ export async function POST(request: Request) {
         if (!await consumeLimit(`change-password:${account.id}`, 5)) return apiJson({ error: "Too many attempts. Try again in a few minutes." }, 429);
         try {
           const subject = await changeAccountPassword(account, input.currentPassword, input.newPassword, input.confirmation);
-          jar.set(sessionCookie, issueSession(subject), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 604800 });
+          setSession(subject);
           return apiJson({ ok: true });
         } catch (error) {
           const message = error instanceof Error ? error.message : "";
@@ -92,7 +109,7 @@ export async function POST(request: Request) {
         throw error;
       }
     } else return apiJson({ error: "Unknown account action." }, 400);
-    jar.set(sessionCookie, issueSession(subject), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 604800 });
+    setSession(subject);
     return apiJson({ ok: true });
   } catch { return apiJson({ error: "Account services are unavailable. Try again later." }, 503); }
 }

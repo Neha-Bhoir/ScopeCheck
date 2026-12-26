@@ -1,6 +1,7 @@
 "use client";
 
 import { PlanActions } from "./plan-controls";
+import { accountHeaders } from "../lib/app-mode";
 import { proPrice } from "../lib/access";
 import { takeRecoveryEmail } from "../lib/account-storage";
 import { useRouter } from "next/navigation";
@@ -11,7 +12,7 @@ import type { AccountProfile } from "../lib/account-profile";
 class ExistingAccountError extends Error {}
 
 export async function accountRequest(input: Record<string, unknown>) {
-  const response = await fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) });
+  const response = await fetch("/api/account", { method: "POST", headers: accountHeaders(), body: JSON.stringify(input) });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     if (response.status === 409 && body?.code === "ACCOUNT_EXISTS") throw new ExistingAccountError(body.error);

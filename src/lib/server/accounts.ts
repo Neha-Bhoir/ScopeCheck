@@ -8,7 +8,9 @@ import { freeAiLimit } from "../access";
 import { validateProfile, type AccountProfile } from "../account-profile";
 
 const derive = promisify(scrypt);
-const ttl = 7 * 86400_000;
+export function sessionSeconds(subject: string, installed: boolean) {
+  return (installed && subject.startsWith("account:") ? 90 : 7) * 86400;
+}
 const devGlobal = globalThis as typeof globalThis & { scopecheckDevSecret?: string };
 export const sessionCookie = "scopecheck_session";
 export type Account = { status?: PlanStatus; id: string; email: string; plan: "free" | "pro"; demo: boolean; profile?: AccountProfile; provider?: "gemini" | "openai"; encryptedKey?: string; sessionVersion?: string };
@@ -132,8 +134,9 @@ export async function authenticate(email: string, password: string, create: bool
   return accountSubject(account);
 }
 
-export function issueSession(subject: string, now = Date.now()) {
-  const payload = Buffer.from(JSON.stringify({ sub: subject, expires: now + ttl })).toString("base64url");
+export function issueSession(subject: string, now = Date.now(), installed = false) {
+  const expires = now + sessionSeconds(subject, installed) * 1000;
+  const payload = Buffer.from(JSON.stringify({ sub: subject, expires })).toString("base64url");
   return `${payload}.${createHmac("sha256", secret()).update(payload).digest("base64url")}`;
 }
 

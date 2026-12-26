@@ -1,0 +1,20 @@
+.app-launch {
+  display:grid; place-content:center; justify-items:center; gap:16px;
+  min-height:100dvh; background:radial-gradient(ellipse 240px 210px at 50% 46%,#192449,#141416);
+  color:#f1f5ff; font-family:"Inter Variable",sans-serif;
+}
+.app-launch strong { font-size:26px; letter-spacing:-.055em }
+.app-launch button { color:#a9c6ff; text-decoration:underline; padding:10px }
+.app-launch svg { overflow:visible }
+@media (prefers-reduced-motion:no-preference) {
+  .launch-tile { animation:assemble .76s cubic-bezier(.22,.75,.24,1) both }
+  .app-launch svg > g:nth-of-type(1) { --gap:27px }
+  .app-launch svg > g:nth-of-type(2) { --gap:9px }
+  .app-launch svg > g:nth-of-type(3) { --gap:-9px }
+  .app-launch svg > g:nth-of-type(4) { --gap:-27px }
+  .launch-check { stroke-dasharray:56; animation:draw-check .38s .42s ease-out both }
+  .app-launch strong { animation:launch-word .52s .25s ease-out both }
+}
+@keyframes assemble { from {transform:translateY(var(--gap));opacity:.2} to {transform:translateY(0);opacity:1} }
+@keyframes draw-check { from {stroke-dashoffset:56} to {stroke-dashoffset:0} }
+@keyframes launch-word { from {opacity:0;transform:translateY(6px)} to {opacity:1;transform:none} }

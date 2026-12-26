@@ -18,7 +18,7 @@ export async function accountRequest(input: Record<string, unknown>) {
     if (response.status === 409 && body?.code === "ACCOUNT_EXISTS") throw new ExistingAccountError(body.error);
     throw Error(body?.error ?? "Could not complete the request. Try again.");
   }
-  return await response.json() as { ok?: boolean; localDemo?: boolean; profile?: AccountProfile };
+  return await response.json() as { ok?: boolean; admin?: boolean; localDemo?: boolean; profile?: AccountProfile };
 }
 
 export function DemoButton({ label = "Try demo account", inline = false, fullWidth = false, secondary = false }: { label?: string; inline?: boolean; fullWidth?: boolean; secondary?: boolean }) {
@@ -65,8 +65,9 @@ export function AccountForm({ mode, proIntent = false, onExistingAccount, passwo
         window.location.replace("/admin");
         return;
       }
-      await accountRequest({ action: mode, email: form.get("email"), password: form.get("password"),
+      const login = await accountRequest({ action: mode, email: form.get("email"), password: form.get("password"),
         ...(mode === "signup" ? { firstName: form.get("firstName"), lastName: form.get("lastName") } : {}) });
+      if (login.admin) { window.location.replace("/admin"); return; }
       if (proIntent) {
         const result = await fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "start-trial" }) });
         if (!result.ok) { router.push("/settings?upgrade=1"); router.refresh(); return; }

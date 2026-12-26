@@ -45,6 +45,13 @@ export async function enroll(code:string,id:string,password:string) {
   return result.length === 1;
 }
 
+export async function matchesOwnerEmail(email:string) {
+  if (!process.env.DATABASE_URL || !ownerId(email)) return false;
+  const db = await store();
+  const rows = await db`SELECT singleton FROM sc_owner WHERE credential IS NOT NULL AND identity_hash=${digest(email)}`;
+  return rows.length === 1;
+}
+
 export async function signInOwner(id:string,password:string) {
   if (!validIdentity(id,password)) return null;
   const db = await store();

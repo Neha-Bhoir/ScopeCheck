@@ -2,9 +2,11 @@ import { cookies } from "next/headers";
 import { apiJson, sameOrigin } from "../../../lib/server/session";
 import { clientBucket, consumeLimit } from "../../../lib/server/accounts";
 import { readBoundedJson } from "../../../lib/server/bounded-json";
-import { ownerId, validIdentity, requestOwnerCode, resetOwner, adminCookie, authorize, enroll, invite, signInOwner } from "../../../lib/server/admin-auth";
+import { ownerId, validIdentity, requestOwnerCode, resetOwner, adminCookie, authorize, enroll, invite } from "../../../lib/server/admin-auth";
 import { adminData, reviewRequest } from "../../../lib/server/admin-store";
 import { deliver } from "../../../lib/server/admin-mail";
+
+import { ownerLogin } from "../../../lib/server/owner-login";
 
 const fail = (error:string,status=400) => apiJson({error},status);
 export async function POST(request:Request) {
@@ -34,7 +36,10 @@ export async function POST(request:Request) {
       jar.delete(adminCookie);
       return apiJson({ok:true});
     }
-    if (["login","invite","setup"].includes(action)) {
+    if (action==="login") {
+      return await ownerLogin(request,typeof id==="string"?id:"",typeof password==="string"?password:"");
+    }
+    if (action==="invite" || action==="setup") {
       if (!await consumeLimit("owner:"+action+":"+clientBucket(request),action==="invite"?2:5) ||
           !await consumeLimit("owner:global:"+action,action==="invite"?3:30))
         return fail("Too many attempts. Try again in 10 minutes.",429);
@@ -43,13 +48,7 @@ export async function POST(request:Request) {
         return apiJson({ok:true});
       }
       if (typeof id !== "string" || typeof password !== "string") return fail("Enter your ID and password.");
-      if (action==="setup") {
-        if (typeof code !== "string" || !await enroll(code,id,password)) return fail("Invalid or expired setup code.");
-        return apiJson({ok:true});
-      }
-      const session = await signInOwner(id,password);
-      if (!session) return fail("Incorrect ID or password.",401);
-      jar.set(adminCookie,session,{path:"/",secure:process.env.NODE_ENV==="production",httpOnly:true,sameSite:"strict",maxAge:28800});
+      if (typeof code !== "string" || !await enroll(code,id,password)) return fail("Invalid or expired setup code.");
       return apiJson({ok:true});
     }
     if (!await authorize(token)) return fail("Sign in to continue.",401);

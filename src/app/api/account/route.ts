@@ -1,3 +1,5 @@
+import { matchesOwnerEmail } from "../../../lib/server/admin-auth";
+import { ownerLogin } from "../../../lib/server/owner-login";
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { authenticate, updateSubscription, canSignSession, changeAccountPassword, clientBucket, consumeLimit, currentAccount, deleteAccount, issueSession, sessionCookie, updateAccountProfile, validateCredentials } from "../../../lib/server/accounts";
@@ -102,6 +104,11 @@ export async function POST(request: Request) {
         subject = await authenticate(email, password, input.action === "signup", profile);
       } catch (error) {
         const message = error instanceof Error ? error.message : "";
+        // Only failed customer logins can fall through to the separate owner session.
+        if (input.action === "login" && message === "Email or password is incorrect." && request.headers.get("origin")) {
+          const { email, password } = validateCredentials(input.email, input.password);
+          if (await matchesOwnerEmail(email)) return await ownerLogin(request, email, password, true);
+        }
         if (message.startsWith("This email cannot be registered")) {
           return apiJson({ error: "This email is already registered. Sign in with your existing password.", code: "ACCOUNT_EXISTS" }, 409);
         }

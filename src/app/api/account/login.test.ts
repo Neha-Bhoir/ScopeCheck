@@ -16,6 +16,7 @@ vi.mock("postgres", () => ({
   default: () => {
     const queryFn = (parts: TemplateStringsArray, ...params: unknown[]) => {
     const query = parts.join("?");
+    if (query.includes("pg_advisory_xact_lock") || query.includes("INSERT INTO sc_migrations") || query.includes("SELECT singleton FROM sc_owner")) return [];
     if (query.includes("CREATE TABLE")) return { simple: async () => [] };
     if (query.includes("scopecheck_rate_limits")) return [{ bucket: "test" }];
     if (query.includes("INSERT INTO scopecheck_accounts")) {

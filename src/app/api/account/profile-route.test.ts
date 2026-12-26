@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { matchesOwnerEmail, signInOwner } from "../../../lib/server/admin-auth";
 import { POST } from "./route";
 import { authenticate, changeAccountPassword, consumeLimit, currentAccount, deleteAccount, updateAccountProfile } from "../../../lib/server/accounts";
 import { validateProfile } from "../../../lib/account-profile";
@@ -12,6 +13,7 @@ vi.mock("../../../lib/server/accounts", async (original) => ({
   changeAccountPassword: vi.fn(),
 }));
 
+vi.mock("../../../lib/server/admin-auth",()=>({matchesOwnerEmail:vi.fn(),signInOwner:vi.fn(),adminCookie:"owner"}));
 const account = { id: "fixture-id", email: "fixture@example.test", plan: "free", demo: false } as const;
 const profile = validateProfile({ firstName: "Test", lastName: "User" });
 const request = (body: Record<string, unknown>, origin = "https://scopecheck.example") => new Request("https://scopecheck.example/api/account", {
@@ -77,4 +79,21 @@ it("requires confirmation and current credentials, rate limits attempts, and cle
   expect((await POST(request(data))).status).toBe(200);
   expect(deleteAccount).toHaveBeenCalledWith(account, "fixture-password");
   expect(jar.delete).toHaveBeenCalledWith("scopecheck_session");
+});
+
+it("routes email admin IDs from shared login with the same owner limits and a separate cookie",async()=>{
+  const credentials={action:"login",email:" Owner@example.test ",password:"synthetic-password"};
+  vi.mocked(authenticate).mockRejectedValue(Error("Email or password is incorrect."));
+  vi.mocked(matchesOwnerEmail).mockResolvedValueOnce(false).mockResolvedValue(true);
+  expect((await POST(request(credentials))).status).toBe(400);
+  expect(signInOwner).not.toHaveBeenCalled();
+  vi.mocked(consumeLimit).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  expect((await POST(request(credentials))).status).toBe(429);
+  expect(signInOwner).not.toHaveBeenCalled();
+  expect((await POST(request(credentials))).status).toBe(400);
+  expect(jar.set).not.toHaveBeenCalled();
+  vi.mocked(signInOwner).mockResolvedValue("private");
+  expect(await (await POST(request(credentials))).json()).toEqual({ok:true,admin:true});
+  expect(signInOwner).toHaveBeenCalledWith("owner@example.test",credentials.password);
+  expect(jar.set).toHaveBeenCalledWith("owner","private",expect.objectContaining({httpOnly:true,sameSite:"strict"}));
 });

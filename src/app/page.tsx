@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
+import Image from "next/image";
 import { PlanCards } from "../components/plan-cards";
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, Check, Gem, Layers, LockKeyhole } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Check, Gem, Layers } from "lucide-react";
 import { PublicFooter, PublicHeader } from "../components/public-shell";
 import { Questions } from "../components/landing-questions";
 import { LandingScroll } from "../components/landing-scroll";
@@ -36,13 +37,28 @@ export default function Home() {
       <LandingScroll/>
       <section className="sc-hero">
         <div className="sc-intro">
-          <p className="sc-label"><span/> Project scope management</p>
+          <p className="sc-label"><span/> For agencies, freelancers, and product teams</p>
           <h1><span>Know what</span> <em>changed.</em></h1>
-          <p>Turn client messages into a checklist. Lock the scope. Track every extra request.</p>
+          <p>Turn scattered client messages into an editable checklist, lock the agreed baseline before kickoff, and track every extra request before final sign-off.</p>
           <Actions/>
         </div>
         <LandingMotion home/>
-        <a className="sc-scroll" href="#workflow"><ArrowDown size={17}/> Scroll to explore</a>
+        <a className="sc-scroll" href="#preview"><ArrowDown size={17}/> Scroll to explore</a>
+      </section>
+      <section id="preview" className="sc-block sc-product-preview">
+        <p className="sc-label">Product preview</p>
+        <h2>See the workspace before you sign in.</h2>
+        <p className="sc-preview-intro">Track original deliverables, post-lock scope additions, hours impact, and delivery readiness from one calm workspace.</p>
+        <figure className="sc-preview-frame">
+          <Image
+            src="/images/scopecheck-demo-preview.jpg"
+            width={1440}
+            height={960}
+            priority
+            sizes="(max-width: 740px) 91vw, 1120px"
+            alt="ScopeCheck workspace showing sidebar navigation, scope health score, original baseline vs added work, and active scope impact for Juniper Goods Shopify Checkout"
+          />
+        </figure>
       </section>
       <LandingShowcase/>
       <LandingExamples/>

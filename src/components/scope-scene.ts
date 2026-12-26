@@ -7,16 +7,16 @@ export function mountScene(root: HTMLElement, reduced: boolean, home = false) {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
   if (!context) return;
-  const renderer = new T.WebGLRenderer({canvas, context, alpha:true, antialias:true});
+  const renderer = new T.WebGLRenderer({canvas, context, alpha:true, antialias:true, powerPreference:"high-performance"});
   const camera = new T.OrthographicCamera(-3.55,3.55,3.55,-3.55,.1,50);
   camera.position.set(0,0,12);
   const scene = new T.Scene();
   const stack = new T.Group();
   scene.add(stack);
-  const plate = new RoundedBoxGeometry(4.15,.24,4.15,6,.12);
-  const rim = new RoundedBoxGeometry(4.12,.055,4.12,4,.027);
-  const metal = (color:number) => new T.MeshPhysicalMaterial({
-    color, roughness:.26, metalness:.46, clearcoat:.85, clearcoatRoughness:.19,
+  const plate = new RoundedBoxGeometry(4.15,.24,4.15,3,.12);
+  const rim = new RoundedBoxGeometry(4.12,.055,4.12,2,.027);
+  const metal = (color:number) => new T.MeshStandardMaterial({
+    color, roughness:.26, metalness:.46,
   });
   const surfaces = [0x202944, 0x1646ff, 0x202944, 0x345cff].map(metal);
   const edges = surfaces.map(() => new T.MeshBasicMaterial({color:0x739cff}));
@@ -39,7 +39,7 @@ export function mountScene(root: HTMLElement, reduced: boolean, home = false) {
   shape.lineTo(1.26,.68);
   shape.lineTo(-.33,-.91);
   shape.closePath();
-  const tick = new T.ExtrudeGeometry(shape,{depth:.11,bevelThickness:.035,bevelSize:.035,bevelSegments:4});
+  const tick = new T.ExtrudeGeometry(shape,{depth:.11,bevelThickness:.035,bevelSize:.035,bevelSegments:2});
   const mark = new T.Mesh(tick,silver);
   mark.rotation.order = "YXZ";
   mark.rotation.set(-Math.PI/2,.68,0);
@@ -88,11 +88,13 @@ export function mountScene(root: HTMLElement, reduced: boolean, home = false) {
     });
   }
   let lastSize = "";
+  let cachedBox = root.getBoundingClientRect();
   function fit(){
     const width = root.clientWidth;
     const height = root.clientHeight;
-    const ratio = Math.min(devicePixelRatio, 1.5);
+    const ratio = Math.min(devicePixelRatio, 1.25);
     const size = [width, height, ratio].join(":");
+    cachedBox = root.getBoundingClientRect();
     if (home && lastSize === size) return;
     lastSize = size;
     if (home) renderer.setDrawingBufferSize(width, height, ratio);
@@ -120,7 +122,8 @@ export function mountScene(root: HTMLElement, reduced: boolean, home = false) {
   }});
   function tilt(event?:PointerEvent){
     if(event?.pointerType==="touch") return;
-    const box=root.getBoundingClientRect();
+    const box=cachedBox;
+    if (!box.width || !box.height) return;
     const x=event?(event.clientX-box.left)/box.width-.5:0;
     const y=event?(event.clientY-box.top)/box.height-.5:0;
     gsap.to(pose,{x:x*.14,y:y*.14,duration:.65,overwrite:"auto",onUpdate:invalidate});

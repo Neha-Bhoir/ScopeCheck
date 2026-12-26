@@ -17,16 +17,22 @@ export function useStory(count: number) {
   useEffect(() => {
     const section = track.current!;
     const panel = section.lastElementChild as HTMLElement;
+    let syncFrame: number | undefined;
     function sync() {
-      const offset = -section.getBoundingClientRect().top;
-      const stride = (section.offsetHeight - panel.offsetHeight) / (count - 1);
-      if (stride > 0) select(stageAt(offset, stride, count));
+      if (syncFrame !== undefined) return;
+      syncFrame = requestAnimationFrame(() => {
+        syncFrame = undefined;
+        const offset = -section.getBoundingClientRect().top;
+        const stride = (section.offsetHeight - panel.offsetHeight) / (count - 1);
+        if (stride > 0) select(stageAt(offset, stride, count));
+      });
     }
     const resize = new ResizeObserver(sync);
     resize.observe(section);
     resize.observe(section.lastElementChild!);
     window.addEventListener("scroll", sync, { passive: true });
     return () => {
+      if (syncFrame !== undefined) cancelAnimationFrame(syncFrame);
       resize.disconnect();
       window.removeEventListener("scroll", sync);
     };

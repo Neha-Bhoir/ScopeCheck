@@ -52,3 +52,14 @@ test("both plans include all five features before motion starts", () => {
   expect(plans).toContain("Start 7-day free trial");
   expect(plans).toContain("5 AI drafts per account");
 });
+
+test("hero clarifies audience, retains 3D animation, and renders dedicated UI screenshot section", () => {
+  const html = renderToStaticMarkup(createElement(Home));
+  const hero = html.split('class="sc-hero"')[1].split("</section>")[0];
+  expect(hero).toContain("agencies, freelancers, and product teams");
+  expect(hero).toContain('data-home-motion="true"');
+  expect(hero).not.toContain("scopecheck-demo-preview.jpg");
+  const preview = html.split('id="preview"')[1].split("</section>")[0];
+  expect(preview).toContain("scopecheck-demo-preview.jpg");
+  expect(preview).not.toContain("toast");
+});

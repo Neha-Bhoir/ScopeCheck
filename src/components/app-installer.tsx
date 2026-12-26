@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Download, RefreshCw } from "lucide-react";
+import { Check, Download } from "lucide-react";
 import { isStandalone } from "../lib/app-mode";
 
 type InstallEvent = Event & { prompt(): Promise<unknown> };
@@ -45,30 +45,16 @@ export function AppInstaller({ children }: { children: ReactNode }) {
 
 export function InstallCard() {
   const { installed, prompt, consume } = useContext(InstallContext);
-  const [help, setHelp] = useState(false);
-  if (installed) return <section className="pro-card account-security-card">
-    <div className="account-settings-row">
-      <div><h2>ScopeCheck installed</h2><p className="pro-muted">Updates are automatic. Restart to load the latest version.</p></div>
-      <a className="pro-button secondary" href="/launch"><RefreshCw size={16}/> Restart app</a>
-    </div>
-  </section>;
+  const unavailable = installed ? "Already installed" : !prompt ? "Installation unavailable in this browser right now" : undefined;
   return <section className="pro-card account-security-card">
     <div className="account-settings-row">
-      <div>
-        <h2>Install ScopeCheck</h2>
-        <p className="pro-muted">Open ScopeCheck from your home screen.</p>
-      </div>
-      <button type="button" className="pro-button secondary" aria-expanded={prompt ? undefined : help} onClick={async () => {
-        if (!prompt) { setHelp(!help); return; }
+      <h2>Install ScopeCheck</h2>
+      <button type="button" className="pro-button secondary" disabled={installed || !prompt}
+        title={unavailable} aria-description={unavailable} onClick={async () => {
+        if (!prompt || installed) return;
         consume();
-        try { await prompt.prompt(); } catch { setHelp(true); }
-      }}><Download size={16} /> {prompt ? "Install app" : "How to install"}</button>
+        try { await prompt.prompt(); } catch { /* Wait for a fresh browser prompt. */ }
+      }}>{installed ? <Check size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />} Install app</button>
     </div>
-    {help && !prompt && <div className="pro-muted mt-3 text-sm">
-      <p>Chrome · Open ⋮ → Add to Home screen → Install.</p>
-      <p>iPhone · Open Safari → Share → Add to Home Screen.</p>
-      <p>Already installed? Close the app and reopen it from your home screen.</p>
-      <a className="underline text-[#9cbbfe]" href="/launch">Preview app launch</a>
-    </div>}
   </section>;
 }

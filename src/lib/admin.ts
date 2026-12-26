@@ -18,7 +18,17 @@ export function customer(data: { id:string; email:string; suspension?:Suspension
     pending:status.kind === "pending", end:status.kind === "paid" || status.kind === "trial" ? status.end : null };
 }
 export type Customer = ReturnType<typeof customer>;
-export type AdminData = { users:Customer[]; requests:RequestRow[] };
+export function activeSubscriptions(users:Customer[]) {
+  return users.filter(user=>user.end!==null && (user.plan==="trial" || user.plan==="paid"));
+}
+
+export function expirePlans(users:Customer[],now:number):Customer[] {
+  return users.map(user=>user.end!==null && user.end<=now
+    ? {...user,plan:"free" as const,end:null}
+    : user);
+}
+
+export type AdminData = { asOf:number; users:Customer[]; requests:RequestRow[] };
 export function totals(users:Customer[]) {
   const counts = {free:0,trial:0,paid:0,pending:0};
   for (const user of users) { counts[user.plan]++; if (user.pending) counts.pending++; }

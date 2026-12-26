@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { decide, paymentKey, totals, customer, eventMessage } from "./admin";
+import { activeSubscriptions, expirePlans, decide, paymentKey, totals, customer, eventMessage } from "./admin";
 import { subscriptionNotifications } from "./notifications";
 import { day, requestPro, statusAt } from "./subscription";
 
@@ -30,4 +30,19 @@ it("verifies reference and pending deadline for both decisions", () => {
 it("keeps one stable notification identity per request without project contents", () => {
   const items = subscriptionNotifications([{id:"test", outcome:"declined", at:1}]);
   expect(items).toMatchObject([{id:"plan:test",kind:"subscription",title:"Pro request declined"}]);
+});
+
+it("keeps all users while subscriptions show only current trials and paid plans",()=>{
+  const now=31*day;
+  const rows=[{},requestPro({},"pending",now),{trialEnd:now+1},{trialEnd:now},
+    {payments:[{id:"expired",at:day,by:"owner"}]},
+    {payments:[{id:"current",at:day+2,by:"owner"}]}]
+    .map((subscription,i)=>customer({id:String(i),email:"fixture@example.test",subscription},now));
+  expect(activeSubscriptions(rows).map(u=>u.id)).toEqual(["2","5"]);
+  const afterTrial=expirePlans(rows,now+1);
+  expect(activeSubscriptions(afterTrial).map(u=>u.id)).toEqual(["5"]);
+  const afterPaid=expirePlans(afterTrial,now+2);
+  expect(activeSubscriptions(afterPaid)).toEqual([]);
+  expect(totals(afterPaid)).toEqual({free:6,trial:0,paid:0,pending:1});
+  expect(rows[2].plan).toBe("trial");
 });

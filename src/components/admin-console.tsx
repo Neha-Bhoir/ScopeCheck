@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Activity, ArrowRight, Check, Clock3, Gem, Inbox, LayoutDashboard, LoaderCircle, LockKeyhole, LogOut, RefreshCw, Search, ShieldCheck, UserRoundCheck, SquareCheck, Users, X } from "lucide-react";
 import Link from "next/link";
-import { totals, type AdminData, type RequestRow, type ModerationAction, type Customer, type Decision } from "../lib/admin";
+import { activeSubscriptions, expirePlans, totals, type AdminData, type RequestRow, type ModerationAction, type Customer, type Decision } from "../lib/admin";
 import { day } from "../lib/subscription";
 
 const tabs = ["Overview","Users","Requests","Subscriptions","Activity","Account reviews"] as const;
@@ -86,6 +86,7 @@ export function AdminConsole() {
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
   const [tab,setTab] = useState<typeof tabs[number]>("Overview");
+  const searchInput=useRef<HTMLInputElement>(null);
   const [query,setQuery] = useState("");
   const [filter,setFilter] = useState("all");
   const [change,setChange]=useState<{user:Customer;action:ModerationAction}>();
@@ -105,6 +106,20 @@ export function AdminConsole() {
     } finally { if(n===sequence.current)setBusy(false); }
   },[]);
   useEffect(()=>{void refresh();},[refresh]);
+  // Expire cached rows even while idle, without extending the owner session.
+  useEffect(()=>{
+    if(!data)return;
+    const next=activeSubscriptions(data.users).reduce((end,u)=>Math.min(end,u.end!),Infinity);
+    if(!Number.isFinite(next))return;
+    const started=Date.now();
+    const expire=()=>{
+      const now=data.asOf+Math.max(0,Date.now()-started);
+      setData(current=>current===data?{...data,asOf:now,users:expirePlans(data.users,now)}:current);
+    };
+    const timer=setTimeout(expire,Math.min(next-data.asOf+5,2_000_000_000));
+    document.addEventListener("visibilitychange",expire);
+    return ()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",expire);};
+  },[data]);
   useEffect(()=>{
     if(!data)return;
     let last=Date.now();
@@ -140,7 +155,8 @@ export function AdminConsole() {
   function matches(user?:Customer,id="") {
     return [user?.name,user?.email,user?.id,user?.phone,id].join(" ").toLowerCase().includes(search);
   }
-  const customers=data.users.filter(u=>matches(u) && (!reviews||u.suspension?.review) && (filter==="all"||u.plan===filter||(filter==="suspended"&&u.suspension)));
+  const subscriptions=tab==="Subscriptions";
+  const customers=(subscriptions?activeSubscriptions(data.users):data.users).filter(u=>matches(u) && (!reviews||u.suspension?.review) && (filter==="all"||u.plan===filter||(filter==="suspended"&&u.suspension)));
   const requests=data.requests.filter(r=>(overview?r.state==="pending":tab==="Activity"?r.state!=="pending":true)
     && (filter==="all"||filter===r.state) && matches(users.get(r.user||""),r.id));
   if(tab==="Activity") requests.sort((a,b)=>(b.at||0)-(a.at||0));
@@ -182,9 +198,18 @@ export function AdminConsole() {
     {error && !decision && !change && <p role="alert">{error}</p>}
     {overview && <div className="owner-stats">{[["Registered",data.users.length],["Free",counts.free],["Trials",counts.trial],["Paid Pro",counts.paid],["Pending",counts.pending]].map(([name,value])=><article key={name}><span>{name}</span><strong>{value}</strong></article>)}</div>}
     <section className="owner-list">
-      <div className="owner-toolbar"><h2>{overview?"Pending requests":tab==="Activity"?"Decision history":reviews?"Awaiting review":people?"Registered accounts":"Pro requests"} <small>{people?customers.length:requests.length}</small></h2>
-      {!overview && <div><label><Search size={16}/><input aria-label="Search records" placeholder="Search name, email or ID" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-      <select value={filter} aria-label="Filter status" onChange={e=>setFilter(e.target.value)}>{["all",...(people?["free","trial","paid",...(reviews?[]:["suspended"])]:tab==="Activity"?["approved","declined","expired"]:["pending","approved","declined","expired"])].map(v=><option key={v} value={v}>{v==="paid"?"Paid Pro":v[0].toUpperCase()+v.slice(1)}</option>)}</select></div>}</div>
+      <div className="owner-toolbar"><h2>{overview?"Pending requests":tab==="Activity"?"Decision history":reviews?"Awaiting review":subscriptions?"Active subscriptions":people?"Registered accounts":"Pro requests"} <small>{people?customers.length:requests.length}</small></h2>
+      {!overview && <div className="owner-tools">
+        <div className="owner-search">
+          <Search size={17} aria-hidden="true"/>
+          <input ref={searchInput} type="search" aria-label="Search records" placeholder="Name, email or ID" value={query}
+            onKeyDown={e=>{if(e.key==="Escape")setQuery("");}} onChange={e=>setQuery(e.target.value)}/>
+          {query && <button type="button" aria-label="Clear search" onClick={()=>{searchInput.current?.focus();setQuery("");}}><X size={16}/></button>}
+        </div>
+        {subscriptions?<div role="group" aria-label="Filter by plan" className="owner-segments">
+          {["all","trial","paid"].map(plan=><button key={plan} type="button" aria-pressed={filter===plan} onClick={()=>setFilter(plan)}>{plan==="paid"?"Paid Pro":plan==="trial"?"Trial":"All"}</button>)}
+        </div>:<select value={filter} aria-label="Filter status" onChange={e=>setFilter(e.target.value)}>{["all",...(people?["free","trial","paid",...(reviews?[]:["suspended"])]:tab==="Activity"?["approved","declined","expired"]:["pending","approved","declined","expired"])].map(v=><option key={v} value={v}>{v==="paid"?"Paid Pro":v[0].toUpperCase()+v.slice(1)}</option>)}</select>}
+      </div>}</div>
       {reviews?customers.map(u=><article className="owner-review" key={u.id}>
         <Identity user={u}/>
         <div><strong>{u.suspension?.review?.name}</strong><small>{date(u.suspension!.review!.at)}</small><p>{u.suspension?.review?.message}</p></div>
@@ -192,7 +217,7 @@ export function AdminConsole() {
           <button disabled={busy} onClick={()=>{setError("");setChange({user:u,action:"uphold"});}}>Keep suspended</button>
           <button className="accept" disabled={busy} onClick={()=>{setError("");setChange({user:u,action:"restore"});}}>Restore access</button>
         </div>
-      </article>):people?customers.map(u=><article key={u.id}>
+      </article>):people?customers.map(u=><article className="owner-person" key={u.id}>
         <Identity user={u}/><span>{u.phone || "No phone"}</span><div><Badge label={u.plan}/>{u.pending && <Badge label="pending"/>}</div><div>
           {u.suspension && <Badge label="suspended"/>}
           {u.suspension?.review && <button onClick={()=>go("Account reviews")}>Review pending</button>}
@@ -207,7 +232,7 @@ export function AdminConsole() {
           <button disabled={busy} onClick={()=>{setError("");setDecision({row,action:"declined"});}}><X size={15}/>Decline</button>
           <button disabled={busy||Boolean(users.get(row.user)?.suspension)} className="accept" onClick={()=>{setError("");setDecision({row,action:"approved"});}}><Check size={15}/>Approve</button></div>}
       </article>)}
-      {!(people?customers.length:requests.length) && <div className="owner-empty"><Inbox/> {overview?"No requests waiting":"No matching records"}</div>}
+      {!(people?customers.length:requests.length) && <div className="owner-empty"><Inbox/> {overview?"No requests waiting":subscriptions&&!query&&filter==="all"?"No active trials or paid plans":"No matching records"}</div>}
     </section>
     <footer><LockKeyhole size={14}/> Private workspace · Sessions lock after 20 minutes of inactivity</footer>
     {change && <dialog ref={dialog} className="pro-dialog" aria-labelledby="access-title" onCancel={e=>{if(busy)e.preventDefault();}} onClose={()=>{setChange(undefined);setError("");}}>

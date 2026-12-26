@@ -96,7 +96,7 @@ export async function adminData() {
   const users = rows.map(row => customer({id:row.id,email:row.email,subscription:row.subscription as Subscription,profile:row.profile,suspension:row.suspension},now));
   const requests = await db<RequestRow[]>`SELECT id,account AS "user",expires::float8 AS expires,state,decided::float8 AS at,
     owner_mail AS "ownerMail",user_mail AS "customerMail" FROM sc_requests WHERE account IS NOT NULL OR state<>'pending' ORDER BY expires DESC`;
-  return { users, requests };
+  return { users, requests, asOf:now };
 }
 
 export async function planEvents(accountId:string):Promise<PlanEvent[]> {

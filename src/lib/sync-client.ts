@@ -15,7 +15,10 @@ function read(raw:string|null){
 
 export function preserveBase(previous:string|null,value:string){
   const cloud=previous && JSON.parse(previous).cloud;
-  return cloud?JSON.stringify({...JSON.parse(value),cloud}):value;
+  if(!cloud)return value;
+  // Local edits omit the revision. Server commits supply a new one that must win.
+  const next=JSON.parse(value);
+  return next.cloud ? value : JSON.stringify({...next,cloud});
 }
 
 export function verifiedCopy(raw:string|null,cloud:unknown){
@@ -24,16 +27,16 @@ export function verifiedCopy(raw:string|null,cloud:unknown){
   return !!local && canonical({...local,templates:local.templates??[]})===canonical({...cloud,templates:cloud.templates??[]});
 }
 
-export async function exchange(account:string,payload:object){
+async function exchange(account:string,payload:object){
   const body=JSON.stringify({account,...payload});
-  if(new TextEncoder().encode(body).length>maxWorkspaceBytes)throw Error("Storage limit");
+  const bytes=new TextEncoder().encode(body).length;
+  if(bytes>maxWorkspaceBytes)throw Error("Storage limit");
   const response=await fetch("/api/workspace",{method:"POST",headers:{"content-type":"application/json"},body,
-    cache:"no-store",signal:AbortSignal.timeout(18000)});
+    keepalive:"data" in payload && bytes<=60000,cache:"no-store",signal:AbortSignal.timeout(18000)});
   if(response.status===409)return null;
   if(!response.ok)throw Error(response.status===401||response.status===403?"Sign in again":
     response.status===422?"Plan limit":response.status===413?"Storage limit":"Sync failed");
   const result=await response.json();
-  if("backup" in payload && payload.backup===true)return result;
   if(!Number.isSafeInteger(result.revision))throw Error("Sync failed");
   return result;
 }
@@ -45,12 +48,22 @@ export function startSync(account:string,storage:ProjectStorage,render:(value:Pr
   async function sync(choice?:Resolution){
     const initial=raw();
     const {data,base}=read(initial);
+    // Save pending edits in one request. A stale revision falls through to the merge path.
+    const localHashes=base ? await manifest(data) : undefined;
+    if(base && localHashes && !choice && conflictRevision===undefined){
+      if(stopped || raw()!==initial){queued=true;return;}
+      if(canonical(localHashes)!==canonical(base.hashes)){
+        const saved=await exchange(account,{revision:base.revision,data});
+        if(saved){commit(data,saved.revision,localHashes,initial);return;}
+        if(stopped || raw()!==initial){queued=true;return;}
+      }
+    }
     const remote=await exchange(account,{known:base?.revision});
     if(stopped)return;
     if(raw()!==initial || !remote){queued=true;return;}
     let next=data;
     if(remote.data===null && base && remote.revision===base.revision){
-      if(canonical(await manifest(data))===canonical(base.hashes)){
+      if(canonical(localHashes)===canonical(base.hashes)){
         if(stopped || raw()!==initial){queued=true;return;}
         render(data);status("Saved");return;
       }
@@ -85,11 +98,13 @@ export function startSync(account:string,storage:ProjectStorage,render:(value:Pr
     const encoded=JSON.stringify({...data,version:1,cloud:{revision,hashes}});
     try{if(encoded!==initial)storage.setItem(STORAGE_KEY,encoded);}
     catch{render(data);status("Local storage error");return;}
+    conflictRevision=undefined;
     render(data);status("Saved");
   }
   async function run(choice?:Resolution){
     if(stopped)return;
     if(running){queued=true;return;}
+    window.clearTimeout(timer);timer=undefined;
     running=true;queued=false;
     try{
       if(!navigator.onLine)throw Error("Offline");
@@ -105,7 +120,10 @@ export function startSync(account:string,storage:ProjectStorage,render:(value:Pr
       }
     }finally{
       running=false;
-      if(queued && !stopped)schedule();
+      if(queued && !stopped){
+        if(document.hidden && timer!==undefined)void run();
+        else schedule();
+      }
     }
   }
   function schedule(){
@@ -114,13 +132,17 @@ export function startSync(account:string,storage:ProjectStorage,render:(value:Pr
     timer=window.setTimeout(()=>void run(),500);
   }
   const refresh=()=>{if(!document.hidden)void run();};
+  const visibility=()=>{
+    if(!document.hidden || timer!==undefined)void run();
+  };
   const changed=(event:StorageEvent)=>{if(event.key===account+":"+STORAGE_KEY)refresh();};
   const offline=()=>status("Offline");
   window.addEventListener("online",refresh);
   window.addEventListener("offline",offline);
   window.addEventListener("storage",changed);
-  document.addEventListener("visibilitychange",refresh);
-  const interval=window.setInterval(refresh,120000);
+  window.addEventListener("focus",refresh);
+  document.addEventListener("visibilitychange",visibility);
+  const interval=window.setInterval(refresh,30000);
   void run();
   return {schedule,run,stop(){
     stopped=true;
@@ -128,6 +150,7 @@ export function startSync(account:string,storage:ProjectStorage,render:(value:Pr
     window.removeEventListener("online",refresh);
     window.removeEventListener("offline",offline);
     window.removeEventListener("storage",changed);
-    document.removeEventListener("visibilitychange",refresh);
+    window.removeEventListener("focus",refresh);
+    document.removeEventListener("visibilitychange",visibility);
   }};
 }

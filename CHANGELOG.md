@@ -2,8 +2,10 @@
 
 ## Account cloud sync
 
+- Fixed stale device revisions that could block a second edit or bring back a deleted project.
+
 - Registered workspaces sync to PostgreSQL with offline edits, revision checks and device recovery. Demo projects stay local.
-- Settings includes JSON backups, a previous cloud version and verified device cleanup.
+- Project changes save automatically. Returning to the app checks for updates from other devices. Removed manual backup and device controls from Settings.
 
 
 ## Owner administration

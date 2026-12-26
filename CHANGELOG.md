@@ -1,5 +1,9 @@
 # Changelog
 
+## Offline workspace
+
+- Reopen recent projects offline, edit checklists and generate drafts locally. Pending changes retry on reconnect, including background delivery on supported browsers.
+
 ## Account cloud sync
 
 - Fixed stale device revisions that could block a second edit or bring back a deleted project.

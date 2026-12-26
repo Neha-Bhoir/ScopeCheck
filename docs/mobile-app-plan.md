@@ -11,7 +11,7 @@
 
 ScopeCheck installs directly from the HTTPS site. In Android Chrome open the menu, select Add to Home screen and choose Install when offered. Settings also offers Install app when the browser supplies an install prompt. On iPhone use Safari, Share, Add to Home Screen.
 
-The standalone app opens /dashboard or redirects to login. The production service worker caches only a generic offline screen. Workspace access requires internet. Installation does not sync browser-local projects across browsers or devices.
+The standalone app opens /launch. A recent registered workspace can reopen offline using the public app shell. Project changes sync on reconnect or via Background Sync when supported. Account management and AI require internet.
 
 ## 3. Device notifications
 

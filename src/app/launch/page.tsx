@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { accountHeaders } from "../../lib/app-mode";
+import { forgetOffline } from "../../lib/offline-workspace";
 import "./launch.css";
 
 export default function Launch() {
@@ -24,6 +25,7 @@ export default function Launch() {
         if (!response.ok) throw Error();
         const { signedIn } = await response.json();
         if (disposed) return;
+        if(!signedIn)forgetOffline();
         const destination = signedIn ? "/dashboard" : "/";
         router.prefetch(destination);
         transition = window.setTimeout(() => router.replace(destination),

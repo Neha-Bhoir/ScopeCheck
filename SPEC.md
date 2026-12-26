@@ -40,4 +40,4 @@ Start with a Free account or open the separate Pro demo.
 - Pro adds document import, template use and creation, change approval or deferral, estimates, rate-based impact, CSV and printable sign-off. Keep the demo profile locked and separate from personal accounts.
 - Show project progress, health, scope differences and history. Summarize stages, hours, changes and upcoming work across projects in Analytics.
 - Keep reminders dismissible and account-specific. Support profile updates, password changes, email recovery and confirmed account deletion.
-- Support browser installation and standalone launch. Show an offline notice without caching private workspace pages. See the [mobile plan](docs/mobile-app-plan.md) for pending background notifications.
+- Support browser installation and standalone launch. Cache a public app shell for offline projects and checklists. Keep private pages and API responses out of the service worker cache. Retry unsaved work automatically on reconnect. See the [mobile plan](docs/mobile-app-plan.md) for pending background notifications.

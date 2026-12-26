@@ -1,6 +1,7 @@
 "use client";
 import {startSync,preserveBase,type SyncState} from "../lib/sync-client";
 import {CloudStatus} from "./cloud-status";
+import {forgetOffline,generation,offlineRoute,passKey,rememberOffline,tellWorker} from "../lib/offline-workspace";
 import { PlanContext, PlanNotice } from "./plan-controls";
 import type { PlanStatus } from "../lib/subscription";
 
@@ -61,7 +62,8 @@ export function PlanCard({ account, count }: { account: WorkspaceAccount; count:
   </section>;
 }
 
-export function Dashboard({ account, projectId, initialView = "pipeline", reports = false, extract = false, localDemo = false, section, settings: settingsRoute = false, settingsContent, mobileSettings, profilePage = false }: {
+export function Dashboard({ account, projectId, initialView = "pipeline", reports = false, extract = false, localDemo = false, section, settings: settingsRoute = false, settingsContent, mobileSettings, profilePage = false, offlineShell=false }: {
+  offlineShell?: boolean;
   mobileSettings?: ReactNode;
   account: WorkspaceAccount; projectId?: string; initialView?: "list" | "pipeline"; reports?: boolean; extract?: boolean; localDemo?: boolean; section?: "templates" | "changes"; settings?: boolean; settingsContent?: ReactNode; profilePage?: boolean;
 }) {
@@ -84,6 +86,62 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   const mobileMenu = useRef<HTMLDetailsElement>(null);
   const accountDeleted = useRef(false);
   const router = useRouter();
+  const [offline,setOffline]=useState(offlineShell);
+  const [localView,setLocalView]=useState<ReturnType<typeof offlineRoute>>(null);
+  const [networkNote,setNetworkNote]=useState(false);
+  if(localView){
+    ({projectId,initialView,reports,section}=localView);
+    settingsRoute=false;
+    profilePage=false;
+    extract=false;
+  }
+  useEffect(()=>{
+    if(account.demo)return;
+    function update(){
+      setOffline(!navigator.onLine);
+      if(navigator.onLine)setNetworkNote(false);
+    }
+    function changeView(){
+      setLocalView(location.hash.startsWith("#/")?offlineRoute(location.hash.slice(1)):null);
+      setNetworkNote(false);
+      window.scrollTo(0,0);
+    }
+    function follow(event:MouseEvent){
+      if(navigator.onLine && !offlineShell && !location.hash.startsWith("#/"))return;
+      const link=event.target instanceof Element && event.target.closest("a");
+      if(!link || link.hasAttribute("download") || link.origin!==location.origin)return;
+      event.preventDefault();
+      event.stopPropagation();
+      if(mobileMenu.current)mobileMenu.current.open=false;
+      link.closest("details")?.removeAttribute("open");
+      if(navigator.onLine)location.assign(link.href);
+      else if(offlineRoute(link.pathname))location.hash=link.pathname+link.search;
+      else setNetworkNote(true);
+    }
+    update();
+    if(location.hash.startsWith("#/"))changeView();
+    window.addEventListener("online",update);
+    window.addEventListener("offline",update);
+    window.addEventListener("hashchange",changeView);
+    document.addEventListener("click",follow,true);
+    return ()=>{
+      window.removeEventListener("online",update);
+      window.removeEventListener("offline",update);
+      window.removeEventListener("hashchange",changeView);
+      document.removeEventListener("click",follow,true);
+    };
+  },[account.demo,offlineShell]);
+  function navigate(target:string,replace=false){
+    if(!account.demo && !navigator.onLine){
+      if(!offlineRoute(target))return setNetworkNote(true);
+      if(replace)location.replace("#"+target);
+      else location.hash=target;
+    }else if(offlineShell || localView){
+      if(replace)location.replace(target);
+      else location.assign(target);
+    }else if(replace)router.replace(target);
+    else router.push(target);
+  }
   const [openingSettings, startSettings] = useTransition();
   const [useReadyPanel, setUseReadyPanel] = useState(false);
   const settings = settingsRoute || openingSettings;
@@ -113,6 +171,12 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
 
   useEffect(() => {
     function onStorage(event: StorageEvent) {
+      if(!account.demo && event.key===passKey && event.newValue===null){
+        sync.current?.stop();
+        setData(null);
+        location.replace("/login");
+        return;
+      }
       if (event.key !== accountDeletionSignalKey(account.id) || event.newValue !== "1") return;
       accountDeleted.current = true;
       sync.current?.stop();
@@ -124,7 +188,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     }
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [account.id, router]);
+  }, [account.id, account.demo, router]);
 
   useEffect(() => {
     if(!account.demo){
@@ -140,7 +204,18 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
         setStorageNotice("Device storage unavailable or damaged. Existing data has not been overwritten.");
         setData(null);setSyncState("Local storage error");return;
       }
-      const client=startSync(account.id,storage,value=>{if(!accountDeleted.current)setData(value);},setSyncState);
+      const session=generation();
+      const client=startSync(account.id,storage,value=>{if(!accountDeleted.current)setData(value);},state=>{
+        setSyncState(state);
+        if(state==="Saved" && !offlineShell && session===generation())rememberOffline(account);
+        if(state==="Sign in again"){
+          forgetOffline(account.id);
+          if(offlineShell){
+            setData(null);
+            location.replace("/login");
+          }
+        }
+      });
       sync.current=client;
       return ()=>{client.stop();sync.current=null;};
     }
@@ -157,7 +232,11 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     } catch {}
     setData(seed());
     setStorageNotice("Browser storage could not be read. Changes are available for this session only.");
-  }, [account.demo, account.id, storage]);
+  }, [account, storage, offlineShell]);
+
+  useEffect(()=>{
+    if(!account.demo && !offlineShell && navigator.onLine)tellWorker({type:"prepare"});
+  },[account.demo,offlineShell]);
 
   function persist(update: (current: ProjectData) => ProjectData) {
     if (accountDeleted.current) throw Error("This account was deleted.");
@@ -207,7 +286,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
         try { sessionStorage.setItem("scopecheck:extract", project.id); }
         catch { /* Generate remains available in the project. */ }
       }
-      router.push(projectUrl(project.id) + (useAi && !localDemo ? "?extract=1" : ""));
+      navigate(projectUrl(project.id) + (useAi && !localDemo ? "?extract=1" : ""));
     } catch (error) { setFormError(error instanceof Error ? error.message : "The project could not be created."); }
   }
 
@@ -232,7 +311,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     if (!saved) return "Could not delete the project from browser storage. Check that storage is available and try again.";
     setData(saved);
     sync.current?.schedule();
-    router.replace(workspace);
+    navigate(workspace,true);
   }
 
   function useTemplate(create: () => Project) {
@@ -240,7 +319,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       const project = startTemplate(pro, create);
       if (!addProject({ ...project, preset: undefined })) return;
       setSectionError("");
-      router.push(projectUrl(project.id));
+      navigate(projectUrl(project.id));
     } catch (error) {
       setSectionError(error instanceof Error ? error.message : "Could not use this template.");
     }
@@ -255,7 +334,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   const navigationHref = (target: string) => localDemo ? (target === "/settings" ? "/demo?view=settings" : target.replace("/dashboard", "/demo")) : target;
   useEffect(() => {
     // Mobile links are hidden until the drawer opens, so viewport prefetch alone is too late.
-    if (!settings && window.matchMedia("(max-width: 820px)").matches) {
+    if (!settings && navigator.onLine && window.matchMedia("(max-width: 820px)").matches) {
       router.prefetch(localDemo ? "/demo?view=settings" : "/settings");
     }
   }, [localDemo, router, settings]);
@@ -268,13 +347,13 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     </Link>
   ));
   function openNotification(item: WorkspaceNotification) {
-    if (item.kind === "subscription") { router.push("/settings"); return; }
+    if (item.kind === "subscription") { navigate("/settings"); return; }
     if (item.kind === "change" && pro) {
-      router.push(workspace + "?view=changes");
+      navigate(workspace + "?view=changes");
       return;
     }
     if (item.projectId === projectId) setProjectViewReset((value) => value + 1);
-    router.push(projectUrl(item.projectId));
+    navigate(projectUrl(item.projectId));
   }
   return <PlanContext.Provider value={account}><div className="pro pro-workspace">
     {account.demo && <div className="demo-strip"><span><b>Demo account</b><span>Samples are read-only</span></span><Link href="/signup">Create account →</Link></div>}
@@ -313,6 +392,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       }} /> : <ProLock label="New change request" />}</div>}
       <NotificationCenter events={account.events} accountId={account.id} projects={projects} pro={pro} ready={data !== null} onOpen={openNotification} />
       </header>
+      {networkNote && <p className="pro-muted" role="status">Connect to the internet to open this page.</p>}
       <div key={screenKey} className="workspace-screen">
       {settings ? (useReadyPanel && readyPanel ? readyPanel : settingsContent) : <>
       {storageNotice && <p role="status" className="pro-error">{storageNotice}</p>}
@@ -328,7 +408,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
         <WorkspaceList pro={pro} key={initialView} projects={projects} initialView={initialView} projectUrl={projectUrl} />
       </>}
       {selected && sectionError && <p role="alert" className="pro-error">{sectionError}</p>}
-      {selected && <ProjectOverview demo={account.demo} key={`${selected.id}:${projectViewReset}`} project={selected} pro={pro} aiEnabled={!localDemo} initialAi={extract} localDemo={localDemo} onAction={(action) => runAction(selected.id, action)} onEditPreset={() => useTemplate(() => editableCopy(selected))} onDelete={() => deleteProject(selected.id)} />}
+      {selected && <ProjectOverview demo={account.demo} key={`${selected.id}:${projectViewReset}`} project={selected} pro={pro} aiEnabled={!localDemo && !offline} initialAi={extract} localDemo={localDemo} onAction={(action) => runAction(selected.id, action)} onEditPreset={() => useTemplate(() => editableCopy(selected))} onDelete={() => deleteProject(selected.id)} />}
       {data && projectId && !selected && <EmptyState title="Project unavailable" description="This project is not in this workspace."><Link className="pro-button" href={workspace}>Back to projects</Link></EmptyState>}
       </>}
       </div>
@@ -351,7 +431,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
         {pro && <BriefUpload allowPdf={!localDemo} onText={(text) => setNotes((previous) => (previous ? previous + "\n\n" + text : text).slice(0, 32000))} />}
         <p className="pro-muted">{draftChecklist(notes).length} detected items</p>
         {formError && <p role="alert" className="pro-error">{formError}</p>}
-        <div className="pro-actions"><button type="button" className="pro-button secondary" onClick={() => dialog.current?.close()}>Cancel</button><button type="submit" className="pro-button">Quick parse</button>{pro && !localDemo && <button type="submit" value="ai" className="pro-button secondary" disabled={!notes.trim()}>Extract with AI</button>}</div>
+        <div className="pro-actions"><button type="button" className="pro-button secondary" onClick={() => dialog.current?.close()}>Cancel</button><button type="submit" className="pro-button">Quick parse</button>{pro && !localDemo && !offline && <button type="submit" value="ai" className="pro-button secondary" disabled={!notes.trim()}>Extract with AI</button>}</div>
       </form>
     </dialog>
   </div></PlanContext.Provider>;

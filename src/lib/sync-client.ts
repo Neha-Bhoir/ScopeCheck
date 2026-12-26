@@ -1,5 +1,6 @@
 import {decodeProjects,isProjectData,STORAGE_KEY,type ProjectStorage} from "./storage";
 import type {ProjectData} from "./projects";
+import {queueOffline,tellWorker} from "./offline-workspace";
 import {emptyWorkspace,canonical,manifest,mergeWorkspace,type Manifest,maxWorkspaceBytes} from "./workspace-sync";
 
 export type SyncState="Syncing…"|"Saved"|"Offline"|"Sync failed"|"Conflict"|"Sign in again"|"Plan limit"|"Storage limit"|"Local storage error";
@@ -18,7 +19,7 @@ export function preserveBase(previous:string|null,value:string){
   if(!cloud)return value;
   // Local edits omit the revision. Server commits supply a new one that must win.
   const next=JSON.parse(value);
-  return next.cloud ? value : JSON.stringify({...next,cloud});
+  return next.cloud ? value : JSON.stringify({...next,cloud,pending:true});
 }
 
 export function verifiedCopy(raw:string|null,cloud:unknown){
@@ -65,6 +66,10 @@ export function startSync(account:string,storage:ProjectStorage,render:(value:Pr
     if(remote.data===null && base && remote.revision===base.revision){
       if(canonical(localHashes)===canonical(base.hashes)){
         if(stopped || raw()!==initial){queued=true;return;}
+        if(initial && JSON.parse(initial).pending){
+          commit(data,base.revision,base.hashes,initial,false);
+          return;
+        }
         render(data);status("Saved");return;
       }
     }else{
@@ -99,6 +104,7 @@ export function startSync(account:string,storage:ProjectStorage,render:(value:Pr
     try{if(encoded!==initial)storage.setItem(STORAGE_KEY,encoded);}
     catch{render(data);status("Local storage error");return;}
     conflictRevision=undefined;
+    tellWorker({type:"forget",account});
     render(data);status("Saved");
   }
   async function run(choice?:Resolution){
@@ -116,6 +122,7 @@ export function startSync(account:string,storage:ProjectStorage,render:(value:Pr
           render(read(raw()).data);
         }catch{status("Local storage error");return;}
         const reason=error instanceof Error?error.message:"";
+        if(!navigator.onLine || reason==="Sync failed" || error instanceof TypeError)queueOffline(account,raw());
         status(!navigator.onLine?"Offline":(["Plan limit","Storage limit","Sign in again","Local storage error"].includes(reason)?reason as SyncState:"Sync failed"));
       }
     }finally{
@@ -127,6 +134,11 @@ export function startSync(account:string,storage:ProjectStorage,render:(value:Pr
     }
   }
   function schedule(){
+    if(!navigator.onLine){
+      queueOffline(account,raw());
+      status("Offline");
+      return;
+    }
     status("Syncing…");
     window.clearTimeout(timer);
     timer=window.setTimeout(()=>void run(),500);
@@ -136,7 +148,10 @@ export function startSync(account:string,storage:ProjectStorage,render:(value:Pr
     if(!document.hidden || timer!==undefined)void run();
   };
   const changed=(event:StorageEvent)=>{if(event.key===account+":"+STORAGE_KEY)refresh();};
-  const offline=()=>status("Offline");
+  const offline=()=>{
+    if(timer!==undefined || running)queueOffline(account,raw());
+    status("Offline");
+  };
   window.addEventListener("online",refresh);
   window.addEventListener("offline",offline);
   window.addEventListener("storage",changed);

@@ -4,6 +4,7 @@ import { PlanActions } from "./plan-controls";
 import { accountHeaders } from "../lib/app-mode";
 import { proPrice } from "../lib/access";
 import { takeRecoveryEmail } from "../lib/account-storage";
+import { forgetOffline } from "../lib/offline-workspace";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, FileCheck2, Gem, Layers3, LockKeyhole, LogOut, ScanText, TrendingUp, X } from "lucide-react";
@@ -54,6 +55,7 @@ export async function accountRequest(input: Record<string, unknown>) {
     if (response.status === 409 && body?.code === "ACCOUNT_EXISTS") throw new ExistingAccountError(body.error);
     throw Error(body?.error ?? "Could not complete the request. Try again.");
   }
+  if(["logout","login","signup","demo","delete-account"].includes(String(input.action)))forgetOffline();
   return await response.json() as { ok?: boolean; admin?: boolean; localDemo?: boolean; profile?: AccountProfile };
 }
 

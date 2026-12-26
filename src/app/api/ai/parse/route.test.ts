@@ -154,3 +154,28 @@ it("masks actual sensitive values before provider extraction and returns private
   expect(prompt.contents[0].parts[0].text).toBe("Add login and send reports to [private detail]");
   expect(JSON.stringify(prompt)).not.toContain("client@example.test");
 });
+
+it("repairs a partial response for the homepage email without billing a second call", async () => {
+  const brief = "Hi team, hope you're well. Please refresh the homepage for mobile and desktop, keeping our existing logo. We'll supply copy and photos. There are three product pages to build too. Oh, and navigation must be keyboard accessible. Add a contact form with validation and a confirmation message. The blog can wait; it's not in this phase. One more thing: basic page-view tracking, but no reporting dashboard. English only for launch; translations and online payments are out of scope. Please send a draft by Jan 15, with one revision after feedback. Thanks!";
+  const work = [
+    "Refresh the homepage for mobile and desktop with the existing logo",
+    "Build three product pages",
+    "Make navigation keyboard accessible",
+    "Add a contact form with validation and a confirmation message",
+    "Track basic page views",
+    "Launch in English only",
+  ];
+  const items = [...work,"Blog is not in this phase","Build a reporting dashboard","Add translations","Integrate online payments","Supply copy and photos"]
+    .map(text=>({text,priority:"high",flags:[]}));
+  const fetcher = vi.fn(async (_url:string,_init:RequestInit)=>Response.json({
+    candidates:[{finishReason:"STOP",content:{parts:[{text:JSON.stringify({items})}]}}],
+  }));
+  vi.stubGlobal("fetch",fetcher);
+  const result=await (await POST(request(brief))).json();
+  expect(result.source).toBe("ai");
+  expect(result.items.map((i:{text:string})=>i.text)).toEqual([...work,"Send a draft by Jan 15","Complete one revision after feedback"]);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  const payload=JSON.parse(String(fetcher.mock.calls[0][1].body));
+  expect(payload.contents[0].parts[0].text).toBe(brief);
+  expect(payload.systemInstruction.parts[0].text).toMatch(/revision count/i);
+});

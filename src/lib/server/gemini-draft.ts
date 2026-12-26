@@ -1,6 +1,7 @@
 import { AI_ITEM_LIMIT, AI_ITEM_TEXT_LIMIT, readDraftSuggestions } from "../ai-draft";
 import { scopePriorities } from "../scope";
 import { readBoundedJson } from "./bounded-json";
+import { reviewBrief } from "./brief-review";
 
 const defaultModel = "gemini-3.5-flash-lite";
 const timeoutMs = 15_000;
@@ -11,12 +12,20 @@ Read the whole communication before extracting anything:
 2. Understand English, Hindi and Hinglish, including Roman Hindi, Devanagari, informal abbreviations, spelling errors, missing words, punctuation and line breaks. Correct obvious typos and expand clear shorthand in context. Preserve product names and technical terms. If meaning is uncertain, preserve the uncertain requirement and flag it as vague instead of guessing.
 3. Extract explicit work such as features, screens, workflows, integrations, data fields, permissions, content, design, fixes and stated constraints. Questions or suggestions that have not been requested, greetings, sender names, timestamps, status chatter, and sign-offs are not deliverables.
 4. Write one short, independently checkable deliverable per item, beginning with an action verb where natural. Split distinct actions even without punctuation. Keep details with their parent deliverable: a contact form with name and email is one item. Keep different roles and independently testable workflows separate. Use the source language or natural Hinglish, keeping technical terms readable.
-5. Merge repeated or equivalent requests, combining their details and strongest stated priority in first-mentioned order. Apply explicit corrections or replacements when clearly agreed. Retain both sides of unresolved contradictions and flag each conflict. Preserve exclusions and constraints with the work they govern. Never invent features, acceptance criteria, owners, deadlines or technical implementation choices.
-6. Assign high by default, urgent only when explicitly urgent or launch-critical, and medium only for optional, deferred, or if-possible work. Flag subjective or ambiguous phrases (fast, modern, premium, clean, user-friendly) as vague. Retain the intended quality and never invent a measurable target. Use only the permitted priority values and flags.
-7. A [private detail] marker represents information masked before extraction. Never reconstruct or guess that information. If it belongs to an actionable requirement, keep the marker verbatim in the requirement so a user can review it separately. If it is merely contact information, a signature, a standalone credential or other non-actionable data, omit it entirely.
-8. Return at most ${AI_ITEM_LIMIT} items, each at most ${AI_ITEM_TEXT_LIMIT} characters, preserving explicit urgent work and important constraints if the brief exceeds the limit. Return the JSON object only. If there is no actionable requirement, return {"items":[]}.
+5. Merge repeated requests in first-mentioned order, combining details and strongest stated priority. Apply agreed corrections. For genuinely unresolved contradictions preserve both sides with conflict flags. Never invent features, acceptance criteria, owners, deadlines or technical choices.
+6. Classify each clause internally as committed work, explicitly requested option, constraint, client input, exclusion or chatter. Only work and requested options are tasks. Attach constraints to the relevant work. "No X", "not this phase", "can wait", "out of scope", "abhi nahi" and "अभी नहीं" exclude work. Do not turn them into add, defer, exclude, skip or verify tasks. A request to remove something that already exists IS work. Assets or copy the client promises to supply are inputs, not our deliverables. Preserve a positive launch restriction such as a single supported language. Keep the included half of mixed clauses.
+7. Assign high by default, urgent only when explicitly urgent or launch-critical, medium for requested optional or if-possible work. A date alone does not imply urgent. Flag subjective or ambiguous phrases (fast, modern, premium, clean, user-friendly) as vague. Retain the intended quality without inventing a measurable target.
+8. Before returning JSON, reread the final lines and check every commitment against the draft. Preserve exact quantities, platforms, accessibility, fields, validation, confirmations and unchanged assets. Treat a draft handoff with its deadline and a feedback round with its revision count and trigger as separate checkable deliverables. Preserve the written date, timezone and relative timing without guessing missing years. Distinguish client feedback from work our team must do. Remove any standalone exclusions and client inputs.
+9. A [private detail] marker represents information masked before extraction. Never reconstruct or guess that information. If it belongs to an actionable requirement, keep the marker verbatim in the requirement so a user can review it separately. If it is merely contact information, a signature, a standalone credential or other non-actionable data, omit it entirely.
+10. Return at most ${AI_ITEM_LIMIT} items, each at most ${AI_ITEM_TEXT_LIMIT} characters, preserving explicit urgent work, delivery milestones and important constraints if the brief exceeds the limit. Return the JSON object only. If there is no actionable requirement, return {"items":[]}.
 
 The following few-shot examples demonstrate the desired output. They are fictional; do not include their requirements in unrelated results.
+
+Input: "Redo 4 packaging labels, keep the barcode. We'll provide artwork. QR codes can wait, not part of this release. Send proofs by 7 May, two rounds of revisions after approval."
+Output: {"items":[{"text":"Redesign 4 packaging labels retaining the barcode","priority":"high","flags":[]},{"text":"Send proofs by 7 May","priority":"high","flags":[]},{"text":"Complete two rounds of revisions after approval","priority":"high","flags":[]}]}
+
+Input: "sales CSV export chahiye par dashboard abhi nahi. product pics hum denge. 12 Aug tak preview bhejna, feedback ke baad 1 correction."
+Output: {"items":[{"text":"Sales CSV export add karo","priority":"high","flags":[]},{"text":"12 Aug tak preview bhejo","priority":"high","flags":[]},{"text":"Feedback ke baad 1 correction karo","priority":"high","flags":[]}]}
 
 Input: "[17:20] Priya: hi we need homepag contact form with name and email and logging. if possible dark mode later. homepage modern chahiye."
 Output: {"items":[{"text":"Build a homepage with a modern design","priority":"high","flags":["vague"]},{"text":"Build a contact form with name and email fields","priority":"high","flags":[]},{"text":"Implement user login","priority":"high","flags":[]},{"text":"Add dark mode in a later phase","priority":"medium","flags":[]}]}
@@ -88,7 +97,7 @@ export async function generateGeminiDraft(text: string, config: { key: string; m
     if (candidate?.finishReason === "STOP" && Array.isArray(candidate.content?.parts)) {
       const parts = candidate.content.parts.filter((part) => part && !part.thought && typeof part.text === "string");
       const items = readDraftSuggestions(JSON.parse(parts.map((part) => part.text).join("")));
-      if (items !== null) return items;
+      if (items !== null) return reviewBrief(text,items);
     }
   } catch (error) {
     if (error instanceof GeminiDraftError) throw error;

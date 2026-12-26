@@ -1,5 +1,9 @@
 # Changelog
 
+## AI checklist extraction
+
+- Separate client-supplied assets and excluded scope from actionable work. Check the redacted brief for missed draft deadlines and feedback rounds before returning the checklist.
+
 ## Offline workspace
 
 - Reopen recent projects offline, edit checklists and generate drafts locally. Pending changes retry on reconnect, including background delivery on supported browsers.

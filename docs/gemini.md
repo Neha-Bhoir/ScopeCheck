@@ -1,5 +1,11 @@
 # Gemini deployment and quotas
 
+## Checklist extraction
+
+The server sends the masked brief once with scope classification instructions and examples. After validating the structured response, it checks for standalone exclusions, client-supplied materials and common explicit handoff and revision phrases. This check preserves conflict flags, applies the same output limits and runs before private-item review. Exclusions stay in Original notes. Conditional, corrected and ambiguous wording still needs human review before locking the baseline.
+
+Run `npm test -- src/app/api/ai/parse/route.test.ts src/lib/server/brief-review.test.ts` to replay synthetic briefs and incomplete model responses without sending data to Google.
+
 ## Model selection
 
 ScopeCheck defaults to `gemini-3.5-flash-lite`, Google's recommended replacement for Gemini 2.5 Flash. Set the server-only `GEMINI_MODEL` to override the default. Existing deployments with the retired model configured should update or remove the override. Check model availability and pricing for your project and region before enabling hosted AI. [Model migration](https://aistudio.google.com/docs/whats-new-gemini-3.6#migrate-to-gemini-3-5-flash-lite) · [Pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) · [Regions](https://ai.google.dev/gemini-api/docs/available-regions)

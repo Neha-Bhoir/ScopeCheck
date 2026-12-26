@@ -6,7 +6,8 @@ import { useEffect, useRef } from "react";
 import { accountDisplayName, type AccountProfile } from "../lib/account-profile";
 import { SignOut } from "./account-controls";
 
-export function WorkspaceAccountMenu({ email, profile, demo, localDemo, onNavigate }: {
+export function WorkspaceAccountMenu({ email, profile, demo, localDemo, onNavigate, onSettings }: {
+  onSettings?: (event: { preventDefault(): void }) => void;
   email: string; profile?: Pick<AccountProfile, "firstName" | "lastName">; demo: boolean; localDemo: boolean; onNavigate?: () => void;
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
@@ -38,7 +39,7 @@ export function WorkspaceAccountMenu({ email, profile, demo, localDemo, onNaviga
       <ChevronRight size={16} className="account-menu-chevron" aria-hidden="true" />
     </summary>
     <div className="account-menu-panel" aria-label="Account options">
-      <Link href={localDemo ? "/demo?view=settings" : "/settings"} prefetch={true} onClick={close}><Settings size={16} aria-hidden="true" /> Settings</Link>
+      <Link href={localDemo ? "/demo?view=settings" : "/settings"} prefetch={true} onClick={close} onNavigate={onSettings}><Settings size={16} aria-hidden="true" /> Settings</Link>
       {localDemo ? <Link href="/" onClick={close}>Exit demo</Link> : <SignOut />}
     </div>
   </details>;

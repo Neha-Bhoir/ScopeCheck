@@ -6,7 +6,7 @@ import type { PlanStatus } from "../lib/subscription";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Columns3, FileChartColumn, Gem, Infinity as InfinityIcon, Inbox, LayoutDashboard, LayoutTemplate, Layers3, Menu, Plus, Settings, Sparkles, SquareCheck } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { editableCopy, applyProjectAction, createProject, createProjectFromTemplate, type Project, type ProjectAction, type ProjectData } from "../lib/projects";
 import { draftChecklist } from "../lib/draftChecklist";
 import { completeDemoStages, createDemoProjects, freeProjectLimit, recordProjectAction } from "../lib/pro";
@@ -33,12 +33,13 @@ import { ChangeDialog, TemplateDialog } from "./workspace-dialogs";
 type WorkspaceAccount = { status?: PlanStatus; id: string; email: string; plan: "free" | "pro"; demo: boolean; profile?: Pick<AccountProfile, "firstName" | "lastName"> };
 const links = [[LayoutDashboard, "Overview", "/dashboard?view=list"], [Columns3, "Projects", "/dashboard"], [LayoutTemplate, "Templates", "/dashboard?view=templates"], [Inbox, "Change Requests", "/dashboard?view=changes"], [FileChartColumn, "Analytics", "/dashboard?view=reports"], [Settings, "Settings", "/settings"]] as const;
 
-export function WorkspaceRouter({ account, children }: { account: WorkspaceAccount; children: ReactNode }) {
+export function WorkspaceRouter({ account, children, mobileSettings }: { account: WorkspaceAccount; children: ReactNode; mobileSettings: ReactNode }) {
   const pathname = usePathname();
   const params = useParams<{ id?: string }>();
   const search = useSearchParams();
   const view = workspaceView(pathname, params.id, search.get("view"));
-  return <Dashboard account={account} {...view} extract={search.get("extract") === "1"} settingsContent={children} profilePage={pathname === "/profile"} />;
+  return <Dashboard account={account} {...view} extract={search.get("extract") === "1"} settingsContent={children}
+    mobileSettings={search.get("upgrade") === "1" ? undefined : mobileSettings} profilePage={pathname === "/profile"} />;
 }
 
 export function PlanCard({ account, count }: { account: WorkspaceAccount; count: number | null }) {
@@ -58,7 +59,8 @@ export function PlanCard({ account, count }: { account: WorkspaceAccount; count:
   </section>;
 }
 
-export function Dashboard({ account, projectId, initialView = "pipeline", reports = false, extract = false, localDemo = false, section, settings = false, settingsContent, profilePage = false }: {
+export function Dashboard({ account, projectId, initialView = "pipeline", reports = false, extract = false, localDemo = false, section, settings: settingsRoute = false, settingsContent, mobileSettings, profilePage = false }: {
+  mobileSettings?: ReactNode;
   account: WorkspaceAccount; projectId?: string; initialView?: "list" | "pipeline"; reports?: boolean; extract?: boolean; localDemo?: boolean; section?: "templates" | "changes"; settings?: boolean; settingsContent?: ReactNode; profilePage?: boolean;
 }) {
   const [data, setData] = useState<ProjectData | null>(null);
@@ -78,6 +80,20 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   const mobileMenu = useRef<HTMLDetailsElement>(null);
   const accountDeleted = useRef(false);
   const router = useRouter();
+  const [openingSettings, startSettings] = useTransition();
+  const [useReadyPanel, setUseReadyPanel] = useState(false);
+  const settings = settingsRoute || openingSettings;
+  const readyPanel = localDemo ? settingsContent : mobileSettings;
+  function openMobileSettings(event: { preventDefault(): void }) {
+    if (!readyPanel || settings || !window.matchMedia("(max-width: 820px)").matches) return;
+    event.preventDefault();
+    setUseReadyPanel(true);
+    window.scrollTo({ top: 0, behavior: "instant" });
+    startSettings(() => router.push(navigationHref("/settings"), { scroll: false }));
+  }
+  useEffect(() => {
+    if (!settings) setUseReadyPanel(false);
+  }, [settings]);
   const pro = account.plan === "pro";
   const workspace = localDemo ? "/demo" : "/dashboard";
   const projectUrl = (id: string) => localDemo ? `/demo?project=${encodeURIComponent(id)}` : `/projects/${encodeURIComponent(id)}`;
@@ -208,7 +224,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   const usage = projectUsage(projects, account.demo);
   const selected = projects.find((project) => project.id === projectId);
   const currentTarget = settings ? "/settings" : projectId ? "/dashboard" : section ? `/dashboard?view=${section}` : reports ? "/dashboard?view=reports" : initialView === "list" ? "/dashboard?view=list" : "/dashboard";
-  const screenKey = projectId ? `project:${projectId}` : profilePage ? "/profile" : currentTarget;
+  const screenKey = settings ? currentTarget : projectId ? `project:${projectId}` : profilePage ? "/profile" : currentTarget;
   useEffect(() => { setSectionError(""); }, [screenKey]);
   const navigationHref = (target: string) => localDemo ? (target === "/settings" ? "/demo?view=settings" : target.replace("/dashboard", "/demo")) : target;
   useEffect(() => {
@@ -219,6 +235,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   }, [localDemo, router, settings]);
   const navigation = links.map(([Icon, label, target]) => (
     <Link key={target} href={navigationHref(target)} prefetch={target === "/settings" ? true : null}
+      onNavigate={target === "/settings" ? openMobileSettings : undefined}
       onClick={() => { if (mobileMenu.current) mobileMenu.current.open = false; }}
       aria-current={target === currentTarget ? "page" : undefined}>
       <Icon size={18} strokeWidth={1.5} />{label}
@@ -244,7 +261,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     <aside className="workspace-sidebar">
       <Link href="/" className="pro-brand"><SquareCheck size={20} strokeWidth={1.5} />ScopeCheck</Link>
       <nav aria-label="Workspace" className="workspace-desktop-nav">{navigation}</nav>
-      <details ref={mobileMenu} className="workspace-mobile-nav"><summary><Menu size={19} aria-hidden="true" /> Menu</summary><div className="workspace-drawer"><nav aria-label="Mobile workspace">{navigation}</nav><div className="workspace-drawer-profile"><PlanCard account={account} count={data ? usage : null} /><WorkspaceAccountMenu email={account.email} profile={account.profile} demo={account.demo} localDemo={localDemo} onNavigate={() => { if (mobileMenu.current) mobileMenu.current.open = false; }} /></div></div></details>
+      <details ref={mobileMenu} className="workspace-mobile-nav"><summary><Menu size={19} aria-hidden="true" /> Menu</summary><div className="workspace-drawer"><nav aria-label="Mobile workspace">{navigation}</nav><div className="workspace-drawer-profile"><PlanCard account={account} count={data ? usage : null} /><WorkspaceAccountMenu email={account.email} profile={account.profile} demo={account.demo} localDemo={localDemo} onSettings={openMobileSettings} onNavigate={() => { if (mobileMenu.current) mobileMenu.current.open = false; }} /></div></div></details>
       <div className="workspace-profile">
         <PlanCard account={account} count={data ? usage : null} />
         <WorkspaceAccountMenu email={account.email} profile={account.profile} demo={account.demo} localDemo={localDemo} />
@@ -257,11 +274,11 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
         {!projectId && <button type="button" className="pro-button" disabled={!data}
           onClick={() => { if (!canAddProject(pro && !account.demo, usage)) return showLimit(); setFormError(""); dialog.current?.showModal(); }}><Plus size={16} strokeWidth={1.5} /> New project</button>}
       </div>}
-      {section === "templates" && data && <div className="workspace-top workspace-section-action">{pro ? <TemplateDialog onSave={(template) => {
+      {!settings && section === "templates" && data && <div className="workspace-top workspace-section-action">{pro ? <TemplateDialog onSave={(template) => {
         persist((current) => saveTemplate(current, template, pro));
         setSectionError("");
       }} /> : <UpgradeButton feature="Create template" />}</div>}
-      {section === "changes" && data && <div className="workspace-top workspace-section-action">{pro ? <ChangeDialog projects={projects} onCreate={(id, action) => {
+      {!settings && section === "changes" && data && <div className="workspace-top workspace-section-action">{pro ? <ChangeDialog projects={projects} onCreate={(id, action) => {
         const error = runAction(id, action);
         setSectionError("");
         return error;
@@ -269,7 +286,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       <NotificationCenter accountId={account.id} projects={projects} pro={pro} ready={data !== null} onOpen={openNotification} />
       </header>
       <div key={screenKey} className="workspace-screen">
-      {settings ? settingsContent : <>
+      {settings ? (useReadyPanel && readyPanel ? readyPanel : settingsContent) : <>
       {storageNotice && <p role="status" className="pro-error">{storageNotice}</p>}
       {!data && <p role="status" className="pro-muted">Loading projects…</p>}
       {data && !projectId && section === "templates" && <Templates pro={pro} error={sectionError} custom={data.templates ?? []}
@@ -290,6 +307,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     </main>
     <nav className="workspace-bottom-nav" aria-label="Mobile navigation">
       {links.filter(([, label]) => label !== "Overview").map(([Icon, label, target]) => <Link key={target} href={navigationHref(target)}
+        onNavigate={target === "/settings" ? openMobileSettings : undefined}
         onClick={() => { if (mobileMenu.current) mobileMenu.current.open = false; }}
         aria-current={currentTarget === target || (label === "Projects" && currentTarget === "/dashboard?view=list") ? "page" : undefined}>
         <Icon size={20} strokeWidth={1.65} aria-hidden="true" /><span>{label === "Change Requests" ? "Changes" : label}</span>

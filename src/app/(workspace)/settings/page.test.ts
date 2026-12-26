@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { getAccount } from "../../../lib/server/session";
 import Settings from "./page";
+import { WorkspacePage } from "../../../components/workspace-page";
 
 vi.mock("../../../lib/server/session", () => ({ getAccount: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), redirect: vi.fn() }));
@@ -17,6 +18,20 @@ afterEach(() => {
 
 const demo = { id: "demo:fixture", email: "demo@example.com", demo: true, plan: "pro" } as const;
 const render = async () => renderToStaticMarkup(await Settings({ searchParams: Promise.resolve({}) }));
+
+it("prepares the mobile settings form from the workspace lookup without a second account request", async () => {
+  vi.mocked(getAccount).mockResolvedValue({
+    ...demo, demo: false, plan: "free", encryptedKey: "private-fixture",
+    profile: { firstName: "Asha", lastName: "Roy", company: "Example Studio", phone: "", jobTitle: "", about: "" },
+  });
+  const workspace = await WorkspacePage({ children: null });
+  const html = renderToStaticMarkup(workspace.props.mobileSettings);
+  expect(html).toContain("Asha");
+  expect(html).toContain("Example Studio");
+  expect(html).toContain(demo.email);
+  expect(html).not.toContain("private-fixture");
+  expect(getAccount).toHaveBeenCalledTimes(1);
+});
 
 it("shows the managed demo status without exposing the configured key", async () => {
   vi.mocked(getAccount).mockResolvedValue(demo);

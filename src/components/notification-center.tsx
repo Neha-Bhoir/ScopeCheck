@@ -3,22 +3,22 @@
 import { Bell, CalendarClock, CheckCircle2, ClipboardCheck, Inbox, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { localDateKey } from "../lib/delivery-date";
-import { markNotificationsRead, notificationReadKey, readNotifications, workspaceNotifications, type WorkspaceNotification } from "../lib/notifications";
+import { subscriptionNotifications, markNotificationsRead, notificationReadKey, readNotifications, workspaceNotifications, type WorkspaceNotification } from "../lib/notifications";
 import type { Project } from "../lib/projects";
 
 function browserStorage() {
   try { return window.localStorage; } catch { return undefined; }
 }
 
-const icons = { overdue: CalendarClock, delivery: CalendarClock, change: Inbox, review: ClipboardCheck, missed: ClipboardCheck };
+const icons = { subscription: Bell, overdue: CalendarClock, delivery: CalendarClock, change: Inbox, review: ClipboardCheck, missed: ClipboardCheck };
 
 function NotificationIcon({ item }: { item: WorkspaceNotification }) {
   const Icon = icons[item.kind];
   return <span className="notification-icon" data-kind={item.kind}><Icon size={17} aria-hidden="true" /></span>;
 }
 
-export function NotificationCenter({ accountId, projects, pro, ready, onOpen }: {
-  accountId: string; projects: readonly Project[]; pro: boolean; ready: boolean;
+export function NotificationCenter({ events, accountId, projects, pro, ready, onOpen }: {
+  events?: import("../lib/admin").PlanEvent[]; accountId: string; projects: readonly Project[]; pro: boolean; ready: boolean;
   onOpen: (notification: WorkspaceNotification) => void;
 }) {
   const [today, setToday] = useState<string>();
@@ -61,7 +61,7 @@ export function NotificationCenter({ accountId, projects, pro, ready, onOpen }: 
     };
   }, []);
 
-  const notifications = useMemo(() => today && ready ? workspaceNotifications(projects, pro, today) : [], [projects, pro, today, ready]);
+  const notifications = useMemo(() => today && ready ? [...subscriptionNotifications(events), ...workspaceNotifications(projects, pro, today)] : [], [events, projects, pro, today, ready]);
   const unread = loaded ? notifications.filter((item) => !read.has(item.id)) : [];
   const activeToast = toast && unread.find((item) => item.id === toast.id);
   const groups = new Map<string, WorkspaceNotification[]>();

@@ -58,6 +58,13 @@ export function AccountForm({ mode, proIntent = false, onExistingAccount, passwo
     setBusy(true); setError("");
     const form = new FormData(event.currentTarget);
     try {
+      const identity = String(form.get("email")).trim();
+      if (mode === "login" && !identity.includes("@")) {
+        const reply = await fetch("/api/admin", { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({action:"login",id:identity,password:form.get("password")}) });
+        if (!reply.ok) throw Error((await reply.json()).error);
+        window.location.replace("/admin");
+        return;
+      }
       await accountRequest({ action: mode, email: form.get("email"), password: form.get("password"),
         ...(mode === "signup" ? { firstName: form.get("firstName"), lastName: form.get("lastName") } : {}) });
       if (proIntent) {
@@ -79,7 +86,7 @@ export function AccountForm({ mode, proIntent = false, onExistingAccount, passwo
       <label>First name<input name="firstName" autoComplete="given-name" required maxLength={60} placeholder="First name" /></label>
       <label>Last name<input name="lastName" autoComplete="family-name" required maxLength={60} placeholder="Last name" /></label>
     </div>}
-    <label>Email<input ref={emailInput} name="email" type="email" autoComplete="email" required placeholder="you@example.com" maxLength={254} /></label>
+    <label>{mode === "login" ? "Email or Admin ID" : "Email"}<input ref={emailInput} name="email" autoCapitalize="none" type={mode === "login" ? "text" : "email"} autoComplete={mode === "login" ? "username" : "email"} required placeholder="you@example.com" maxLength={254} /></label>
     <label>Password<span className="pro-password"><input key={mode} name="password" type={visible ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={8} maxLength={128} required placeholder={mode === "login" ? "Enter your password" : "Create a password"} aria-describedby={mode === "signup" ? "password-hint" : undefined} /><button type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button></span>
       {mode === "signup" && <span id="password-hint" className="pro-muted">Use at least 8 characters.</span>}</label>
     {error && <p className="pro-error" role="alert">{error}</p>}

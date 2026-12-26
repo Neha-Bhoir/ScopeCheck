@@ -1,9 +1,10 @@
+import { eventMessage, type PlanEvent } from "./admin";
 import { changeDecision } from "./advanced-scope";
 import { daysUntilDelivery } from "./delivery-date";
 import type { Project } from "./projects";
 import type { ProjectStorage } from "./storage";
 
-export type NotificationKind = "overdue" | "delivery" | "change" | "review" | "missed";
+export type NotificationKind = "subscription" | "overdue" | "delivery" | "change" | "review" | "missed";
 
 export type WorkspaceNotification = {
   id: string;
@@ -14,7 +15,7 @@ export type WorkspaceNotification = {
   description: string;
 };
 
-const priority: Record<NotificationKind, number> = { overdue: 0, delivery: 1, change: 2, review: 3, missed: 4 };
+const priority: Record<NotificationKind, number> = { subscription: -1, overdue: 0, delivery: 1, change: 2, review: 3, missed: 4 };
 
 // Draft generation can reuse or reorder item IDs. Identify review work by
 // its wording and flags so only a changed requirement creates a new alert.
@@ -22,6 +23,10 @@ function fingerprint(text: string): string {
   let hash = 2166136261;
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
   return (hash >>> 0).toString(36);
+}
+
+export function subscriptionNotifications(events: PlanEvent[] = []): WorkspaceNotification[] {
+  return events.map(event => ({ id:"plan:"+event.id, kind:"subscription", projectId:"subscription", projectTitle:"Subscription", ...eventMessage(event.outcome,event.at) }));
 }
 
 export function workspaceNotifications(projects: readonly Project[], pro: boolean, today: string): WorkspaceNotification[] {

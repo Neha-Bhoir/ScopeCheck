@@ -4,13 +4,10 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { day, type PlanStatus } from "../lib/subscription";
 
-import { activationEmail, type ActivationContact } from "../lib/activation-email";
-
-export const PlanContext = createContext<ActivationContact & { status?: PlanStatus }>({ email: "" });
+export const PlanContext = createContext<{ status?: PlanStatus }>({});
 
 export function PlanActions() {
-  const account = useContext(PlanContext);
-  const { status } = account;
+  const { status } = useContext(PlanContext);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -21,21 +18,19 @@ export function PlanActions() {
       const response = await fetch("/api/account", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action})});
       const result = await response.json();
       if (!response.ok) throw Error(result.error || "Please try again.");
-      if (result.status.kind === "pending") window.location.href = activationEmail(result.status.reference, account);
-      else if (result.status.kind === "trial") router.replace("/dashboard");
+      if (result.status.kind === "trial") router.replace("/dashboard");
       router.refresh();
     } catch (e) { setError(e instanceof Error ? e.message : "Try again."); }
     finally { setBusy(false); }
   }
   return <div className="plan-actions">
     {status?.kind === "pending" ? <>
-      <p>Payment pending · Free access until approval</p>
-      <a href={activationEmail(status.reference, account)}>Open email draft again</a>
-      <small>Send the prefilled draft to nbhoir565@gmail.com · Request ID: {status.reference}</small>
+      <p>Request received · Free access until approval</p>
+      <small>We’ll contact you for payment. This request expires {new Date(status.end).toISOString().slice(0,16).replace("T"," ")} UTC.</small>
     </> : status?.kind === "trial" || status?.kind === "paid" ? <p>Pro is active.</p> : <>
       {(status?.eligible ?? true) && <button type="button" disabled={busy} className="pro-button" onClick={() => submit("start-trial")}>Start 7-day free trial</button>}
       <button type="button" className="pro-button secondary" disabled={busy} onClick={() => submit("request-pro")}>Request Pro · ₹99/month</button>
-      <small>Send the email draft from your registered address. Approval requires payment verification within 24 hours.</small>
+      <small>We’ll contact you for payment. Approval requires verification within 24 hours.</small>
     </>}
     {error && <span role="alert">{error}</span>}
   </div>;
@@ -80,7 +75,11 @@ export function PlanNotice({accountId}: {accountId:string}) {
       window.removeEventListener("focus",check);
     };
   },[accountId,status,router]);
-  useEffect(() => { if (status?.kind === "pending" || (status?.kind === "trial" && status.end - Date.now() > day)) dialog.current?.close(); }, [status]);
+  useEffect(() => {
+    if (status && (status.kind === "pending" || (status.kind !== "free" && status.end - Date.now() > day))) {
+      dialog.current?.close();
+    }
+  }, [status]);
   return <dialog className="pro-dialog plan-dialog" ref={dialog} aria-labelledby="plan-notice-title">
     <h2 id="plan-notice-title">{message}</h2>
     {status?.kind === "free" ? <><p>You’re on Free. Your projects are saved.</p><PlanActions/></> :

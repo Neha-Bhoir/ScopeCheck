@@ -1,0 +1,42 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { POST } from "./route";
+import { authorize, signInOwner } from "../../../lib/server/admin-auth";
+import { consumeLimit } from "../../../lib/server/accounts";
+import { reviewRequest, adminData } from "../../../lib/server/admin-store";
+const jar = vi.hoisted(()=>({get:vi.fn(),set:vi.fn(),delete:vi.fn()}));
+vi.mock("next/headers",()=>({cookies:async()=>jar}));
+vi.mock("../../../lib/server/accounts",()=>({clientBucket:()=>"test",consumeLimit:vi.fn()}));
+vi.mock("../../../lib/server/admin-mail",()=>({deliver:vi.fn()}));
+vi.mock("../../../lib/server/admin-store",()=>({reviewRequest:vi.fn(), adminData:vi.fn()}));
+vi.mock("../../../lib/server/admin-auth",()=>({adminCookie:"test",authorize:vi.fn(),signInOwner:vi.fn()}));
+afterEach(()=>vi.resetAllMocks());
+const id="12345678-1234-1234-1234-123456789012";
+function post(action:string, fields:Record<string,unknown>={},origin="https://app.test"){
+  return POST(new Request("https://app.test/api/admin",{method:"POST",headers:{"content-type":"application/json",origin},body:JSON.stringify({action,...fields})}));
+}
+it("rejects cross-origin and unsigned actions before reading accounts",async()=>{
+  expect((await post("overview",{},"https://other.test")).status).toBe(403);
+  expect((await post("overview",{},"")).status).toBe(403);
+  expect((await post("overview")).status).toBe(401);
+  expect((await post("approved",{id,confirmed:true})).status).toBe(401);
+  expect(adminData).not.toHaveBeenCalled();
+  expect(reviewRequest).not.toHaveBeenCalled();
+});
+it("limits login and keeps the session out of the response",async()=>{
+  vi.mocked(consumeLimit).mockResolvedValueOnce(false).mockResolvedValue(true);
+  expect((await post("login")).status).toBe(429);
+  vi.mocked(signInOwner).mockResolvedValue("test-token");
+  const response=await post("login",{id:"fixture",password:"synthetic"});
+  expect(await response.json()).toEqual({ok:true});
+  expect(jar.set.mock.calls[0][2]).toMatchObject({httpOnly:true,sameSite:"strict"});
+});
+it("requires manual confirmation and handles duplicate payment without exposing details",async()=>{
+  vi.mocked(authorize).mockResolvedValue(true);
+  vi.mocked(consumeLimit).mockResolvedValue(true);
+  expect((await post("approved",{id})).status).toBe(400);
+  expect(reviewRequest).not.toHaveBeenCalled();
+  vi.mocked(reviewRequest).mockRejectedValue({code:"23505",detail:"private"});
+  const response=await post("approved",{id,confirmed:true,reference:"fixture123"});
+  expect(response.status).toBe(409);
+  expect(await response.text()).not.toContain("private");
+});

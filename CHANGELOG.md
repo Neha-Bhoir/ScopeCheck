@@ -1,5 +1,11 @@
 # Changelog
 
+## Owner administration
+
+- Added mobile and desktop owner access, customer and subscription views, payment confirmation and decision history.
+- Replaced email drafts and the approval command with 24-hour requests, transactional email and bell notifications.
+- Updated privacy and terms for admin access and payment records.
+
 ## Unreleased
 
 - Added the demo banner and three personal project slots, seven-day Pro trials, manual ₹99 activation and automatic expiry.

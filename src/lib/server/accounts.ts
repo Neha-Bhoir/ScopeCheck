@@ -326,6 +326,13 @@ export function clientBucket(request: Request) {
 }
 
 export function updateSubscription(account: Account, action: "start-trial" | "request-pro") {
+  if (action === "request-pro" && process.env.DATABASE_URL) {
+    return import("./admin-store").then(async ({ openRequest }) => {
+      const status = await openRequest(account);
+      await import("./admin-mail").then(({ deliver }) => deliver(status.reference)).catch(() => undefined);
+      return status;
+    });
+  }
   return withAccountWrite(account.email, async () => {
     const stored = await ownedAccount(account);
     const now = Date.now();

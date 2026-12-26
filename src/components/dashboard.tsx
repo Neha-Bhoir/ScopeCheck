@@ -30,7 +30,7 @@ import { accountDeletionSignalKey, clearLocalAccountData } from "../lib/account-
 import { DeliveryDatePicker } from "./delivery-date-picker";
 import { ChangeDialog, TemplateDialog } from "./workspace-dialogs";
 
-type WorkspaceAccount = { status?: PlanStatus; id: string; email: string; plan: "free" | "pro"; demo: boolean; profile?: Pick<AccountProfile, "firstName" | "lastName"> };
+type WorkspaceAccount = { events?: import("../lib/admin").PlanEvent[]; status?: PlanStatus; id: string; email: string; plan: "free" | "pro"; demo: boolean; profile?: Pick<AccountProfile, "firstName" | "lastName"> };
 const links = [[LayoutDashboard, "Overview", "/dashboard?view=list"], [Columns3, "Projects", "/dashboard"], [LayoutTemplate, "Templates", "/dashboard?view=templates"], [Inbox, "Change Requests", "/dashboard?view=changes"], [FileChartColumn, "Analytics", "/dashboard?view=reports"], [Settings, "Settings", "/settings"]] as const;
 
 export function WorkspaceRouter({ account, children, mobileSettings }: { account: WorkspaceAccount; children: ReactNode; mobileSettings: ReactNode }) {
@@ -242,6 +242,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     </Link>
   ));
   function openNotification(item: WorkspaceNotification) {
+    if (item.kind === "subscription") { router.push("/settings"); return; }
     if (item.kind === "change" && pro) {
       router.push(workspace + "?view=changes");
       return;
@@ -283,7 +284,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
         setSectionError("");
         return error;
       }} /> : <ProLock label="New change request" />}</div>}
-      <NotificationCenter accountId={account.id} projects={projects} pro={pro} ready={data !== null} onOpen={openNotification} />
+      <NotificationCenter events={account.events} accountId={account.id} projects={projects} pro={pro} ready={data !== null} onOpen={openNotification} />
       </header>
       <div key={screenKey} className="workspace-screen">
       {settings ? (useReadyPanel && readyPanel ? readyPanel : settingsContent) : <>

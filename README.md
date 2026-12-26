@@ -31,17 +31,15 @@ Scroll through the four stages of the [sample pipeline](https://scopecheckapp.ne
 
 Demo and Free users can keep three personal projects at once. The nine read-only demo examples do not count. Projects and the demo limit are browser-local. Deleting a personal project frees a slot.
 
-Registered users can start one seven-day trial per account. Pro costs ₹99 per 30 days with manual renewal. At expiry Free limits apply without deleting projects. Request Pro creates a 24-hour reference and opens a mail draft. Users must send it and arrange payment with the owner. Pending requests give Free access.
+Registered users can start one seven-day trial per account. Pro costs ₹99 per 30 days with manual renewal. At expiry Free limits apply without deleting projects. Request Pro saves a 24-hour request. The owner arranges payment directly. Pending customers keep Free access. Decisions and expiry appear by email and in the notification bell.
 
 ### Owner approval
 
-Use a trusted admin terminal with Node 22.18+, the private production DATABASE_URL and SCOPECHECK_ADMIN_NAME set in the environment. Restrict database access to the owner. Verify the registered email, the unique payment transaction and ₹99 receipt independently before running this command. Keep a record of used transactions to avoid accepting the same payment twice.
+Open [/admin](https://scopecheckapp.netlify.app/admin) and choose **First-time owner setup** only on the production site. A single-use 15-minute setup code goes only to the configured owner mailbox. Never share the code or put credentials in chat, logs or Git. Choose a unique private ID (8–48 letters, digits, underscores or hyphens) and a password of at least 16 characters using a password manager. After enrollment, use the ID and password at /login or /admin. Ordinary signup and password recovery cannot create or reset the owner. Admin sessions expire after inactivity or eight hours at most. For emergency rotation a trusted database operator must revoke all sc_sessions and remove the sc_owner singleton together in a transaction before repeating private setup.
 
-```sh
-node scripts/approve-pro.mjs user@example.com REQUEST_UUID --verified-inr-99
-```
+**Deployment.** Use a separate production PostgreSQL database, with DATABASE_URL, SCOPECHECK_SESSION_SECRET and the existing verified mail provider (PASSWORD_RESET_PROVIDER, PASSWORD_RESET_FROM and its server API key) available to Netlify Functions. Do not share production secrets or databases with branch previews. Check scheduled function plan-notifications runs every minute. The first use creates request, session and mail state, and imports existing unexpired requests. Mail delivery retries up to four times. Sent means the provider accepted the message. A failed email never undoes an approved payment. Monitor failed deliveries in Requests and contact the customer directly.
 
-The command locks the PostgreSQL account row and records the request ID, operator and approval time. A stale or already approved request cannot activate Pro. Ask for a fresh request if it expired. The pending dashboard checks for approval every 30 seconds. No automatic charges or payment gateway are involved.
+**Review.** Match the exact account and ₹99 receipt independently. Record the transaction reference and confirm only after verification. A payment fingerprint can be used once. The approval starts 30 days of access. If time ran out, have the user request again and match the original payment without charging twice. No payment command is required.
 
 ## Install on mobile
 

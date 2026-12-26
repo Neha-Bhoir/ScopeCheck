@@ -472,3 +472,12 @@ html:has(.pro),body:has(.pro){background:#0f0f10;color-scheme:dark}
 .pro-dialog:has(#demo-cap) .pro-muted,.plan-dialog p{margin:14px 0 20px}
 .plan-actions{display:grid;gap:10px;overflow-wrap:anywhere;font-size:14px}
 .plan-actions a{color:#a9c6ff;text-decoration:underline}
+
+.cloud-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#f4c383;margin-right:auto}
+.cloud-status span[role=status]{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.cloud-status[data-state="Saved"]{color:#a0b8ad}
+.cloud-status[data-state="Syncing…"]{color:#a4bce8}
+.cloud-status button,.cloud-status a{color:#aac6ff;text-decoration:underline;cursor:pointer;min-height:32px}
+.workspace-header:has(.cloud-status:not([data-state="Saved"],[data-state="Syncing…"])){flex-wrap:wrap}
+.cloud-status:not([data-state="Saved"],[data-state="Syncing…"]){width:100%}
+@media(max-width:560px){.workspace-header:has(.cloud-status){flex-wrap:wrap}.cloud-status{font-size:11px}.workspace-header .workspace-top:has(.pro-button){flex-basis:max-content}.cloud-status button{min-height:44px}}

@@ -1,4 +1,6 @@
 "use client";
+import {startSync,preserveBase,type SyncState} from "../lib/sync-client";
+import {CloudStatus} from "./cloud-status";
 import { PlanContext, PlanNotice } from "./plan-controls";
 import type { PlanStatus } from "../lib/subscription";
 
@@ -64,6 +66,8 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   account: WorkspaceAccount; projectId?: string; initialView?: "list" | "pipeline"; reports?: boolean; extract?: boolean; localDemo?: boolean; section?: "templates" | "changes"; settings?: boolean; settingsContent?: ReactNode; profilePage?: boolean;
 }) {
   const [data, setData] = useState<ProjectData | null>(null);
+  const sync=useRef<ReturnType<typeof startSync>|null>(null);
+  const [syncState,setSyncState]=useState<SyncState>("Syncing…");
   const [storageNotice, setStorageNotice] = useState("");
   const [formError, setFormError] = useState("");
   const [sectionError, setSectionError] = useState("");
@@ -101,14 +105,17 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     getItem: (key: string) => window.localStorage.getItem(account.id + ":" + key),
     setItem: (key: string, value: string) => {
       if (accountDeleted.current) throw Error("This account was deleted.");
-      window.localStorage.setItem(account.id + ":" + key, value);
+      const fullKey=account.id+":"+key;
+      window.localStorage.setItem(fullKey,account.demo?value:preserveBase(window.localStorage.getItem(fullKey),value));
+
     },
-  }), [account.id]);
+  }), [account.id,account.demo]);
 
   useEffect(() => {
     function onStorage(event: StorageEvent) {
       if (event.key !== accountDeletionSignalKey(account.id) || event.newValue !== "1") return;
       accountDeleted.current = true;
+      sync.current?.stop();
       let cleaned = false;
       try { cleaned = clearLocalAccountData(window.localStorage, account.id); } catch {}
       setData(null);
@@ -120,6 +127,23 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   }, [account.id, router]);
 
   useEffect(() => {
+    if(!account.demo){
+      setStorageNotice("");
+      setSyncState("Syncing…");
+      try{
+        if(storage.getItem(STORAGE_KEY)!==null){
+          const local=loadProjects(storage);
+          if(local.ok)setData(local.data);
+          else throw Error();
+        }else setData(null);
+      }catch{
+        setStorageNotice("Device storage unavailable or damaged. Existing data has not been overwritten.");
+        setData(null);setSyncState("Local storage error");return;
+      }
+      const client=startSync(account.id,storage,value=>{if(!accountDeleted.current)setData(value);},setSyncState);
+      sync.current=client;
+      return ()=>{client.stop();sync.current=null;};
+    }
     const seed = () => account.demo ? createDemoProjects() : { projects: [], samplesLoaded: true };
     try {
       if (storage.getItem(STORAGE_KEY) === null && !saveProjects(seed(), storage)) throw Error("Storage unavailable");
@@ -133,14 +157,15 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     } catch {}
     setData(seed());
     setStorageNotice("Browser storage could not be read. Changes are available for this session only.");
-  }, [account.demo, storage]);
+  }, [account.demo, account.id, storage]);
 
   function persist(update: (current: ProjectData) => ProjectData) {
     if (accountDeleted.current) throw Error("This account was deleted.");
     if (!data) return;
     const saved = storageNotice ? null : updateStoredProjects(update, storage);
     setData(saved ?? update(data));
-    if (!saved) setStorageNotice("Changes could not be saved. They are available for this session only.");
+    if(saved)sync.current?.schedule();
+    if (!saved) { sync.current?.stop(); setStorageNotice("Changes could not be saved. They are available for this session only."); }
   }
 
   function runAction(id: string, action: ProjectAction): string | undefined {
@@ -206,6 +231,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     const saved = deleteStoredProject(id, storage);
     if (!saved) return "Could not delete the project from browser storage. Check that storage is available and try again.";
     setData(saved);
+    sync.current?.schedule();
     router.replace(workspace);
   }
 
@@ -270,6 +296,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
     </aside>
     <main className="workspace-main">
       <header className="workspace-header">
+      {!account.demo && <CloudStatus state={storageNotice?"Local storage error":syncState} run={choice=>sync.current?.run(choice)}/> }
       {!settings && !section && !reports && <div className="workspace-top">
         {projectId && <Link href={workspace}>← All projects</Link>}
         {!projectId && <button type="button" className="pro-button" disabled={!data}
@@ -289,7 +316,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       <div key={screenKey} className="workspace-screen">
       {settings ? (useReadyPanel && readyPanel ? readyPanel : settingsContent) : <>
       {storageNotice && <p role="status" className="pro-error">{storageNotice}</p>}
-      {!data && <p role="status" className="pro-muted">Loading projects…</p>}
+      {!data && !storageNotice && <p role="status" className="pro-muted">Loading projects…</p>}
       {data && !projectId && section === "templates" && <Templates pro={pro} error={sectionError} custom={data.templates ?? []}
         onCreate={(id) => useTemplate(() => createProjectFromTemplate(id))}
         onUseCustom={(template) => useTemplate(() => instantiateTemplate(template))} />}
@@ -302,7 +329,7 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
       </>}
       {selected && sectionError && <p role="alert" className="pro-error">{sectionError}</p>}
       {selected && <ProjectOverview demo={account.demo} key={`${selected.id}:${projectViewReset}`} project={selected} pro={pro} aiEnabled={!localDemo} initialAi={extract} localDemo={localDemo} onAction={(action) => runAction(selected.id, action)} onEditPreset={() => useTemplate(() => editableCopy(selected))} onDelete={() => deleteProject(selected.id)} />}
-      {data && projectId && !selected && <EmptyState title="Project unavailable" description="This project is not in this browser workspace."><Link className="pro-button" href={workspace}>Back to projects</Link></EmptyState>}
+      {data && projectId && !selected && <EmptyState title="Project unavailable" description="This project is not in this workspace."><Link className="pro-button" href={workspace}>Back to projects</Link></EmptyState>}
       </>}
       </div>
     </main>

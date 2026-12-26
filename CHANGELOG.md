@@ -1,5 +1,11 @@
 # Changelog
 
+## Account cloud sync
+
+- Registered workspaces sync to PostgreSQL with offline edits, revision checks and device recovery. Demo projects stay local.
+- Settings includes JSON backups, a previous cloud version and verified device cleanup.
+
+
 ## Owner administration
 
 - Added mobile and desktop owner access, customer and subscription views, payment confirmation and decision history.

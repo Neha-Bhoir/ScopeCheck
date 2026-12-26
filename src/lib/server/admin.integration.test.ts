@@ -1,3 +1,5 @@
+import {syncWorkspace} from "./workspace";
+import {createProject} from "../projects";
 import { moderate, appeal } from "./moderation";
 import { Suspended } from "./accounts";
 import { expect,it,vi } from "vitest";
@@ -33,11 +35,18 @@ it.runIf(process.env.SC_TEST_POSTGRES === "local")("enrolls once, decides exactl
     expect(await authorize(token!)).toBe(false);
     const userToken=issueSession(await authenticate(randomUUID()+"@example.test",randomUUID(),true));
     const user=(await currentAccount(userToken))!;
+    const project=createProject("Restore fixture","Keep the client brief");
+    const workspace={projects:[project],samplesLoaded:true};
+    expect((await syncWorkspace(user,{revision:0,data:workspace})).status).toBe(200);
+    expect((await syncWorkspace(user,{revision:0,data:workspace})).status).toBe(409);
+    expect((await syncWorkspace(user)).body).toMatchObject({revision:1,data:workspace});
     const login=user.email;
     const pass=randomUUID();
     const old=issueSession(await authenticate("review-"+login,pass,true));
     const target=(await currentAccount(old))!;
+    expect((await syncWorkspace(target)).body).toMatchObject({revision:0,data:{projects:[]}});
     await moderate(target.id,"suspend",null);
+    expect((await syncWorkspace(target,{revision:0,data:workspace})).status).toBe(401);
     expect(await currentAccount(old)).toBeNull();
     await expect(authenticate(target.email,"incorrect",false)).rejects.toThrow("incorrect");
     const denied=await authenticate(target.email,pass,false).catch(e=>e);

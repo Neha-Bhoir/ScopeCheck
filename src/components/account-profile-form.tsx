@@ -4,6 +4,7 @@ import { KeyRound, LockKeyhole, Trash2, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { demoProfile, emptyProfile, validateProfile, type AccountProfile } from "../lib/account-profile";
+import {WorkspaceBackup} from "./workspace-backup";
 import { clearLocalAccountData, notifyAccountDeleted } from "../lib/account-storage";
 import { accountRequest } from "./account-controls";
 import { ChangePassword } from "./change-password";
@@ -100,10 +101,11 @@ export function AccountProfileForm({ accountId, email, profile, demo, planSectio
       </form>
     </section>
     {planSection}
+    {!demo && <WorkspaceBackup account={accountId}/>}
     <InstallCard />
     {demo ? <section className="pro-card account-security-card"><div className="account-settings-row"><div><h2>Password</h2><p className="pro-muted">Manage your sign-in credentials.</p></div><div className="demo-security-actions"><button type="button" className="pro-button secondary" onClick={() => demoDialog.current?.showModal()}><KeyRound size={16} /> Change password <LockKeyhole size={14} /></button><button type="button" className="pro-control demo-forgot" onClick={() => demoDialog.current?.showModal()}>Forgot password?</button></div></div></section> : <ChangePassword />}
     <section className="pro-card account-danger-card">
-      <div className="account-settings-row"><div><h2>Delete account</h2><p className="pro-muted">Permanently delete your account and this browser’s projects. Export any work first.</p></div>
+      <div className="account-settings-row"><div><h2>Delete account</h2><p className="pro-muted">Permanently delete your account and cloud projects. Export any work first.</p></div>
       <button type="button" className="pro-button pro-delete-confirm" onClick={() => { if (demo) { demoDialog.current?.showModal(); return; } setDeleteError(""); setConfirmation(""); setPassword(""); dialog.current?.showModal(); }}><Trash2 size={16} aria-hidden="true" /> Delete account {demo && <LockKeyhole size={14} />}</button></div>
       {!demo && <dialog ref={dialog} className="pro-dialog" aria-labelledby="delete-account-title" onCancel={(event) => { event.preventDefault(); closeDelete(); }}>
         <form className="pro-form" onSubmit={permanentlyDelete}>

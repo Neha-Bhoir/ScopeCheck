@@ -8,7 +8,7 @@ const questions = [
   ["Can I start with a WhatsApp message?", "Yes. Paste a chat or email into Original notes. Review the draft, edit priorities and add anything missing before locking the baseline."],
   ["What happens if the client adds work?", "On Pro, record the request separately with a reason and estimated hours. Approve it or defer it to phase two. The original checklist stays intact."],
   ["What’s included for free?", "Create up to three projects and use five successful AI drafts per account. You can keep building checklists manually, tracking progress and exporting Markdown or JSON."],
-  ["Where are my projects saved?", "Projects stay in this browser on this device. Signing in on another device won’t transfer them. Export a copy before clearing site data."],
+  ["Where are my projects saved?", "Free and Pro projects sync across devices. Wait for Saved before switching devices or clearing site data. Demo projects stay in this browser."],
   ["Can I share a delivery report?", "At wrap-up, review open items and copy a Markdown summary or download JSON. Pro also includes CSV and a printable client sign-off."],
 ];
 

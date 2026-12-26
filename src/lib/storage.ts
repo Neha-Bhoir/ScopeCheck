@@ -71,7 +71,7 @@ function isProject(value: unknown): value is Project {
     && hasUniqueIds([...scope.baseline, ...scope.addedWork]);
 }
 
-function isProjectData(value: unknown): value is ProjectData {
+export function isProjectData(value: unknown): value is ProjectData {
   return isRecord(value) && typeof value.samplesLoaded === "boolean" && Array.isArray(value.projects)
     && value.projects.every(isProject) && hasUniqueIds(value.projects)
     && (value.demoStagesLoaded === undefined || typeof value.demoStagesLoaded === "boolean")
@@ -94,7 +94,7 @@ function migratePriorities(projects: unknown[]) {
   }
 }
 
-function decodeProjects(raw: string): ProjectData | null {
+export function decodeProjects(raw: string): ProjectData | null {
   let value: unknown;
   try {
     value = JSON.parse(raw);

@@ -29,7 +29,7 @@ Scroll through the four stages of the [sample pipeline](https://scopecheckapp.ne
 | Document import, hour estimates and cost impact | Locked | Included |
 | Exports | Markdown and JSON | Also CSV and printable sign-off |
 
-Demo and Free users can keep three personal projects at once. The nine read-only demo examples do not count. Projects and the demo limit are browser-local. Deleting a personal project frees a slot.
+Demo and Free users can keep three personal projects at once. The nine read-only demo examples do not count. Only demo projects stay browser-local. Deleting a personal project frees a slot.
 
 Registered users can start one seven-day trial per account. Pro costs ₹99 per 30 days with manual renewal. At expiry Free limits apply without deleting projects. Request Pro saves a 24-hour request. The owner arranges payment directly. Pending customers keep Free access. Decisions and expiry appear by email and in the notification bell.
 
@@ -47,7 +47,7 @@ In **Users**, confirm **Suspend account** to revoke sessions and block new sign-
 
 On Android, open the [live site](https://scopecheckapp.netlify.app/) in Chrome and select **⋮ → Add to Home screen → Install** when offered. On iPhone, open Safari and choose **Share → Add to Home Screen**. Settings also offers **Install app** in supported browsers.
 
-The home screen icon opens a short animation, then the dashboard for signed-in users or the homepage for visitors. Registered sessions created or renewed at standalone launch last 90 days. Signing out clears the cookie and password resets invalidate existing sessions. The production service worker caches only an offline notice. The workspace needs internet access. Projects stay in the browser where you created them, so export important work before clearing site data. Background push is [planned](docs/mobile-app-plan.md).
+The home screen icon opens a short animation, then the dashboard for signed-in users or the homepage for visitors. Registered sessions created or renewed at standalone launch last 90 days. Signing out clears the cookie and password resets invalidate existing sessions. The production service worker caches only an offline notice. The workspace needs internet access. Wait for Saved before switching devices. An already open workspace can queue edits while offline. Background push is [planned](docs/mobile-app-plan.md).
 
 ## Run locally
 
@@ -87,7 +87,7 @@ Hosted AI uses one server-side Gemini key. Free includes five successful AI gene
 ## ScopeCheck Pro deployment
 
 
-Local development supports a private, ignored `.scopecheck-dev` account store. For production, set a stable server-only `SCOPECHECK_SESSION_SECRET` of at least 32 characters and `DATABASE_URL` for a PostgreSQL database. The application creates its account, AI trial, and rate-limit tables on first use. Use a TLS-enabled connection and grant table creation during initial setup. Use a separate database and secret for deploy previews. Existing projects and audit history are kept in the current browser and namespaced by account. Account records and hosted AI usage are server-side. A different browser will have its own project data.
+Local development supports a private, ignored `.scopecheck-dev` account store. For production, set a stable server-only `SCOPECHECK_SESSION_SECRET` of at least 32 characters and `DATABASE_URL` for a PostgreSQL database. The application creates its account, AI trial, and rate-limit tables on first use. Use a TLS-enabled connection and grant table creation during initial setup. Use a separate database and secret for deploy previews. Registered accounts use POST /api/workspace and an account-scoped device cache. The first visit imports cached projects, audit history and templates. PostgreSQL stores the current JSONB snapshot and one previous version per account with optimistic revision checks and cascading account deletion. Each request is limited to 2 MB. Sync retries on reconnect and compares individual records when devices diverge. Concurrent changes to the same record require a choice. Settings offers a separate JSON download and verified device cleanup. Removing a project clears the previous version. JSON backups are downloads, with no automatic reimport. Monitor Neon usage and maintain independent backups.
 
 Scope health combines readiness with deductions for unresolved risks and added hours. The exact calculation is in `src/lib/pro.ts`. Audit history is local to the project workspace.
 

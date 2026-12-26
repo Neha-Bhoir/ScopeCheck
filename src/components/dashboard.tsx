@@ -211,8 +211,14 @@ export function Dashboard({ account, projectId, initialView = "pipeline", report
   const screenKey = projectId ? `project:${projectId}` : profilePage ? "/profile" : currentTarget;
   useEffect(() => { setSectionError(""); }, [screenKey]);
   const navigationHref = (target: string) => localDemo ? (target === "/settings" ? "/demo?view=settings" : target.replace("/dashboard", "/demo")) : target;
+  useEffect(() => {
+    // Mobile links are hidden until the drawer opens, so viewport prefetch alone is too late.
+    if (!settings && window.matchMedia("(max-width: 820px)").matches) {
+      router.prefetch(localDemo ? "/demo?view=settings" : "/settings");
+    }
+  }, [localDemo, router, settings]);
   const navigation = links.map(([Icon, label, target]) => (
-    <Link key={target} href={navigationHref(target)}
+    <Link key={target} href={navigationHref(target)} prefetch={target === "/settings" ? true : null}
       onClick={() => { if (mobileMenu.current) mobileMenu.current.open = false; }}
       aria-current={target === currentTarget ? "page" : undefined}>
       <Icon size={18} strokeWidth={1.5} />{label}

@@ -38,7 +38,7 @@ export function WorkspaceAccountMenu({ email, profile, demo, localDemo, onNaviga
       <ChevronRight size={16} className="account-menu-chevron" aria-hidden="true" />
     </summary>
     <div className="account-menu-panel" aria-label="Account options">
-      <Link href={localDemo ? "/demo?view=settings" : "/settings"} onClick={close}><Settings size={16} aria-hidden="true" /> Settings</Link>
+      <Link href={localDemo ? "/demo?view=settings" : "/settings"} prefetch={true} onClick={close}><Settings size={16} aria-hidden="true" /> Settings</Link>
       {localDemo ? <Link href="/" onClick={close}>Exit demo</Link> : <SignOut />}
     </div>
   </details>;

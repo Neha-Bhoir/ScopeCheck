@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Check, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { isStandalone } from "../lib/app-mode";
 
 type InstallEvent = Event & { prompt(): Promise<unknown> };
@@ -45,16 +45,30 @@ export function AppInstaller({ children }: { children: ReactNode }) {
 
 export function InstallCard() {
   const { installed, prompt, consume } = useContext(InstallContext);
-  const unavailable = installed ? "Already installed" : !prompt ? "Installation unavailable in this browser right now" : undefined;
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 3500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  async function install() {
+    if (installed) return setNotice("ScopeCheck is already installed.");
+    if (!prompt) return setNotice("Install unavailable. Check your browser’s app menu.");
+    setNotice("");
+    consume();
+    try {
+      await prompt.prompt();
+    } catch {
+      setNotice("Couldn’t open the install prompt. Try again later.");
+    }
+  }
   return <section className="pro-card account-security-card">
     <div className="account-settings-row">
       <h2>Install ScopeCheck</h2>
-      <button type="button" className="pro-button secondary" disabled={installed || !prompt}
-        title={unavailable} aria-description={unavailable} onClick={async () => {
-        if (!prompt || installed) return;
-        consume();
-        try { await prompt.prompt(); } catch { /* Wait for a fresh browser prompt. */ }
-      }}>{installed ? <Check size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />} Install app</button>
+      <button type="button" className="pro-button secondary" onClick={install}>
+        <Download size={16} aria-hidden="true" /> Install app
+      </button>
     </div>
+    {notice && <p role="status" className="pro-muted mt-2 text-sm">{notice}</p>}
   </section>;
 }

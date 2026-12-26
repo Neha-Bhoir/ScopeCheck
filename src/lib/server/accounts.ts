@@ -1,3 +1,4 @@
+import type { Suspension } from "../admin";
 import { beginTrial, requestPro, statusAt, type PlanStatus, type Subscription } from "../subscription";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
@@ -14,7 +15,7 @@ export function sessionSeconds(subject: string, installed: boolean) {
 const devGlobal = globalThis as typeof globalThis & { scopecheckDevSecret?: string };
 export const sessionCookie = "scopecheck_session";
 export type Account = { status?: PlanStatus; id: string; email: string; plan: "free" | "pro"; demo: boolean; profile?: AccountProfile; provider?: "gemini" | "openai"; encryptedKey?: string; sessionVersion?: string };
-type StoredAccount = Account & { subscription?: Subscription; password: string; sessionBound?: true };
+type StoredAccount = Account & { suspension?:Suspension; subscription?: Subscription; password: string; sessionBound?: true };
 let sql: ReturnType<typeof postgres> | undefined;
 let ready: Promise<unknown> | undefined;
 
@@ -120,6 +121,10 @@ async function passwordMatches(account: StoredAccount | undefined, password: str
   return Boolean(account && expected.length === supplied.length && timingSafeEqual(supplied, expected));
 }
 
+export class Suspended extends Error {
+  constructor(public ticket:string,public state:"pending"|"closed"|"available"){ super("Account suspended."); }
+}
+
 export async function authenticate(email: string, password: string, create: boolean, profile?: AccountProfile) {
   let account = await find(email);
   if (create) {
@@ -131,6 +136,11 @@ export async function authenticate(email: string, password: string, create: bool
     if (!await passwordMatches(account, password)) throw Error("Email or password is incorrect.");
   }
   if (!account) throw Error("Email or password is incorrect.");
+  if (account.suspension) {
+    const state=account.suspension.upheld?"closed":account.suspension.review?"pending":"available";
+    const ticket=state==="available"?issueSession(["review",account.id,account.sessionVersion,Date.now()+600000].join(":")):"";
+    throw new Suspended(ticket,state);
+  }
   return accountSubject(account);
 }
 
@@ -161,7 +171,7 @@ export async function currentAccount(token?: string): Promise<Account | null> {
   if (extra !== undefined || !encodedEmail) return null;
   const email = Buffer.from(encodedEmail, "base64url").toString();
   const account = await find(email);
-  if (!account || (accountId ? accountId !== account.id : account.sessionBound === true) || version !== account.sessionVersion) return null;
+  if (!account || account.suspension || (accountId ? accountId !== account.id : account.sessionBound === true) || version !== account.sessionVersion) return null;
   // Legacy plan values came from simulated upgrades and cannot establish payment.
   const { id, provider, encryptedKey } = account;
   let profile: AccountProfile | undefined;

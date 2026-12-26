@@ -2,7 +2,9 @@ import { matchesOwnerEmail } from "../../../lib/server/admin-auth";
 import { ownerLogin } from "../../../lib/server/owner-login";
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
-import { authenticate, updateSubscription, canSignSession, changeAccountPassword, clientBucket, consumeLimit, currentAccount, deleteAccount, issueSession, sessionCookie, updateAccountProfile, validateCredentials } from "../../../lib/server/accounts";
+import { appeal } from "../../../lib/server/moderation";
+import { deliverAccess } from "../../../lib/server/admin-mail";
+import { Suspended, authenticate, updateSubscription, canSignSession, changeAccountPassword, clientBucket, consumeLimit, currentAccount, deleteAccount, issueSession, sessionCookie, updateAccountProfile, validateCredentials } from "../../../lib/server/accounts";
 import { readBoundedJson } from "../../../lib/server/bounded-json";
 import { apiJson, sameOrigin } from "../../../lib/server/session";
 import { validateProfile } from "../../../lib/account-profile";
@@ -12,6 +14,13 @@ export async function POST(request: Request) {
   if (!sameOrigin(request) || request.headers.get("content-type")?.split(";")[0] !== "application/json") return apiJson({ error: "Invalid request." }, 403);
   try {
     const input = await readBoundedJson(request, 4096) as Record<string, unknown> | null;
+    if(input?.action==="review"){
+      if(!request.headers.get("origin"))return apiJson({error:"Invalid request."},403);
+      if(!await consumeLimit("appeal:"+clientBucket(request),5))return apiJson({error:"Try again in 10 minutes."},429);
+      if(!await appeal(input))return apiJson({error:"Check your registered email and message, or sign in again."},400);
+      await deliverAccess().catch(()=>undefined);
+      return apiJson({ok:true});
+    }
     if (input?.action === "upgrade") return apiJson({ error: "Pro requires a verified purchase." }, 403);
     if (input?.action === "demo" && !canSignSession()) return apiJson({ ok: true, localDemo: true });
     if ((input?.action === "login" || input?.action === "signup") && (!canSignSession() || (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL))) {
@@ -104,6 +113,7 @@ export async function POST(request: Request) {
         subject = await authenticate(email, password, input.action === "signup", profile);
       } catch (error) {
         const message = error instanceof Error ? error.message : "";
+        if(error instanceof Suspended)return apiJson({code:"SUSPENDED",ticket:error.ticket,state:error.state,error:error.message},403);
         // Only failed customer logins can fall through to the separate owner session.
         if (input.action === "login" && message === "Email or password is incorrect." && request.headers.get("origin")) {
           const { email, password } = validateCredentials(input.email, input.password);

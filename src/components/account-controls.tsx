@@ -9,12 +9,48 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, FileCheck2, Gem, Layers3, LockKeyhole, LogOut, ScanText, TrendingUp, X } from "lucide-react";
 import type { AccountProfile } from "../lib/account-profile";
 
+class AccessPaused extends Error {
+  constructor(public ticket:string,public state:string){super("Account suspended");}
+}
+
+function ReviewForm({access,email,cancel}:{access:AccessPaused;email:string;cancel:()=>void}){
+  const [stage,setStage]=useState(access.state);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  async function send(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    const fields=Object.fromEntries(new FormData(event.currentTarget));
+    setBusy(true);setError("");
+    try{
+      await accountRequest({...fields,action:"review",ticket:access.ticket});
+      setStage("pending");
+    }catch(err){setError(err instanceof Error?err.message:"Please try again.");}
+    finally{setBusy(false);}
+  }
+  return <section className="pro-form" aria-live="polite">
+    <strong>Account suspended</strong>
+    {stage==="pending"?<p>Your review is pending. We’ll email you the decision.</p>:
+     stage==="closed"?<p>Your account remains suspended. <a className="underline" href="/contact">Contact support</a></p>:
+     stage==="available"?<><p>Think this was a mistake? Ask us to review your account.</p>
+       <button className="pro-button" onClick={()=>setStage("form")}>Request review</button></>:
+     <form className="pro-form" onSubmit={send}>
+       <label>Name<input name="name" autoComplete="name" maxLength={100} required/></label>
+       <label>Registered email<input name="email" type="email" defaultValue={email} maxLength={254} required/></label>
+       <label>Message<textarea name="message" rows={3} required maxLength={1000} placeholder="Tell us why we should restore access."/></label>
+       {error&&<p role="alert" className="pro-error">{error}</p>}
+       <button className="pro-button" disabled={busy}>{busy?"Sending…":"Submit review request"}</button>
+     </form>}
+    <button type="button" className="pro-button secondary" disabled={busy} onClick={cancel}>Back to sign in</button>
+  </section>;
+}
+
 class ExistingAccountError extends Error {}
 
 export async function accountRequest(input: Record<string, unknown>) {
   const response = await fetch("/api/account", { method: "POST", headers: accountHeaders(), body: JSON.stringify(input) });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
+    if (response.status===403 && body?.code==="SUSPENDED")throw new AccessPaused(body.ticket,body.state);
     if (response.status === 409 && body?.code === "ACCOUNT_EXISTS") throw new ExistingAccountError(body.error);
     throw Error(body?.error ?? "Could not complete the request. Try again.");
   }
@@ -41,6 +77,7 @@ export function AccountForm({ mode, proIntent = false, onExistingAccount, passwo
   onExistingAccount: () => void;
   passwordReset?: boolean;
 }) {
+  const [paused,setPaused]=useState<{access:AccessPaused;email:string}>();
   const emailInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!passwordReset || mode !== "login") return;
@@ -74,6 +111,7 @@ export function AccountForm({ mode, proIntent = false, onExistingAccount, passwo
       }
       router.push("/dashboard"); router.refresh();
     } catch (error) {
+      if(error instanceof AccessPaused){setPaused({access:error,email:String(form.get("email")).trim()});setBusy(false);return;}
       if (error instanceof ExistingAccountError && mode === "signup") {
         setVisible(false);
         onExistingAccount();
@@ -82,12 +120,13 @@ export function AccountForm({ mode, proIntent = false, onExistingAccount, passwo
       setBusy(false);
     }
   }
+  if(paused && mode==="login")return <ReviewForm {...paused} cancel={()=>setPaused(undefined)}/>;
   return <form className="pro-form" onSubmit={submit}>
     {mode === "signup" && <div className="account-name-fields">
       <label>First name<input name="firstName" autoComplete="given-name" required maxLength={60} placeholder="First name" /></label>
       <label>Last name<input name="lastName" autoComplete="family-name" required maxLength={60} placeholder="Last name" /></label>
     </div>}
-    <label>{mode === "login" ? "Email or Admin ID" : "Email"}<input ref={emailInput} name="email" autoCapitalize="none" type={mode === "login" ? "text" : "email"} autoComplete={mode === "login" ? "username" : "email"} required placeholder="you@example.com" maxLength={254} /></label>
+    <label>Email<input ref={emailInput} name="email" autoCapitalize="none" type={mode === "login" ? "text" : "email"} autoComplete={mode === "login" ? "username" : "email"} required placeholder="you@example.com" maxLength={254} /></label>
     <label>Password<span className="pro-password"><input key={mode} name="password" type={visible ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={8} maxLength={128} required placeholder={mode === "login" ? "Enter your password" : "Create a password"} aria-describedby={mode === "signup" ? "password-hint" : undefined} /><button type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button></span>
       {mode === "signup" && <span id="password-hint" className="pro-muted">Use at least 8 characters.</span>}</label>
     {error && <p className="pro-error" role="alert">{error}</p>}

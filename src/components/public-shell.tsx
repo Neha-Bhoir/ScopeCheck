@@ -15,7 +15,7 @@ export function PublicHeader() {
 
 export function PublicFooter() {
   return <footer className="sc-footer"><Link className="sc-logo" href="/"><SquareCheck />ScopeCheck</Link>
-    <nav aria-label="Footer"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms &amp; Conditions</Link><Link href="/contact">Contact us</Link><a href={source}>GitHub <ArrowUpRight size={15}/></a></nav>
+    <nav aria-label="Footer"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms &amp; Conditions</Link><Link href="/contact">Contact us</Link><Link href="/admin">Admin portal</Link><a href={source}>GitHub <ArrowUpRight size={15}/></a></nav>
   </footer>;
 }
 

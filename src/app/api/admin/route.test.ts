@@ -61,3 +61,8 @@ it("requires an active session for change codes and only confirms a real send",a
   expect((await post("change-code",{id:"  "+id+" "})).status).toBe(200);
   expect(requestOwnerCode).toHaveBeenLastCalledWith(id);
 });
+
+it("blocks unsigned moderation and retired owner setup actions",async()=>{
+  for(const action of ["suspend","restore","uphold","invite","setup"])
+    expect((await post(action,{id})).status).toBe(401);
+});

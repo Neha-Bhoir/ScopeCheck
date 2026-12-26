@@ -2,9 +2,10 @@ import { cookies } from "next/headers";
 import { apiJson, sameOrigin } from "../../../lib/server/session";
 import { clientBucket, consumeLimit } from "../../../lib/server/accounts";
 import { readBoundedJson } from "../../../lib/server/bounded-json";
-import { ownerId, validIdentity, requestOwnerCode, resetOwner, adminCookie, authorize, enroll, invite } from "../../../lib/server/admin-auth";
+import { ownerId, validIdentity, requestOwnerCode, resetOwner, adminCookie, authorize } from "../../../lib/server/admin-auth";
 import { adminData, reviewRequest } from "../../../lib/server/admin-store";
-import { deliver } from "../../../lib/server/admin-mail";
+import { moderate } from "../../../lib/server/moderation";
+import { deliver, deliverAccess } from "../../../lib/server/admin-mail";
 
 import { ownerLogin } from "../../../lib/server/owner-login";
 
@@ -41,19 +42,14 @@ export async function POST(request:Request) {
     if (action==="login") {
       return await ownerLogin(request,typeof id==="string"?id:"",typeof password==="string"?password:"");
     }
-    if (action==="invite" || action==="setup") {
-      if (!await consumeLimit("owner:"+action+":"+clientBucket(request),action==="invite"?2:5) ||
-          !await consumeLimit("owner:global:"+action,action==="invite"?3:30))
-        return fail("Too many attempts. Try again in 10 minutes.",429);
-      if (action==="invite") {
-        await invite();
-        return apiJson({ok:true});
-      }
-      if (typeof id !== "string" || typeof password !== "string") return fail("Enter your ID and password.");
-      if (typeof code !== "string" || !await enroll(code,id,password)) return fail("Invalid or expired setup code.");
+    if (!await authorize(token)) return fail("Sign in to continue.",401);
+    if(action==="suspend" || action==="restore" || action==="uphold"){
+      if(typeof id!=="string" || input.confirmed!==true)return fail("Confirm the account change.");
+      if(!await consumeLimit("owner:moderation",40))return fail("Too many changes. Try again later.",429);
+      if(!await moderate(id,action,input.expected))return fail("Account changed. Refresh and try again.",409);
+      await deliverAccess().catch(()=>undefined);
       return apiJson({ok:true});
     }
-    if (!await authorize(token)) return fail("Sign in to continue.",401);
     if (action === "overview") return apiJson(await adminData());
     if ((action !== "approved" && action !== "declined") || typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id))
       return fail("Invalid decision.");
@@ -65,7 +61,7 @@ export async function POST(request:Request) {
   } catch (error) {
     if(error instanceof Error && ["Wait 60 seconds before requesting another code.","Only 3 codes per 24 hours. Try again later."].includes(error.message))return fail(error.message,429);
     if ((error as {code?:string})?.code === "23505") return fail("Payment reference already used.",409);
-    if (error instanceof Error && ["Invalid or expired request.","Enter a valid payment reference."].includes(error.message))
+    if (error instanceof Error && ["Restore access before approving Pro.","Invalid or expired request.","Enter a valid payment reference."].includes(error.message))
       return fail(error.message,409);
     return fail("Admin service unavailable. Please try again.",503);
   }

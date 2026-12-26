@@ -23,6 +23,10 @@ export async function store() {
     );
     CREATE UNIQUE INDEX IF NOT EXISTS sc_open ON sc_requests(account) WHERE state='pending';
     CREATE INDEX IF NOT EXISTS sc_account ON sc_requests(account,expires);
+    CREATE TABLE IF NOT EXISTS sc_access_mail (
+      id text PRIMARY KEY, account text NOT NULL REFERENCES scopecheck_accounts(id) ON DELETE CASCADE,
+      event text NOT NULL, attempts integer NOT NULL DEFAULT 0, next_try bigint NOT NULL DEFAULT 0
+    );
     CREATE TABLE IF NOT EXISTS sc_migrations (name text PRIMARY KEY)`.simple();
     const first = await sql`INSERT INTO sc_migrations VALUES ('requests-v1') ON CONFLICT DO NOTHING RETURNING name`;
     if (first.length) {
@@ -73,6 +77,7 @@ export async function reviewRequest(id:string, decision:Decision, reference:unkn
     if (!row) throw Error("Invalid or expired request.");
     const data = typeof row.data === "string" ? JSON.parse(row.data) : row.data;
     const now = Date.now();
+    if(data.suspension && decision==="approved")throw Error("Restore access before approving Pro.");
     const subscription = decide(data.subscription ?? {},id,decision,now);
     const changed = await sql`UPDATE sc_requests SET state=${decision},decided=${now},payment=${payment},
       user_mail='queued',attempts=0,next_try=0,owner_mail=CASE WHEN owner_mail='queued' THEN 'skipped' ELSE owner_mail END
@@ -86,9 +91,9 @@ export async function adminData() {
   const db = await store();
   await expireRequests();
   const now = Date.now();
-  const rows = await db`SELECT id,email,doc->'subscription' AS subscription,doc->'profile' AS profile FROM
+  const rows = await db`SELECT id,email,doc->'subscription' AS subscription,doc->'profile' AS profile,doc->'suspension' AS suspension FROM
     (SELECT id,email,CASE WHEN jsonb_typeof(data)='string' THEN (data #>> '{}')::jsonb ELSE data END AS doc FROM scopecheck_accounts) records ORDER BY email`;
-  const users = rows.map(row => customer({id:row.id,email:row.email,subscription:row.subscription as Subscription,profile:row.profile},now));
+  const users = rows.map(row => customer({id:row.id,email:row.email,subscription:row.subscription as Subscription,profile:row.profile,suspension:row.suspension},now));
   const requests = await db<RequestRow[]>`SELECT id,account AS "user",expires::float8 AS expires,state,decided::float8 AS at,
     owner_mail AS "ownerMail",user_mail AS "customerMail" FROM sc_requests WHERE account IS NOT NULL OR state<>'pending' ORDER BY expires DESC`;
   return { users, requests };

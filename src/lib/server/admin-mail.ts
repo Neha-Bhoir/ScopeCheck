@@ -47,7 +47,7 @@ export async function deliver(id?:string) {
 
 export async function runQueue() {
   await expireRequests();
-  await deliver();
+  await Promise.all([deliver(),deliverAccess()]);
 }
 
 export async function sendOwnerCode(code:string) {
@@ -55,4 +55,33 @@ export async function sendOwnerCode(code:string) {
   if(!config) throw Error("Email unavailable.");
   await sendTransactionalMail(config,owner,"ScopeCheck admin password reset",
     "Your admin password code is " + code + ". It expires in 10 minutes. Only enter it on " + site + "/admin. Never share this code.");
+}
+
+const notices = {
+  suspend:["Account suspended","Your account is suspended. Sign in and select Request review if this was a mistake."],
+  restore:["Access restored","Your account is active again. Sign in to continue."],
+  uphold:["Account review complete","Your account remains suspended. Contact support if you need help."],
+  review:["New account review request","A customer requested an account review. Open Account reviews in the admin panel."]
+};
+
+export async function deliverAccess() {
+  const db=await store();
+  const now=Date.now();
+  const jobs=await db`WITH batch AS (
+    SELECT id FROM sc_access_mail WHERE next_try<=${now} AND attempts<4
+    ORDER BY next_try LIMIT 5 FOR UPDATE SKIP LOCKED
+  ) UPDATE sc_access_mail m SET attempts=attempts+1,next_try=${now+120000}
+    FROM batch, scopecheck_accounts a WHERE m.id=batch.id AND a.id=m.account
+    RETURNING m.id,m.event,a.email`;
+  await Promise.all(jobs.map(async job=>{
+    const config=transactionalConfig();
+    if(!config)return;
+    const [title,body]=notices[job.event as keyof typeof notices];
+    const review=job.event==="review";
+    try{
+      await sendTransactionalMail(config,review?owner:job.email,"ScopeCheck · "+title,
+        body+"\n"+site+(review?"/admin":"/login"));
+    }catch{return;}
+    await db`DELETE FROM sc_access_mail WHERE id=${job.id}`;
+  }));
 }

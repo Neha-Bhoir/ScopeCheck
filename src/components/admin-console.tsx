@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Activity, ArrowRight, Check, Clock3, Gem, Inbox, LayoutDashboard, LoaderCircle, LockKeyhole, LogOut, RefreshCw, Search, ShieldCheck, SquareCheck, Users, X } from "lucide-react";
+import { Activity, ArrowRight, Check, Clock3, Gem, Inbox, LayoutDashboard, LoaderCircle, LockKeyhole, LogOut, RefreshCw, Search, ShieldCheck, UserRoundCheck, SquareCheck, Users, X } from "lucide-react";
 import Link from "next/link";
-import { totals, type AdminData, type RequestRow, type Customer, type Decision } from "../lib/admin";
+import { totals, type AdminData, type RequestRow, type ModerationAction, type Customer, type Decision } from "../lib/admin";
 import { day } from "../lib/subscription";
 
-const tabs = ["Overview","Users","Requests","Subscriptions","Activity"] as const;
-const icons = [LayoutDashboard,Users,Inbox,Gem,Activity];
+const tabs = ["Overview","Users","Requests","Subscriptions","Activity","Account reviews"] as const;
+const icons = [LayoutDashboard,Users,Inbox,Gem,Activity,UserRoundCheck];
 const date = (ms:number|null) => ms ? new Date(ms).toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"}) : "—";
 class SignedOut extends Error {}
 async function call<T>(action:string, fields:Record<string,unknown> = {}):Promise<T> {
@@ -21,7 +21,7 @@ async function call<T>(action:string, fields:Record<string,unknown> = {}):Promis
 const message = (error:unknown) => error instanceof Error && error.name==="Error" ? error.message : "Connection interrupted. Refresh to check the latest status.";
 
 function OwnerLogin({onLogin,onCancel}:{onLogin:()=>Promise<void>;onCancel?:()=>void}) {
-  const [mode,setMode] = useState<"login"|"invite"|"setup"|"recover"|"reset">(onCancel?"recover":"login");
+  const [mode,setMode] = useState<"login"|"recover"|"reset">(onCancel?"recover":"login");
   const [busy,setBusy] = useState(false);
   const [identity,setIdentity]=useState("");
   const recovering=mode==="recover"||mode==="reset";
@@ -42,31 +42,26 @@ function OwnerLogin({onLogin,onCancel}:{onLogin:()=>Promise<void>;onCancel?:()=>
     if(mode==="recover")return sendCode(String(fields.id).trim());
     setBusy(true); setInfo("");
     try {
-      if ((mode==="setup"||mode==="reset") && fields.password!==fields.confirmation) throw Error("Passwords do not match.");
+      if (mode==="reset" && fields.password!==fields.confirmation) throw Error("Passwords do not match.");
       await call(mode,{id:fields.id,password:fields.password,code:fields.code});
       if(mode==="reset"){window.location.replace("/admin?reset=done");return;}
       form.reset();
       if (mode==="login") await onLogin();
-      if (mode==="invite") { setMode("setup"); setInfo("If setup is available, check the owner inbox. The code lasts 15 minutes."); }
-      if (mode==="setup") { setMode("login"); setInfo("Setup complete. Sign in to continue."); }
     } catch (err) { setInfo(message(err)); }
     finally { setBusy(false); }
   }
   return <div className="owner-login"><section>
     <Link href="/" className="owner-brand"><SquareCheck/> ScopeCheck</Link>
     <div className="owner-mark"><ShieldCheck/></div>
-    <h1>{recovering?"Reset admin password":mode==="login"?"Admin sign in":"Set up admin access"}</h1>
-    <p>{recovering?"Enter your Admin ID. The code goes to your private recovery inbox.":mode==="login"?"Manage accounts and Pro requests.":"Only the owner can complete setup. Existing credentials cannot be replaced here."}</p>
+    <h1>{recovering?"Reset admin password":"Admin sign in"}</h1>
+    <p>{recovering?"Enter your Admin ID. The code goes to your private recovery inbox.":"Manage accounts and Pro requests."}</p>
     <form className="pro-form" key={mode} onSubmit={submit}>
-      {mode==="setup" && <label>Private setup code<input type="password" autoComplete="off" name="code" required maxLength={64}/></label>}
-      {mode!=="invite" && <>
         <label>Admin ID<input autoComplete="username" autoCapitalize="none" name="id" required minLength={8} maxLength={128} defaultValue={identity} readOnly={mode==="reset"} placeholder="Your admin ID"/></label>
         {mode==="reset" && <label>Email code<input name="code" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}" maxLength={6}/></label>}
         {mode!=="recover" && <label>{mode==="reset"?"New password":"Password"}<input type="password" autoComplete={mode!=="login"?"new-password":"current-password"} name="password" required minLength={16} maxLength={128} placeholder={mode!=="login"?"At least 16 characters":"Your password"}/></label>}
-        {(mode==="setup"||mode==="reset") && <label>Confirm password<input type="password" name="confirmation" autoComplete="new-password" required/></label>}
-      </>}
+        {mode==="reset" && <label>Confirm password<input type="password" name="confirmation" autoComplete="new-password" required/></label>}
       {info && <p role="status">{info}</p>}
-      <button className="pro-button" disabled={busy}>{busy?"Please wait…":mode==="recover"?"Send OTP":mode==="reset"?"Save password":mode==="invite"?"Send private setup code":mode==="setup"?"Create admin account":"Sign in"}<ArrowRight size={16}/></button>
+      <button className="pro-button" disabled={busy}>{busy?"Please wait…":mode==="recover"?"Send OTP":mode==="reset"?"Save password":"Sign in"}<ArrowRight size={16}/></button>
     </form>
     {mode==="reset" && <div className="flex flex-wrap justify-between">
       <button className="owner-link" disabled={busy} onClick={()=>sendCode(identity)}>Resend OTP</button>
@@ -74,8 +69,6 @@ function OwnerLogin({onLogin,onCancel}:{onLogin:()=>Promise<void>;onCancel?:()=>
     </div>}
     {mode==="login" && <button className="owner-link" disabled={busy} onClick={()=>{setMode("recover");setInfo("");}}>Forgot password?</button>}
     {recovering && <button className="owner-link" disabled={busy} onClick={()=>{if(onCancel)onCancel();else {setMode("login");setInfo("");}}}>Cancel</button>}
-    {!recovering && <button className="owner-link" disabled={busy} onClick={()=>{setMode(mode==="login"?"invite":"login");setInfo("");}}>{mode==="login"?"First-time owner setup":"Back to sign in"}</button>}
-    {mode==="invite" && <button className="owner-link" disabled={busy} onClick={()=>setMode("setup")}>I have a setup code</button>}
   </section></div>;
 }
 
@@ -95,6 +88,7 @@ export function AdminConsole() {
   const [tab,setTab] = useState<typeof tabs[number]>("Overview");
   const [query,setQuery] = useState("");
   const [filter,setFilter] = useState("all");
+  const [change,setChange]=useState<{user:Customer;action:ModerationAction}>();
   const [decision,setDecision] = useState<{row:RequestRow;action:Decision}>();
   const dialog = useRef<HTMLDialogElement>(null);
   const sequence = useRef(0);
@@ -106,7 +100,7 @@ export function AdminConsole() {
       if(n===sequence.current) setData(result);
     } catch(err) {
       if(n!==sequence.current) return;
-      if(err instanceof SignedOut){setDecision(undefined);setData(null);}
+      if(err instanceof SignedOut){setChange(undefined);setDecision(undefined);setData(null);}
       else setError(message(err));
     } finally { if(n===sequence.current)setBusy(false); }
   },[]);
@@ -117,7 +111,7 @@ export function AdminConsole() {
     const active=()=>{if (Date.now()-last>=20*60000) tick(); else last=Date.now();};
     const tick=()=>{
       if(Date.now()-last>=20*60000){
-        sequence.current++;setDecision(undefined);setData(null);
+        sequence.current++;setChange(undefined);setDecision(undefined);setData(null);
         void call("logout").catch(()=>undefined);return;
       }
       if(!document.hidden && Date.now()-last<60000 && !dialog.current?.open) void refresh();
@@ -129,7 +123,7 @@ export function AdminConsole() {
     window.addEventListener("pageshow",tick);
     return ()=>{clearInterval(timer);window.removeEventListener("pointerdown",active);window.removeEventListener("keydown",active);window.removeEventListener("focus",tick);window.removeEventListener("pageshow",tick);};
   },[Boolean(data),refresh]);
-  useEffect(()=>{if(decision) dialog.current?.showModal();},[decision]);
+  useEffect(()=>{if(decision||change) dialog.current?.showModal();},[decision,change]);
   if(data===undefined) return <div className="owner-login">{error?<section>
     <p role="alert">{error}</p>
     <button className="pro-button" onClick={refresh}>Retry connection</button>
@@ -139,16 +133,31 @@ export function AdminConsole() {
   const counts=totals(data.users);
   const users=new Map(data.users.map(u=>[u.id,u]));
   const overview=tab==="Overview";
-  const people=tab==="Users"||tab==="Subscriptions";
+  const reviews=tab==="Account reviews";
+  const reviewCount=data.users.filter(u=>u.suspension?.review).length;
+  const people=reviews||tab==="Users"||tab==="Subscriptions";
   const search=query.trim().toLowerCase();
   function matches(user?:Customer,id="") {
     return [user?.name,user?.email,user?.id,user?.phone,id].join(" ").toLowerCase().includes(search);
   }
-  const customers=data.users.filter(u=>matches(u) && (filter==="all"||u.plan===filter));
+  const customers=data.users.filter(u=>matches(u) && (!reviews||u.suspension?.review) && (filter==="all"||u.plan===filter||(filter==="suspended"&&u.suspension)));
   const requests=data.requests.filter(r=>(overview?r.state==="pending":tab==="Activity"?r.state!=="pending":true)
     && (filter==="all"||filter===r.state) && matches(users.get(r.user||""),r.id));
   if(tab==="Activity") requests.sort((a,b)=>(b.at||0)-(a.at||0));
   const go=(next:typeof tab)=>{setTab(next);setFilter("all");setQuery("");setError("");};
+  async function applyChange(event:FormEvent){
+    event.preventDefault();
+    if(!change||busy)return;
+    setBusy(true);setError("");
+    try{
+      await call(change.action,{id:change.user.id,confirmed:true,expected:change.user.suspension?.at??null});
+      dialog.current?.close();setChange(undefined);await refresh();
+    }catch(err){
+      if(err instanceof SignedOut){setChange(undefined);setData(null);}
+      else setError(message(err));
+    }finally{setBusy(false);}
+  }
+  const actionLabel=change?.action==="suspend"?"Suspend account":change?.action==="restore"?"Restore access":"Keep suspended";
   async function confirm(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
     if(!decision || busy)return;
@@ -158,26 +167,37 @@ export function AdminConsole() {
       await call(decision.action,{id:decision.row.id,reference:fields.get("reference"),confirmed:fields.has("confirmed")});
       dialog.current?.close();setDecision(undefined);await refresh();
     }catch(err){
-      if(err instanceof SignedOut){setDecision(undefined);setData(null);}
+      if(err instanceof SignedOut){setChange(undefined);setDecision(undefined);setData(null);}
       else setError(message(err));
     }finally{setBusy(false);}
   }
   return <div className="owner-shell">
     <header><div className="owner-brand"><SquareCheck/>ScopeCheck <small>Admin</small></div>
-      <button type="button" onClick={()=>setChanging(true)}>Change password</button>
-      <button type="button" disabled={busy} onClick={async()=>{setBusy(true);try{await call("logout");window.location.replace("/admin");}catch{setError("Sign out failed. Try again.");setBusy(false);}}}><LogOut size={16}/> Sign out</button>
+      <div className="owner-actions"><button type="button" onClick={()=>setChanging(true)}><LockKeyhole size={15}/>Change password</button>
+      <button type="button" disabled={busy} onClick={async()=>{setBusy(true);try{await call("logout");window.location.replace("/admin");}catch{setError("Sign out failed. Try again.");setBusy(false);}}}><LogOut size={16}/> Sign out</button></div>
     </header>
-    <nav aria-label="Admin sections">{tabs.map((name,i)=>{const Icon=icons[i];return <button key={name} aria-current={tab===name?"page":undefined} onClick={()=>go(name)}><Icon size={17}/>{name}</button>;})}</nav>
+    <nav aria-label="Admin sections">{tabs.map((name,i)=>{const Icon=icons[i];return <button key={name} aria-current={tab===name?"page":undefined} onClick={()=>go(name)}><Icon size={17}/>{name}{name==="Account reviews" && reviewCount>0 && <span className="owner-tag" data-status="pending">{reviewCount}</span>}</button>;})}</nav>
     <div className="owner-title"><div><small>Owner workspace</small><h1>{tab}</h1></div>
       <button aria-label="Refresh accounts" disabled={busy} onClick={refresh}><RefreshCw size={17}/></button></div>
-    {error && !decision && <p role="alert">{error}</p>}
+    {error && !decision && !change && <p role="alert">{error}</p>}
     {overview && <div className="owner-stats">{[["Registered",data.users.length],["Free",counts.free],["Trials",counts.trial],["Paid Pro",counts.paid],["Pending",counts.pending]].map(([name,value])=><article key={name}><span>{name}</span><strong>{value}</strong></article>)}</div>}
     <section className="owner-list">
-      <div className="owner-toolbar"><h2>{overview?"Pending requests":tab==="Activity"?"Decision history":people?"Registered accounts":"Pro requests"} <small>{people?customers.length:requests.length}</small></h2>
+      <div className="owner-toolbar"><h2>{overview?"Pending requests":tab==="Activity"?"Decision history":reviews?"Awaiting review":people?"Registered accounts":"Pro requests"} <small>{people?customers.length:requests.length}</small></h2>
       {!overview && <div><label><Search size={16}/><input aria-label="Search records" placeholder="Search name, email or ID" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-      <select value={filter} aria-label="Filter status" onChange={e=>setFilter(e.target.value)}>{["all",...(people?["free","trial","paid"]:tab==="Activity"?["approved","declined","expired"]:["pending","approved","declined","expired"])].map(v=><option key={v} value={v}>{v==="paid"?"Paid Pro":v[0].toUpperCase()+v.slice(1)}</option>)}</select></div>}</div>
-      {people?customers.map(u=><article key={u.id}>
-        <Identity user={u}/><span>{u.phone || "No phone"}</span><div><Badge label={u.plan}/>{u.pending && <Badge label="pending"/>}</div><span>{u.end?"Ends "+date(u.end):"No expiry"}</span>
+      <select value={filter} aria-label="Filter status" onChange={e=>setFilter(e.target.value)}>{["all",...(people?["free","trial","paid",...(reviews?[]:["suspended"])]:tab==="Activity"?["approved","declined","expired"]:["pending","approved","declined","expired"])].map(v=><option key={v} value={v}>{v==="paid"?"Paid Pro":v[0].toUpperCase()+v.slice(1)}</option>)}</select></div>}</div>
+      {reviews?customers.map(u=><article className="owner-review" key={u.id}>
+        <Identity user={u}/>
+        <div><strong>{u.suspension?.review?.name}</strong><small>{date(u.suspension!.review!.at)}</small><p>{u.suspension?.review?.message}</p></div>
+        <div className="owner-choices">
+          <button disabled={busy} onClick={()=>{setError("");setChange({user:u,action:"uphold"});}}>Keep suspended</button>
+          <button className="accept" disabled={busy} onClick={()=>{setError("");setChange({user:u,action:"restore"});}}>Restore access</button>
+        </div>
+      </article>):people?customers.map(u=><article key={u.id}>
+        <Identity user={u}/><span>{u.phone || "No phone"}</span><div><Badge label={u.plan}/>{u.pending && <Badge label="pending"/>}</div><div>
+          {u.suspension && <Badge label="suspended"/>}
+          {u.suspension?.review && <button onClick={()=>go("Account reviews")}>Review pending</button>}
+          {tab==="Users"?<button className={u.suspension?"accept":"owner-suspend"} disabled={busy} onClick={()=>{setError("");setChange({user:u,action:u.suspension?"restore":"suspend"});}}>{u.suspension?"Restore access":"Suspend account"}</button>:<span>{u.end?"Ends "+date(u.end):"No expiry"}</span>}
+        </div>
       </article>):requests.map(row=><article key={row.id}>
         <Identity user={users.get(row.user||"")}/>
         <div><Badge label={row.state}/><small>Request · {row.id}</small><span>{row.at?(row.state==="expired"?"System":"Owner")+" · "+date(row.at):"Expires "+date(row.expires)}</span>
@@ -185,11 +205,20 @@ export function AdminConsole() {
         <div><span>Owner email · {row.ownerMail}</span>{row.customerMail && <span>User email · {row.customerMail}</span>}</div>
         {row.state==="pending" && row.user && <div className="owner-choices">
           <button disabled={busy} onClick={()=>{setError("");setDecision({row,action:"declined"});}}><X size={15}/>Decline</button>
-          <button disabled={busy} className="accept" onClick={()=>{setError("");setDecision({row,action:"approved"});}}><Check size={15}/>Approve</button></div>}
+          <button disabled={busy||Boolean(users.get(row.user)?.suspension)} className="accept" onClick={()=>{setError("");setDecision({row,action:"approved"});}}><Check size={15}/>Approve</button></div>}
       </article>)}
       {!(people?customers.length:requests.length) && <div className="owner-empty"><Inbox/> {overview?"No requests waiting":"No matching records"}</div>}
     </section>
     <footer><LockKeyhole size={14}/> Private workspace · Sessions lock after 20 minutes of inactivity</footer>
+    {change && <dialog ref={dialog} className="pro-dialog" aria-labelledby="access-title" onCancel={e=>{if(busy)e.preventDefault();}} onClose={()=>{setChange(undefined);setError("");}}>
+      <form className="pro-form" onSubmit={applyChange}>
+        <h2 id="access-title">{actionLabel}?</h2>
+        <Identity user={change.user}/>
+        <p>{change.action==="suspend"?"Sign out this user and block access. Their projects will stay saved.":change.action==="restore"?"The user can sign in again.":"Close this review and keep access blocked."} We’ll notify them by email.</p>
+        {error&&<p role="alert">{error}</p>}
+        <div className="owner-choices"><button type="button" disabled={busy} onClick={()=>dialog.current?.close()}>Cancel</button><button disabled={busy} className="accept">{busy?"Saving…":actionLabel}</button></div>
+      </form>
+    </dialog>}
     {decision && <dialog className="pro-dialog" ref={dialog} onCancel={e=>{if(busy)e.preventDefault();}} onClose={()=>{setDecision(undefined);setError("");}}>
       <form onSubmit={confirm} className="pro-form">
         <h2>{decision.action==="approved"?"Activate Pro for 30 days?":"Decline this request?"}</h2>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AppInstaller } from "../components/app-installer";
+import { appBootstrap } from "../lib/app-bootstrap";
 import type { ReactNode } from "react";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
+      <head><script dangerouslySetInnerHTML={{ __html: appBootstrap }} /></head>
       <body><AppInstaller>{children}</AppInstaller></body>
     </html>
   );

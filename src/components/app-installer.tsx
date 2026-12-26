@@ -1,11 +1,11 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Download } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import { isStandalone } from "../lib/app-mode";
 
 type InstallEvent = Event & { prompt(): Promise<unknown> };
-const InstallContext = createContext<{ installed: boolean; prompt?: InstallEvent }>({ installed: false });
+const InstallContext = createContext<{ installed: boolean; prompt?: InstallEvent; consume: () => void }>({ installed: false, consume: () => {} });
 
 export function AppInstaller({ children }: { children: ReactNode }) {
   const [installed, setInstalled] = useState(false);
@@ -26,6 +26,11 @@ export function AppInstaller({ children }: { children: ReactNode }) {
     };
     const finish = () => { setInstalled(true); setPrompt(undefined); };
     window.addEventListener("beforeinstallprompt", offer);
+    const early = window as Window & { scopeCheckCapture?: EventListener; scopeCheckPrompt?: InstallEvent };
+    if (early.scopeCheckCapture) window.removeEventListener("beforeinstallprompt", early.scopeCheckCapture);
+    if (early.scopeCheckPrompt) setPrompt(early.scopeCheckPrompt);
+    delete early.scopeCheckCapture;
+    delete early.scopeCheckPrompt;
     window.addEventListener("appinstalled", finish);
     standalone.addEventListener("change", detect);
     return () => {
@@ -35,25 +40,35 @@ export function AppInstaller({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  return <InstallContext.Provider value={{ installed, prompt }}>{children}</InstallContext.Provider>;
+  return <InstallContext.Provider value={{ installed, prompt, consume: () => setPrompt(undefined) }}>{children}</InstallContext.Provider>;
 }
 
 export function InstallCard() {
-  const { installed, prompt } = useContext(InstallContext);
-  const [used, setUsed] = useState<InstallEvent>();
-  if (installed) return null;
-  const available = prompt && prompt !== used;
+  const { installed, prompt, consume } = useContext(InstallContext);
+  const [help, setHelp] = useState(false);
+  if (installed) return <section className="pro-card account-security-card">
+    <div className="account-settings-row">
+      <div><h2>ScopeCheck installed</h2><p className="pro-muted">Updates are automatic. Restart to load the latest version.</p></div>
+      <a className="pro-button secondary" href="/launch"><RefreshCw size={16}/> Restart app</a>
+    </div>
+  </section>;
   return <section className="pro-card account-security-card">
     <div className="account-settings-row">
       <div>
         <h2>Install ScopeCheck</h2>
-        {available ? <p className="pro-muted">Open your workspace directly from your device.</p> :
-          <p className="pro-muted">In Chrome, open ⋮ and choose Install app or Add to Home screen. On iPhone, use Safari → Share → Add to Home Screen.</p>}
+        <p className="pro-muted">Open ScopeCheck from your home screen.</p>
       </div>
-      {available && <button type="button" className="pro-button secondary" onClick={async () => {
-        setUsed(prompt);
-        try { await prompt.prompt(); } catch { /* Browser menu instructions remain available. */ }
-      }}><Download size={16} /> Install app</button>}
+      <button type="button" className="pro-button secondary" aria-expanded={prompt ? undefined : help} onClick={async () => {
+        if (!prompt) { setHelp(!help); return; }
+        consume();
+        try { await prompt.prompt(); } catch { setHelp(true); }
+      }}><Download size={16} /> {prompt ? "Install app" : "How to install"}</button>
     </div>
+    {help && !prompt && <div className="pro-muted mt-3 text-sm">
+      <p>Chrome · Open ⋮ → Add to Home screen → Install.</p>
+      <p>iPhone · Open Safari → Share → Add to Home Screen.</p>
+      <p>Already installed? Close the app and reopen it from your home screen.</p>
+      <a className="underline text-[#9cbbfe]" href="/launch">Preview app launch</a>
+    </div>}
   </section>;
 }
